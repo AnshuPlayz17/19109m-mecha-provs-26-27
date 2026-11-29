@@ -39,17 +39,8 @@ def N(target, h, act, text, extra=None):
     tgt = GOALS.get(target) or STACKS.get(target) or CPINS.get(target)
     x_, y_ = back(tgt, h); return (x_, y_, h, act, text, extra if extra else target)
 R = [
- (-47.6, 4, 180, "start", "Start lined up under the left short goal, preload in the claw", None),
- N("LS", 180, "score", "Curve back onto the left short goal: PRELOAD (1st)"),
- (-52.5, -0.5, 150, "stop", "Pull forward off the goal", None),
- N("A", 135, "grab", "Curve back onto WALL STACK A, grab"),
- (-52, 2, 170, "stop", "Forward off the wall", None),
- N("LS", 180, "score", "Back onto the left short goal: wall stack A (2nd)"),
- (-30, -2, 180, "stop", "Forward, under the cluster", None),
- N("KLS", 180, "pick", "Back onto the CLUSTER's bottom pin (bare)"),
- (-40, 2, 270, None, "Forward, curving left", None),
- (-47.6, 4, 0, "stop", "Above Red Goal 2", None),
- N("G2", 0, "score", "Back onto Red Goal 2: cluster pin (1st, bare)"),
+ (-47.6, -2, 0, "start", "Start lined up above Red Goal 2, preload (bare) in the claw", None),
+ N("G2", 0, "score", "Back onto Red Goal 2: PRELOAD (1st, bare)"),
  (-48, -4, 40, "stop", "Pull forward off the goal", None),
  N("C", 55, "grab", "Back onto WALL STACK C, grab"),
  (-48, -4, 40, "stop", "Forward off the wall", None),
@@ -57,6 +48,14 @@ R = [
  (-23.8, 0, 0, "stop", "Curve up and over, above the field stack", None),
  N("FS", 0, "grab", "Back onto the FIELD STACK, grab"),
  N("G2", 90, "score", "Curve back onto Red Goal 2: field stack (3rd)"),
+ (-24, -30, 135, "stop", "Pull forward off the goal", None),
+ N("CS", 45, "grab", "Curve back onto the CORNER STACK, grab"),
+ N("G2", 180, "score", "Back onto Red Goal 2: corner stack (4th)"),
+ (-34, -24, 0, None, "Up the lane past Red Goal 2", None),
+ (-52.5, -0.5, 150, "stop", "Up to the wall stack by the left short goal", None),
+ N("A", 135, "grab", "Back onto WALL STACK A, grab"),
+ (-52, 2, 170, "stop", "Forward off the wall", None),
+ N("LS", 180, "score", "Wall stack A on the left short goal (if it has a pin)"),
 ]
 # a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
 for _i in range(1, len(R)):
@@ -272,7 +271,7 @@ def field_layer():
     d.rectangle([760, 0, W, H], fill=(255, 255, 255))
     d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
     d.text((790, 30), "19109M  ·  AWP route (draft)", font=f_m, fill=(110, 116, 126))
-    d.text((790, 56), "5 pins on 2 goals, partner flips toggle", font=f_b, fill=(20, 22, 26))
+    d.text((790, 56), "G2: preload + wall + 2 field stacks", font=f_b, fill=(20, 22, 26))
     d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
     return im
 
