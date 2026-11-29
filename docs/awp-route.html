@@ -1,0 +1,71 @@
+<title>19109M AWP Route</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: the video first, then the score breakdown and the open questions, one column. */
+:root {
+  --bg: #f2f4f6; --card: #ffffff; --fg: #191d23; --muted: #5b6471; --line: #d5dae0; --accent: #c8282f; --yellow: #d9a406;
+  --display: "Space Grotesk", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #13161b; --card: #1c2027; --fg: #e9ecf0; --muted: #9aa3af; --line: #2e343e; --accent: #ef5a60; --yellow: #f0bb1f; color-scheme: dark; } }
+:root[data-theme="dark"] { --bg: #13161b; --card: #1c2027; --fg: #e9ecf0; --muted: #9aa3af; --line: #2e343e; --accent: #ef5a60; --yellow: #f0bb1f; color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.5; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 18px; }
+.eyebrow { font: 600 .72rem var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+h1 { font-family: var(--display); font-size: 2rem; margin: 4px 0 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 1.1rem; margin: 0; }
+.lede { color: var(--muted); margin: 6px 0 0; max-width: 70ch; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 10px; }
+.stat b { display: block; font: 700 1.6rem var(--display); }
+.stat span { color: var(--muted); font-size: .82rem; }
+video { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #000; display: block; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 10px; min-width: 0; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+tfoot td { font-weight: 700; border-bottom: 0; }
+td.n { font-family: var(--mono); white-space: nowrap; }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
+.note { color: var(--muted); font-size: .86rem; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">19109M · Override 2026–27 · Autonomous Win Point plan (draft)</span>
+    <h1>AWP route</h1>
+    <p class="lede">Our half of the AWP in the 15 s autonomous. The partner flips their toggle (1 of the 6). Fast grabs: drive into a stack, grab, drop it on the goal without lifting the cascade. Planned only: nothing has run it yet.</p>
+    <div class="stats">
+      <div class="stat"><b>4 pins</b><span>by ~12.4 s</span></div>
+      <div class="stat"><b>5 pins</b><span>by ~15.8 s (just over)</span></div>
+      <div class="stat"><b>2 goals</b><span>2+ pins each</span></div>
+    </div>
+  </header>
+
+  <video src="awp-route.mp4" controls muted playsinline preload="metadata"></video>
+
+  <section>
+    <h2>The route</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>#</th><th>Pin</th><th>Goal</th><th>About when</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Preload (bare)</td><td>Left short goal</td><td class="n">~1 s</td></tr>
+        <tr><td class="n">2</td><td>Wall stack A</td><td>Left short goal</td><td class="n">~4 s</td></tr>
+        <tr><td class="n">3</td><td>Left cluster pin (bare)</td><td>Red Goal 2</td><td class="n">~8.5 s</td></tr>
+        <tr><td class="n">4</td><td>Wall stack C</td><td>Red Goal 2</td><td class="n">~12.4 s</td></tr>
+        <tr><td class="n">5</td><td>Field stack</td><td>Red Goal 2</td><td class="n">~15.8 s</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">AWP needs 6 scored pin halves for our alliance, in 2 or more goals with 2 each, on our side of the Autonomous Line (manual v2.1). Partner's toggle = 1, our 4 = 5 total, so the partner still needs 1 pin on our side unless our 5th makes it in time.</p>
+  </section>
+
+  <section>
+    <h2>Still to check</h2>
+    <ul>
+      <li>The 5th pin needs the real robot about 5% faster than my estimate. Test it; if it doesn't make 15 s, the partner scores 1.</li>
+      <li>Where we're allowed to start: the route starts lined up under the left short goal.</li>
+      <li>That the wall toggle is the partner's toggle in your plan; otherwise our yellows on these goals don't count.</li>
+      <li>Whether "neither robot touching the perimeter at the end" is still a rule.</li>
+    </ul>
+  </section>
+</div>
