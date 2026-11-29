@@ -36,8 +36,8 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
     <h1>AWP route</h1>
     <p class="lede">Red Goal 2 gets the preload, wall stack C and both field stacks. Then wall stack A, scored on the left short goal if a pin is already there. The partner flips their toggle. Fast grabs: drive in, grab, drop without lifting the cascade. Planned only.</p>
     <div class="stats">
-      <div class="stat"><b>4 pins</b><span>on Red Goal 2 by ~11 s</span></div>
-      <div class="stat"><b>5th</b><span>wall stack A at ~16.3 s (over)</span></div>
+      <div class="stat"><b>5 pins</b><span>by ~14.6 s</span></div>
+      <div class="stat"><b>4</b><span>on Red Goal 2 by ~9.8 s</span></div>
     </div>
   </header>
 
@@ -48,20 +48,21 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
     <div class="tbl"><table>
       <thead><tr><th>#</th><th>Pin</th><th>Goal</th><th>About when</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td>Preload (bare)</td><td>Red Goal 2</td><td class="n">~1.0 s</td></tr>
-        <tr><td class="n">2</td><td>Wall stack C</td><td>Red Goal 2</td><td class="n">~4.5 s</td></tr>
-        <tr><td class="n">3</td><td>Field stack</td><td>Red Goal 2</td><td class="n">~8.0 s</td></tr>
-        <tr><td class="n">4</td><td>Corner stack</td><td>Red Goal 2</td><td class="n">~11.0 s</td></tr>
-        <tr><td class="n">5</td><td>Wall stack A</td><td>Left short goal (needs a pin there)</td><td class="n">~16.3 s</td></tr>
+        <tr><td class="n">1</td><td>Preload (bare)</td><td>Red Goal 2</td><td class="n">~0.9 s</td></tr>
+        <tr><td class="n">2</td><td>Wall stack C</td><td>Red Goal 2</td><td class="n">~4.1 s</td></tr>
+        <tr><td class="n">3</td><td>Field stack</td><td>Red Goal 2</td><td class="n">~7.1 s</td></tr>
+        <tr><td class="n">4</td><td>Corner stack</td><td>Red Goal 2</td><td class="n">~9.8 s</td></tr>
+        <tr><td class="n">5</td><td>Wall stack A</td><td>Left short goal (needs a pin there)</td><td class="n">~14.6 s</td></tr>
       </tbody>
     </table></div>
-    <p class="note">AWP needs 6 scored pin halves for our alliance, in 2 or more goals with 2 each, on our side of the Autonomous Line (manual v2.1). Our 4 on Red Goal 2 + partner's toggle = 5, all on one goal, so the partner still needs 2 pins on a second goal on our side.</p>
+    <p class="note">AWP needs 6 scored pin halves for our alliance, in 2 or more goals with 2 each, on our side of the Autonomous Line (manual v2.1). Times assume a well-tuned drive: about 70 in/s top speed (of 77 possible), 120 in/s² acceleration, 420°/s turns. At my older, slower numbers it took ~16.3 s.</p>
   </section>
 
   <section>
     <h2>Still to check</h2>
     <ul>
-      <li>Wall stack A lands at ~16.3 s: too late for auto, and the left short goal needs a pin first. Use it only if the route runs faster and the partner scores there.</li>
+      <li>It only fits with a fast, well-tuned drive. If testing comes in slower, wall stack A is the one to drop.</li>
+      <li>The left short goal needs a pin on it before wall stack A arrives (~14 s).</li>
       <li>Where we're allowed to start: the route starts lined up above Red Goal 2.</li>
       <li>That the wall toggle is the partner's toggle in your plan; otherwise our yellows on these goals don't count.</li>
       <li>Whether "neither robot touching the perimeter at the end" is still a rule.</li>

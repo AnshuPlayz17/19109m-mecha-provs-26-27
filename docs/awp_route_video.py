@@ -51,7 +51,7 @@ R = [
  (-24, -30, 135, "stop", "Pull forward off the goal", None),
  N("CS", 45, "grab", "Curve back onto the CORNER STACK, grab"),
  N("G2", 180, "score", "Back onto Red Goal 2: corner stack (4th)"),
- (-34, -24, 0, None, "Up the lane past Red Goal 2", None),
+ (-31, -28, 0, None, "Up the lane past Red Goal 2", None),
  (-52.5, -0.5, 150, "stop", "Up to the wall stack by the left short goal", None),
  N("A", 135, "grab", "Back onto WALL STACK A, grab"),
  (-52, 2, 170, "stop", "Forward off the wall", None),
@@ -71,7 +71,7 @@ def points_after(steps_done):
         if R[k][3] in ("score", "tall"): goals.setdefault(R[k][5], []).append(1)
     return 10 * sum(len(v) for v in goals.values()), goals
 
-VMAX, ACC, TURN = 62.0, 90.0, 360.0
+VMAX, ACC, TURN = 70.0, 120.0, 420.0
 def wrap(a): return (a + 180) % 360 - 180
 def hv(h): return (math.sin(math.radians(h)), math.cos(math.radians(h)))
 def ang(vx, vy): return math.degrees(math.atan2(vx, vy))
@@ -271,7 +271,7 @@ def field_layer():
     d.rectangle([760, 0, W, H], fill=(255, 255, 255))
     d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
     d.text((790, 30), "19109M  ·  AWP route (draft)", font=f_m, fill=(110, 116, 126))
-    d.text((790, 56), "G2: preload + wall + 2 field stacks", font=f_b, fill=(20, 22, 26))
+    d.text((790, 56), "Red Goal 2 x4, then wall stack A", font=f_b, fill=(20, 22, 26))
     d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
     return im
 
