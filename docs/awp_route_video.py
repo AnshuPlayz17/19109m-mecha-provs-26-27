@@ -173,8 +173,8 @@ while i < len(R):
             t0, t1 = t_at(s0), t_at(s0 + Lc)
             cum = [0]
             for m in range(len(poly) - 1): cum.append(cum[-1] + math.hypot(poly[m + 1][0] - poly[m][0], poly[m + 1][1] - poly[m][1]))
-            def fn(u, poly=poly, cum=cum, t0=t0, t1=t1, s0=s0):
-                sv = s_at(t0 + u * (t1 - t0)) - s0
+            def fn(u, poly=poly, cum=cum, t0=t0, t1=t1, s0=s0, sa=s_at):
+                sv = sa(t0 + u * (t1 - t0)) - s0
                 m = 0
                 while m < len(cum) - 2 and cum[m + 1] < sv: m += 1
                 f = 0 if cum[m + 1] == cum[m] else max(0, min(1, (sv - cum[m]) / (cum[m + 1] - cum[m])))
