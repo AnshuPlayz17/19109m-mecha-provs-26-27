@@ -47,10 +47,7 @@ def N(target, h, act, text, extra=None):
 R = [
  (-60, 0, 0, "start", "Start at the wall toggle, preload (bare) in the claw", None),
  N("G2", 0, "score", "Curve back onto Red Goal 2: PRELOAD"),
- I("A", 300, "Forward curve: INTAKE the wall stack by the short goal"),
- (-56, 4, 300, "stop", "Hand it to the claw", None),
- N("LS", 180, "score", "Curve back onto the short goal: wall stack"),
- (-47.6, 4, 180, "stop", "Pull forward off the goal", None),
+ (-47.6, -6, 0, "stop", "Pull forward off the goal", None),
  N("C", 45, "grab", "Back onto the WALL STACK beside Red Goal 2"),
  (-52, -4, 30, "stop", "Forward off the wall", None),
  N("G2", 0, "score", "Back onto Red Goal 2: wall stack"),
@@ -62,6 +59,11 @@ R = [
  N("G2", 180, "score", "Turn, back up onto Red Goal 2: field stack"),
  N("G2", 180, "handoff", "Intake hands the corner stack to the claw"),
  N("G2", 180, "score", "Red Goal 2: corner stack"),
+ (-47.6, -42, 180, "stop", "Pull forward off the goal", None),
+ (-34, -24, 0, None, "Back up the lane, past Red Goal 2", None),
+ N("A", 135, "grab", "Curve back onto the WALL STACK by the short goal"),
+ (-52, 4, 170, "stop", "Forward off the wall", None),
+ N("LS", 180, "score", "Back onto the short goal: wall stack"),
 ]
 # a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
 for _i in range(1, len(R)):
@@ -282,7 +284,7 @@ def field_layer():
     d.rectangle([760, 0, W, H], fill=(255, 255, 255))
     d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
     d.text((790, 30), "19109M  ·  AWP route (draft)", font=f_m, fill=(110, 116, 126))
-    d.text((790, 56), "7 halves: G2 x4, short goal x2, tall", font=f_b, fill=(20, 22, 26))
+    d.text((790, 56), "G2 stacks first, short goal last", font=f_b, fill=(20, 22, 26))
     d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
     return im
 
