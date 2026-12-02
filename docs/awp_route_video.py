@@ -3,7 +3,7 @@ import math, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = sys.argv[1]
-W, H, FPS = 1280, 720, 30
+W, H, FPS = 1280, 720, 60
 S = 4.8                      # px per inch
 CX, CY = 30 + 71.4 * S, 360  # field center on screen
 TILE = 23.8
@@ -30,6 +30,7 @@ def back(target, h):  # robot center for backing onto `target` with heading h (b
 STACKS = {"FS": (-T, -T), "CS": (-2 * T, -2 * T), "A": (-69.5, 24), "D": (24, -69.5), "B": (-24, -69.5), "C": (-69.5, -24)}
 # clusters: a cup in the middle, 4 bare pins around it (5" out)
 CL = {"KL": (-T, T), "KB": (T, -T)}
+MID = {"ML": (-T, 0), "MB": (0, -T)}  # pins on the corners of the middle square
 CPINS = {}
 for kname, (kx, ky) in CL.items():
     for side, (ox, oy) in {"W": (-5, 0), "E": (5, 0), "S": (0, -5), "N": (0, 5)}.items():
@@ -37,7 +38,7 @@ for kname, (kx, ky) in CL.items():
 PINS = {}
 FRONT = 9.45  # robot center to where the intake takes a stack (body 7.25 + 2.2)
 def I(target, h, text):
-    tx, ty = STACKS.get(target) or CPINS.get(target)
+    tx, ty = STACKS.get(target) or CPINS.get(target) or MID.get(target)
     return (round(tx - FRONT * math.sin(math.radians(h)), 2), round(ty - FRONT * math.cos(math.radians(h)), 2), h, "intake", text, target)
 def N(target, h, act, text, extra=None):
     tgt = GOALS.get(target) or STACKS.get(target) or CPINS.get(target)
@@ -55,13 +56,12 @@ R = [
  N("G2", 90, "stop", "Right of Red Goal 2, facing the field stack"),
  I("FS", 90, "Forward: INTAKE the field stack"),
  N("G2", 90, "score", "Straight back onto Red Goal 2: field stack (4th)"),
- (-29, -23.8, 90, "stop", "Pull forward off the goal", None),
- N("KLS", 180, "pick", "Curve back onto the CLUSTER's bottom pin (bare)"),
- N("LS", 180, "score", "Curve back onto the left short goal: cluster pin (1st)"),
- (-56, 6, 300, None, "Curve around the bottom-left of the short goal", None),
- N("LS", 270, "stop", "Left of the short goal, facing the wall stack"),
+ I("ML", 0, "Forward curve: INTAKE the pin on the middle square's corner"),
+ N("G2", 90, "score", "Curve back onto Red Goal 2: middle-square pin (5th)"),
+ (-36, 6, 300, "stop", "Forward, up toward the short goal", None),
+ N("LS", 270, "stop", "Back in left of the short goal, facing the wall stack", None),
  I("A", 270, "Forward: INTAKE the wall stack"),
- N("LS", 270, "score", "Straight back onto the left short goal: wall stack (2nd)"),
+ N("LS", 270, "score", "Straight back onto the short goal (already has a pin): wall stack"),
 ]
 # a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
 for _i in range(1, len(R)):
@@ -116,7 +116,7 @@ while i < len(R):
         L = math.hypot(*chord)
         if L < 0.3:
             if abs(wrap(nh - ch)) > 1:
-                segs.append((abs(wrap(nh - ch)) / TURN + 0.05, lambda u, x=cx, y=cy, h=ch, dh=wrap(nh - ch): (x, y, h + dh * u), k, "turn"))
+                segs.append((abs(wrap(nh - ch)) / TURN + 0.05, lambda u, x=cx, y=cy, h=ch, dh=wrap(nh - ch): (x, y, h + dh * (u * u * (3 - 2 * u))), k, "turn"))
             ch = nh
             continue
         ev = hv(nh)
@@ -127,14 +127,14 @@ while i < len(R):
         if off > 100:  # can't curve from here: turn in place toward the chord first
             want = ang(*chord) if s > 0 else ang(*chord) + 180
             dh = wrap(want - ch)
-            segs.append((abs(dh) / TURN + 0.05, lambda u, x=cx, y=cy, h=ch, dh=dh: (x, y, h + dh * u), k, "turn"))
+            segs.append((abs(dh) / TURN + 0.05, lambda u, x=cx, y=cy, h=ch, dh=dh: (x, y, h + dh * (u * u * (3 - 2 * u))), k, "turn"))
             ch = ch + dh; sv = hv(ch); st = (s * sv[0], s * sv[1])
         kk = 0.5 * L
         p0 = (cx, cy); p1 = (cx + st[0] * kk, cy + st[1] * kk)
         p3 = (nx, ny); p2 = (nx - s * ev[0] * kk, ny - s * ev[1] * kk)
         pts = []
-        for m in range(81):
-            u = m / 80
+        for m in range(241):
+            u = m / 240
             px, py = bez(p0, p1, p2, p3, u)
             pts.append((px, py))
         poly = []
@@ -201,9 +201,9 @@ def crash_check():
     t = 0; problems = []
     for dur, fn, k, ph in segs:
         tgt = R[k][5] if (R[k][3] in ("score", "tall", "pick", "grab", "intake") and ph in ("drive", "act")) else None
-        live = list(obst) + [(px, py, 1.8, n) for n, (px, py) in CPINS.items() if n not in gone] + [(px, py, 1.8, n) for n, (px, py) in PINS.items() if n not in gone] + [(px, py, 2.8, n) for n, (px, py) in STACKS.items() if n not in gone]
-        for m in range(0, 21):
-            xx, yy, hh = fn(m / 20)
+        live = list(obst) + [(px, py, 1.8, n) for n, (px, py) in MID.items() if n not in gone] + [(px, py, 1.8, n) for n, (px, py) in CPINS.items() if n not in gone] + [(px, py, 1.8, n) for n, (px, py) in PINS.items() if n not in gone] + [(px, py, 2.8, n) for n, (px, py) in STACKS.items() if n not in gone]
+        for m in range(0, 41):
+            xx, yy, hh = fn(m / 40)
             c, s_ = math.cos(math.radians(hh)), math.sin(math.radians(hh))
             for ox, oy, r, name in live:
                 if name == tgt: continue
@@ -280,7 +280,7 @@ def field_layer():
     d.rectangle([760, 0, W, H], fill=(255, 255, 255))
     d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
     d.text((790, 30), "19109M  ·  AWP route (draft)", font=f_m, fill=(110, 116, 126))
-    d.text((790, 56), "6 pins with the intake", font=f_b, fill=(20, 22, 26))
+    d.text((790, 56), "6 pins: G2 x5, then the short goal", font=f_b, fill=(20, 22, 26))
     d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
     return im
 
@@ -334,6 +334,11 @@ def frame(t, trail):
     for key, (px, py) in CPINS.items():
         X, Y = P(px, py)
         if key not in grabbed: d.ellipse([X - 8, Y - 8, X + 8, Y + 8], fill=(240, 196, 40), outline=(30, 30, 30), width=1)
+    for key, (px, py) in MID.items():
+        X, Y = P(px, py)
+        if key not in grabbed:
+            d.pieslice([X - 9, Y - 9, X + 9, Y + 9], 180, 360, fill=(214, 62, 62), outline=(30, 30, 30))
+            d.pieslice([X - 9, Y - 9, X + 9, Y + 9], 0, 180, fill=(52, 110, 214), outline=(30, 30, 30))
     for kx, ky in CL.values():
         X, Y = P(kx, ky); d.ellipse([X - 12, Y - 12, X + 12, Y + 12], fill=(200, 205, 212), outline=(30, 30, 30), width=2)
     for key, (px, py) in STACKS.items():
