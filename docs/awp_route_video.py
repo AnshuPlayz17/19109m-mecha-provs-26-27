@@ -35,28 +35,33 @@ for kname, (kx, ky) in CL.items():
     for side, (ox, oy) in {"W": (-5, 0), "E": (5, 0), "S": (0, -5), "N": (0, 5)}.items():
         CPINS[kname + side] = (kx + ox, ky + oy)
 PINS = {}
+FRONT = 9.45  # robot center to where the intake takes a stack (body 7.25 + 2.2)
+def I(target, h, text):
+    tx, ty = STACKS.get(target) or CPINS.get(target)
+    return (round(tx - FRONT * math.sin(math.radians(h)), 2), round(ty - FRONT * math.cos(math.radians(h)), 2), h, "intake", text, target)
 def N(target, h, act, text, extra=None):
     tgt = GOALS.get(target) or STACKS.get(target) or CPINS.get(target)
     x_, y_ = back(tgt, h); return (x_, y_, h, act, text, extra if extra else target)
 R = [
- (-60, 0, 0, "start", "1: start at the wall toggle, preload (bare) in the claw", None),
- N("G2", 0, "score", "2: curve back onto Red Goal 2: PRELOAD (1st)"),
- (-47.6, -6, 0, "stop", "Pull forward off the goal", None),
- N("C", 45, "grab", "3: back onto the WALL STACK left of Red Goal 2"),
- (-52, -4, 30, "stop", "Forward off the wall", None),
- N("G2", 0, "score", "Back onto Red Goal 2: wall stack (2nd)"),
- (-45, -3, 35, "stop", "Pull forward off the goal, angled", None),
- (-63, -26, 0, None, "Back down the left side of Red Goal 2", None),
- N("CS", 270, "grab", "4: curve back onto the CORNER STACK below Red Goal 2"),
- N("G2", 180, "score", "Curve back up onto Red Goal 2: corner stack (3rd)"),
- (-47.6, -43, 180, "stop", "Pull forward off the goal", None),
- N("FS", 180, "grab", "5: curve back up onto the FIELD STACK"),
- N("G2", 90, "score", "Curve back onto Red Goal 2: field stack (4th)"),
- (-30, -23.8, 90, "stop", "Pull forward off the goal", None),
- (-34, -4, 160, None, "Back up the lane, past Red Goal 2", None),
- N("A", 135, "grab", "6: curve back onto the WALL STACK by the short goal"),
- (-52, 4, 170, "stop", "Forward off the wall", None),
- N("LS", 180, "score", "Back onto the left short goal: wall stack"),
+ (-60, 0, 270, "start", "Start at the wall toggle, preload (bare) in the claw", None),
+ N("G2", 270, "score", "Curve back onto Red Goal 2 from the left: PRELOAD (1st)"),
+ I("C", 270, "Forward: INTAKE the wall stack in front"),
+ N("G2", 270, "score", "Straight back onto Red Goal 2: wall stack (2nd)"),
+ (-61, -38, 240, "stop", "Forward, down the left side of Red Goal 2", None),
+ N("G2", 180, "stop", "Back in under Red Goal 2, facing the corner stack"),
+ I("CS", 180, "Forward: INTAKE the corner stack"),
+ N("G2", 180, "score", "Straight back up onto Red Goal 2: corner stack (3rd)"),
+ (-30, -36, 90, None, "Curve around the bottom-right of Red Goal 2", None),
+ N("G2", 90, "stop", "Right of Red Goal 2, facing the field stack"),
+ I("FS", 90, "Forward: INTAKE the field stack"),
+ N("G2", 90, "score", "Straight back onto Red Goal 2: field stack (4th)"),
+ (-29, -23.8, 90, "stop", "Pull forward off the goal", None),
+ N("KLS", 180, "pick", "Curve back onto the CLUSTER's bottom pin (bare)"),
+ N("LS", 180, "score", "Curve back onto the left short goal: cluster pin (1st)"),
+ (-56, 6, 300, None, "Curve around the bottom-left of the short goal", None),
+ N("LS", 270, "stop", "Left of the short goal, facing the wall stack"),
+ I("A", 270, "Forward: INTAKE the wall stack"),
+ N("LS", 270, "score", "Straight back onto the left short goal: wall stack (2nd)"),
 ]
 # a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
 for _i in range(1, len(R)):
@@ -82,6 +87,8 @@ def act_time(i):
     if a == "score":
         on = sum(1 for k in range(i) if R[k][3] == "score" and R[k][5] == R[i][5])
         return 0.2  # drive in and drop: no cascade lift
+    if a == "intake":
+        return 0.4  # the intake pulls the stack in and hands it back to the claw
     return {"tall": 0.4, "pick": 0.15, "grab": 0.15, "load": 0.5, "arm": 0.35, "stop": 0.0, "start": 0.1}.get(a, 0)  # grabs close on the sensor as it drives in
 
 def bez(p0, p1, p2, p3, u):
@@ -193,7 +200,7 @@ def crash_check():
     gone = set(); worst = []
     t = 0; problems = []
     for dur, fn, k, ph in segs:
-        tgt = R[k][5] if (R[k][3] in ("score", "tall", "pick", "grab") and ph == "drive") else None
+        tgt = R[k][5] if (R[k][3] in ("score", "tall", "pick", "grab", "intake") and ph in ("drive", "act")) else None
         live = list(obst) + [(px, py, 1.8, n) for n, (px, py) in CPINS.items() if n not in gone] + [(px, py, 1.8, n) for n, (px, py) in PINS.items() if n not in gone] + [(px, py, 2.8, n) for n, (px, py) in STACKS.items() if n not in gone]
         for m in range(0, 21):
             xx, yy, hh = fn(m / 20)
@@ -211,7 +218,7 @@ def crash_check():
                     wx = xx + cx_ * c + cy_ * s_; wy = yy - cx_ * s_ + cy_ * c
                     if abs(wx) > WALL + 0.01 or abs(wy) > WALL + 0.01:
                         if R[k][3] != "load": problems.append((round(t, 1), R[k][4], "wall", round(WALL - max(abs(wx), abs(wy)), 1)))
-        if ph == "act" and R[k][3] in ("grab", "pick"): gone.add(R[k][5])
+        if ph == "act" and R[k][3] in ("grab", "pick", "intake"): gone.add(R[k][5])
         t += dur
     worst = {}
     for p in problems:
@@ -273,7 +280,7 @@ def field_layer():
     d.rectangle([760, 0, W, H], fill=(255, 255, 255))
     d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
     d.text((790, 30), "19109M  ·  AWP route (draft)", font=f_m, fill=(110, 116, 126))
-    d.text((790, 56), "Your path: G2 x4, then short goal", font=f_b, fill=(20, 22, 26))
+    d.text((790, 56), "6 pins with the intake", font=f_b, fill=(20, 22, 26))
     d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
     return im
 
@@ -285,7 +292,7 @@ BASE = field_layer()
 CARRY = []
 _c = False
 for _r in R:
-    if _r[3] in ("pick", "grab", "load"): _c = True
+    if _r[3] in ("pick", "grab", "load", "intake"): _c = True
     if _r[3] in ("score", "tall"): _c = False
     CARRY.append(_c)
 
@@ -315,7 +322,7 @@ def frame(t, trail):
     trail.append(P(x, y))
     if len(trail) > 1: d.line(trail, fill=(214, 62, 62), width=3, joint="curve")
     if t >= TOTAL: carrying = False
-    elif phase == "act" and R[idx][3] in ("pick", "grab", "load"): carrying = CARRY[idx]
+    elif phase == "act" and R[idx][3] in ("pick", "grab", "load", "intake"): carrying = CARRY[idx]
     else: carrying = CARRY[idx - 1] if idx > 0 else False
     done_steps = set(range(1, idx)) | ({idx} if (phase == "act" or t >= TOTAL) else set())
     def stack(px, py):
@@ -323,7 +330,7 @@ def frame(t, trail):
         d.ellipse([X - 5, Y - 5, X + 5, Y + 5], fill=(255, 255, 255), outline=(30, 30, 30), width=1)
     def wpin(px, py):
         X, Y = P(px, py); d.ellipse([X - 9, Y - 9, X + 9, Y + 9], fill=(240, 196, 40), outline=(30, 30, 30), width=1)
-    grabbed = {R[k][5] for k in done_steps if R[k][3] in ("grab", "pick")}
+    grabbed = {R[k][5] for k in done_steps if R[k][3] in ("grab", "pick", "intake")}
     for key, (px, py) in CPINS.items():
         X, Y = P(px, py)
         if key not in grabbed: d.ellipse([X - 8, Y - 8, X + 8, Y + 8], fill=(240, 196, 40), outline=(30, 30, 30), width=1)
