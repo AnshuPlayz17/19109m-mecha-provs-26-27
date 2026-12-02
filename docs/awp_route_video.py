@@ -23,11 +23,11 @@ T = TILE
 LD = (-56.5, -59.2)
 GOALS = {"LS": (-2 * T, T), "G2": (-2 * T, -T), "G3": (-T, -2 * T), "BR": (T, -2 * T), "TALL": (0, 0)}
 # (x, y, heading, act, text, extra). act: None = drive through without stopping
-REACH = 11.15  # robot center to the claw target (body 7.25 + goal radius 3.5 + 0.4)
+REACH = 11.35  # robot center to the claw target (body 7.25 + goal radius 3.5 + 0.6)
 def back(target, h):  # robot center for backing onto `target` with heading h (back faces the target)
     tx, ty = target
     return (round(tx + REACH * math.sin(math.radians(h)), 1), round(ty + REACH * math.cos(math.radians(h)), 1))
-STACKS = {"FS": (-T, -T), "CS": (-2 * T, -2 * T), "A": (-67.6, 22.1), "D": (21.5, -66.8), "B": (-21.5, -66.8), "C": (-67.6, -22.1)}
+STACKS = {"FS": (-T, -T), "CS": (-2 * T, -2 * T), "A": (-69.5, 24), "D": (24, -69.5), "B": (-24, -69.5), "C": (-69.5, -24)}
 # clusters: a cup in the middle, 4 bare pins around it (5" out)
 CL = {"KL": (-T, T), "KB": (T, -T)}
 CPINS = {}
@@ -39,23 +39,24 @@ def N(target, h, act, text, extra=None):
     tgt = GOALS.get(target) or STACKS.get(target) or CPINS.get(target)
     x_, y_ = back(tgt, h); return (x_, y_, h, act, text, extra if extra else target)
 R = [
- (-47.6, -2, 0, "start", "Start lined up above Red Goal 2, preload (bare) in the claw", None),
- N("G2", 0, "score", "Back onto Red Goal 2: PRELOAD (1st, bare)"),
- (-48, -4, 40, "stop", "Pull forward off the goal", None),
- N("C", 55, "grab", "Back onto WALL STACK C, grab"),
- (-48, -4, 40, "stop", "Forward off the wall", None),
- N("G2", 0, "score", "Back onto Red Goal 2: wall stack C (2nd)"),
- (-23.8, 0, 0, "stop", "Curve up and over, above the field stack", None),
- N("FS", 0, "grab", "Back onto the FIELD STACK, grab"),
- N("G2", 90, "score", "Curve back onto Red Goal 2: field stack (3rd)"),
- (-24, -30, 135, "stop", "Pull forward off the goal", None),
- N("CS", 45, "grab", "Curve back onto the CORNER STACK, grab"),
- N("G2", 180, "score", "Back onto Red Goal 2: corner stack (4th)"),
- (-31, -28, 0, None, "Up the lane past Red Goal 2", None),
- (-52.5, -0.5, 150, "stop", "Up to the wall stack by the left short goal", None),
- N("A", 135, "grab", "Back onto WALL STACK A, grab"),
- (-52, 2, 170, "stop", "Forward off the wall", None),
- N("LS", 180, "score", "Wall stack A on the left short goal (if it has a pin)"),
+ (-60, 0, 0, "start", "1: start at the wall toggle, preload (bare) in the claw", None),
+ N("G2", 0, "score", "2: curve back onto Red Goal 2: PRELOAD (1st)"),
+ (-47.6, -6, 0, "stop", "Pull forward off the goal", None),
+ N("C", 45, "grab", "3: back onto the WALL STACK left of Red Goal 2"),
+ (-52, -4, 30, "stop", "Forward off the wall", None),
+ N("G2", 0, "score", "Back onto Red Goal 2: wall stack (2nd)"),
+ (-45, -3, 35, "stop", "Pull forward off the goal, angled", None),
+ (-63, -26, 0, None, "Back down the left side of Red Goal 2", None),
+ N("CS", 270, "grab", "4: curve back onto the CORNER STACK below Red Goal 2"),
+ N("G2", 180, "score", "Curve back up onto Red Goal 2: corner stack (3rd)"),
+ (-47.6, -43, 180, "stop", "Pull forward off the goal", None),
+ N("FS", 180, "grab", "5: curve back up onto the FIELD STACK"),
+ N("G2", 90, "score", "Curve back onto Red Goal 2: field stack (4th)"),
+ (-30, -23.8, 90, "stop", "Pull forward off the goal", None),
+ (-34, -4, 160, None, "Back up the lane, past Red Goal 2", None),
+ N("A", 135, "grab", "6: curve back onto the WALL STACK by the short goal"),
+ (-52, 4, 170, "stop", "Forward off the wall", None),
+ N("LS", 180, "score", "Back onto the left short goal: wall stack"),
 ]
 # a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
 for _i in range(1, len(R)):
@@ -188,11 +189,11 @@ def crash_check():
     obst += [(2 * T, T, 3.5, "blue goal"), (T, 2 * T, 3.5, "blue goal"), (-T, 2 * T, 3.5, "top short"), (2 * T, -T, 3.5, "right short")]
     for cx_, cy_ in [(-2 * T, 2 * T), (2 * T, -2 * T)]: obst.append((cx_, cy_, 6.8, "pin cluster"))
     for n_, (cx_, cy_) in CL.items(): obst.append((cx_, cy_, 2.8, "cluster cup"))
-    for px, py in [(T, T), (2 * T, 2 * T), (67.6, 22.1), (67.6, -22.1), (-21.5, 66.8), (21.5, 66.8)]: obst.append((px, py, 1.8, "pin"))
+    for px, py in [(T, T), (2 * T, 2 * T), (69.5, 24), (69.5, -24), (-24, 69.5), (24, 69.5)]: obst.append((px, py, 1.8, "pin"))
     gone = set(); worst = []
     t = 0; problems = []
     for dur, fn, k, ph in segs:
-        tgt = R[k][5] if R[k][3] in ("score", "tall", "pick", "grab") else None
+        tgt = R[k][5] if (R[k][3] in ("score", "tall", "pick", "grab") and ph == "drive") else None
         live = list(obst) + [(px, py, 1.8, n) for n, (px, py) in CPINS.items() if n not in gone] + [(px, py, 1.8, n) for n, (px, py) in PINS.items() if n not in gone] + [(px, py, 2.8, n) for n, (px, py) in STACKS.items() if n not in gone]
         for m in range(0, 21):
             xx, yy, hh = fn(m / 20)
@@ -212,10 +213,11 @@ def crash_check():
                         if R[k][3] != "load": problems.append((round(t, 1), R[k][4], "wall", round(WALL - max(abs(wx), abs(wy)), 1)))
         if ph == "act" and R[k][3] in ("grab", "pick"): gone.add(R[k][5])
         t += dur
-    seen = set(); out = []
+    worst = {}
     for p in problems:
-        if (p[1], p[2]) not in seen: seen.add((p[1], p[2])); out.append(p)
-    return out
+        key = (p[1], p[2])
+        if key not in worst or p[3] < worst[key][3]: worst[key] = p
+    return sorted(worst.values())
 
 HOLD = 3.0
 
@@ -257,7 +259,7 @@ def field_layer():
     d.rectangle([X0, Y0, X1, Y1], fill=(214, 62, 62), outline=(30, 30, 30), width=2)
     X, Y = P(-WALL + 2, -68); d.text((X + 4, Y + 4), "loader", font=f_xs, fill=(50, 54, 62), anchor="lm")
     # yellow wall pins
-    for px, py in [(67.6, 22.1), (67.6, -22.1), (-21.5, 66.8), (21.5, 66.8)]:  # wall stacks (cup + pin)
+    for px, py in [(69.5, 24), (69.5, -24), (-24, 69.5), (24, 69.5)]:  # wall stacks (cup + pin)
         circ(px, py, 2.5, (240, 196, 40), w=2); circ(px, py, 1.0, (255, 255, 255), w=1)
     # (our two field stacks are drawn per frame: they disappear when grabbed)
     for px, py in [(T, T), (2 * T, 2 * T)]:
@@ -271,7 +273,7 @@ def field_layer():
     d.rectangle([760, 0, W, H], fill=(255, 255, 255))
     d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
     d.text((790, 30), "19109M  ·  AWP route (draft)", font=f_m, fill=(110, 116, 126))
-    d.text((790, 56), "Red Goal 2 x4, then wall stack A", font=f_b, fill=(20, 22, 26))
+    d.text((790, 56), "Your path: G2 x4, then short goal", font=f_b, fill=(20, 22, 26))
     d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
     return im
 
