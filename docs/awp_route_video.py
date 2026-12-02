@@ -46,19 +46,22 @@ def N(target, h, act, text, extra=None):
     x_, y_ = back(tgt, h, 1.0 if target == "TALL" else 0.0); return (x_, y_, h, act, text, extra if extra else target)  # the tall goal is wider
 R = [
  (-60, 0, 0, "start", "Start at the wall toggle, preload (bare) in the claw", None),
- N("G2", 0, "score", "Curve back onto Red Goal 2: PRELOAD (1st)"),
+ N("G2", 0, "score", "Curve back onto Red Goal 2: PRELOAD"),
  I("A", 300, "Forward curve: INTAKE the wall stack by the short goal"),
  (-56, 4, 300, "stop", "Hand it to the claw", None),
- N("LS", 180, "score", "Curve back onto the short goal (has a pin): wall stack"),
+ N("LS", 180, "score", "Curve back onto the short goal: wall stack"),
  (-47.6, 4, 180, "stop", "Pull forward off the goal", None),
- N("C", 45, "grab", "Back onto the WALL STACK left of Red Goal 2"),
+ N("C", 45, "grab", "Back onto the WALL STACK beside Red Goal 2"),
  (-52, -4, 30, "stop", "Forward off the wall", None),
- N("G2", 0, "score", "Back onto Red Goal 2: wall stack (2nd)"),
+ N("G2", 0, "score", "Back onto Red Goal 2: wall stack"),
  (-36, -2, 70, "stop", "Pull forward to the right", None),
  N("ML", 180, "pick", "Back onto the pin on the middle square's corner"),
  N("TALL", 225, "tall", "Curve back onto the TALL GOAL: middle-square pin"),
- I("FS", 225, "Straight forward: INTAKE the field stack"),
- N("G2", 90, "score", "Turn, back onto Red Goal 2: field stack (3rd)"),
+ I("FS", 225, "Forward down the diagonal: INTAKE the field stack (to the claw)"),
+ I("CS", 225, "Keep going: INTAKE the corner stack (held in the intake)"),
+ N("G2", 180, "score", "Turn, back up onto Red Goal 2: field stack"),
+ N("G2", 180, "handoff", "Intake hands the corner stack to the claw"),
+ N("G2", 180, "score", "Red Goal 2: corner stack"),
 ]
 # a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
 for _i in range(1, len(R)):
@@ -86,6 +89,8 @@ def act_time(i):
         return 0.2  # drive in and drop: no cascade lift
     if a == "intake":
         return 0.4  # the intake pulls the stack in and hands it back to the claw
+    if a == "handoff":
+        return 0.4  # the intake passes the stack it's holding to the claw
     return {"tall": 0.4, "pick": 0.15, "grab": 0.15, "load": 0.5, "arm": 0.35, "stop": 0.0, "start": 0.1}.get(a, 0)  # grabs close on the sensor as it drives in
 
 def bez(p0, p1, p2, p3, u):
@@ -277,7 +282,7 @@ def field_layer():
     d.rectangle([760, 0, W, H], fill=(255, 255, 255))
     d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
     d.text((790, 30), "19109M  ·  AWP route (draft)", font=f_m, fill=(110, 116, 126))
-    d.text((790, 56), "6 halves: G2 x3, short goal x2, tall", font=f_b, fill=(20, 22, 26))
+    d.text((790, 56), "7 halves: G2 x4, short goal x2, tall", font=f_b, fill=(20, 22, 26))
     d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
     return im
 
@@ -289,7 +294,7 @@ BASE = field_layer()
 CARRY = []
 _c = False
 for _r in R:
-    if _r[3] in ("pick", "grab", "load", "intake"): _c = True
+    if _r[3] in ("pick", "grab", "load", "intake", "handoff"): _c = True
     if _r[3] in ("score", "tall"): _c = False
     CARRY.append(_c)
 
@@ -319,7 +324,7 @@ def frame(t, trail):
     trail.append(P(x, y))
     if len(trail) > 1: d.line(trail, fill=(214, 62, 62), width=3, joint="curve")
     if t >= TOTAL: carrying = False
-    elif phase == "act" and R[idx][3] in ("pick", "grab", "load", "intake"): carrying = CARRY[idx]
+    elif phase == "act" and R[idx][3] in ("pick", "grab", "load", "intake", "handoff"): carrying = CARRY[idx]
     else: carrying = CARRY[idx - 1] if idx > 0 else False
     done_steps = set(range(1, idx)) | ({idx} if (phase == "act" or t >= TOTAL) else set())
     def stack(px, py):
@@ -360,7 +365,7 @@ def frame(t, trail):
         d.text((790, yy), f"{j:2d}", font=f_xs, fill=(150, 155, 165))
         d.text((818, yy), R[j][4], font=f_m if cur else f_s, fill=col)
         yy += 29
-    d.text((790, 690), "halves count includes the short goal's starting pin · AWP: 6 halves, 2 goals with 2+", font=f_xs, fill=(110, 116, 126))
+    d.text((790, 690), "counter starts at 1: the short goal's starting pin · Worlds AWP: 7 halves", font=f_xs, fill=(110, 116, 126))
     return im
 
 n = int((TOTAL + HOLD) * FPS)

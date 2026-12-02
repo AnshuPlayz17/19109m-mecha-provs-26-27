@@ -34,10 +34,10 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Autonomous Win Point plan (draft)</span>
     <h1>AWP route</h1>
-    <p class="lede">Red Goal 2 gets the preload, the wall stack beside it and the field stack. The short goal (it starts with a pin) gets the wall stack next to it. The pin on the middle square's left corner goes in the tall goal. The intake takes a stack from the front when the robot is already facing it. Planned only.</p>
+    <p class="lede">The original plan (preload, the wall stack beside Red Goal 2, the field stack and the corner stack on Red Goal 2, the wall stack on the short goal), plus the pin on the middle square's corner on the tall goal. After the tall goal the robot drives straight down the diagonal: the intake takes the field stack (to the claw) and then the corner stack (held), and both go on Red Goal 2 without driving again. Planned only.</p>
     <div class="stats">
-      <div class="stat"><b>6 halves</b><span>by ~13.1 s</span></div>
-      <div class="stat"><b>2 goals</b><span>with 2+ (Red Goal 2, short goal)</span></div>
+      <div class="stat"><b>7 halves</b><span>by ~14.5 s (counting the short goal's starting pin)</span></div>
+      <div class="stat"><b>3 goals</b><span>Red Goal 2, short goal, tall goal</span></div>
       <div class="stat"><b>0</b><span>crashes in the check</span></div>
     </div>
   </header>
@@ -54,10 +54,11 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
         <tr><td class="n">2</td><td>Wall stack by the short goal, intake</td><td>Left short goal</td><td class="n">~4.3 s</td></tr>
         <tr><td class="n">3</td><td>Wall stack beside Red Goal 2, claw</td><td>Red Goal 2</td><td class="n">~7.8 s</td></tr>
         <tr><td class="n">4</td><td>Pin on the middle square's left corner, claw</td><td>Tall goal</td><td class="n">~10.6 s</td></tr>
-        <tr><td class="n">5</td><td>Field stack, intake (straight ahead from the tall goal)</td><td>Red Goal 2</td><td class="n">~13.1 s</td></tr>
+        <tr><td class="n">5</td><td>Field stack, intake (passed to the claw)</td><td>Red Goal 2</td><td class="n">~13.9 s</td></tr>
+        <tr><td class="n">6</td><td>Corner stack, intake (held, then passed to the claw)</td><td>Red Goal 2</td><td class="n">~14.5 s</td></tr>
       </tbody>
     </table></div>
-    <p class="note">Halves: Red Goal 2 = 3, short goal = 2 (its starting pin + the wall stack), tall goal = 1, so 6 halves with 2 goals at 2 or more. That's the standard AWP. Worlds-qualifying events need 7 halves and 3 goals with 2+: the corner stack on Red Goal 2 would add a 7th half but not a 3rd goal. Times assume a fast, well-tuned drive (~70 in/s) and an intake that hands a stack to the claw in ~0.4 s.</p>
+    <p class="note">Halves: Red Goal 2 = 4, short goal = 2 (its starting pin + the wall stack), tall goal = 1, so 7 halves. Standard AWP (6 halves, 2 goals with 2+) is met; the Worlds-qualifying version also needs a 3rd goal with 2+, which the tall goal's 1 doesn't give. Times assume a fast, well-tuned drive (~70 in/s) and an intake that can hold one stack while the claw has another.</p>
   </section>
 
   <section>
@@ -66,7 +67,8 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <li>The intake has to pass a stack from the front to the claw at the back.</li>
       <li>That the middle square's corner pin is ours to take in auto, and that its half in the tall goal counts for us in auto (the tall goal is in the middle).</li>
       <li>Which half of that pin faces up (red counts for red, blue doesn't).</li>
-      <li>About 1.9 s spare; no robot may touch the field perimeter at the end.</li>
+      <li>Only ~0.5 s spare. No robot may touch the field perimeter at the end.</li>
+      <li>The intake has to hold the corner stack while the claw still has the field stack.</li>
     </ul>
   </section>
 </div>
