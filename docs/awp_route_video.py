@@ -81,8 +81,8 @@ def act_time(i):
     a = R[i][3]
     if a == "score":
         on = sum(1 for k in range(i) if R[k][3] == "score" and R[k][5] == R[i][5])
-        return 0.25  # drive in and drop: no cascade lift
-    return {"tall": 0.4, "pick": 0.25, "grab": 0.3, "load": 0.5, "arm": 0.35, "stop": 0.05, "start": 0.1}.get(a, 0)
+        return 0.2  # drive in and drop: no cascade lift
+    return {"tall": 0.4, "pick": 0.15, "grab": 0.15, "load": 0.5, "arm": 0.35, "stop": 0.0, "start": 0.1}.get(a, 0)  # grabs close on the sensor as it drives in
 
 def bez(p0, p1, p2, p3, u):
     a = (1 - u) ** 3; b = 3 * (1 - u) ** 2 * u; c = 3 * (1 - u) * u * u; d = u ** 3
@@ -117,12 +117,12 @@ while i < len(R):
         sv = hv(ch)
         st = (s * sv[0], s * sv[1])
         off = math.degrees(math.acos(max(-1, min(1, (st[0] * chord[0] + st[1] * chord[1]) / L))))
-        if off > 75:  # can't curve from here: turn in place toward the chord first
+        if off > 100:  # can't curve from here: turn in place toward the chord first
             want = ang(*chord) if s > 0 else ang(*chord) + 180
             dh = wrap(want - ch)
             segs.append((abs(dh) / TURN + 0.05, lambda u, x=cx, y=cy, h=ch, dh=dh: (x, y, h + dh * u), k, "turn"))
             ch = ch + dh; sv = hv(ch); st = (s * sv[0], s * sv[1])
-        kk = 0.42 * L
+        kk = 0.5 * L
         p0 = (cx, cy); p1 = (cx + st[0] * kk, cy + st[1] * kk)
         p3 = (nx, ny); p2 = (nx - s * ev[0] * kk, ny - s * ev[1] * kk)
         pts = []
