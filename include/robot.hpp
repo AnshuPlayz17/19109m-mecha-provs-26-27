@@ -35,7 +35,8 @@ extern pros::Motor intakeMotor;
 extern DualImu imu;
 extern pros::Rotation verticalEnc, horizontalEnc, cascadeRot;
 extern pros::Distance distLeft, distRight, distFront, clawDist;
-extern pros::Optical frontOptical, leftOptical, rightOptical;
+extern pros::Optical optical1, optical2;
+extern pros::Distance intakeDist;
 extern pros::adi::Pneumatics clawPiston, armFlipPiston, balancerPiston;
 extern lemlib::Chassis chassis;
 extern pros::Controller controller;
@@ -73,6 +74,8 @@ void clawOpen(bool wait = true);
 bool clawClosed();
 /** Whether the claw distance sensor sees a pin in the claw. */
 bool clawHasPin();
+/** Whether the intake distance sensor sees a stack in the intake. */
+bool intakeHasStack();
 
 // ---- match loading ----
 /** Main way: cascade down, claw open, wait for a load dropped in from the back, close, lift a
@@ -92,8 +95,8 @@ bool armFlipped();
 
 // ---- toggle optical ----
 enum class ToggleColor { NONE, RED, BLUE };
-/** Which toggle optical. In autos use mside() so LEFT/RIGHT swap on blue. */
-enum class Side { FRONT, LEFT, RIGHT };
+/** Which toggle optical (both face the front). */
+enum class Side { ONE, TWO };
 /** The color a toggle optical sees (NONE if nothing is close or the color isn't clear). */
 ToggleColor toggleColor(Side side);
 /** Whether the toggle in front of that sensor shows our alliance's color. */

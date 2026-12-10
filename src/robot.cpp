@@ -80,7 +80,8 @@ pros::Rotation verticalEnc(TRACK_VERTICAL);
 pros::Rotation horizontalEnc(TRACK_HORIZONTAL);
 pros::Rotation cascadeRot(CASCADE_ROT);
 pros::Distance distLeft(DIST_LEFT), distRight(DIST_RIGHT), distFront(DIST_FRONT), clawDist(CLAW_DIST);
-pros::Optical frontOptical(FRONT_OPTICAL), leftOptical(LEFT_OPTICAL), rightOptical(RIGHT_OPTICAL);
+pros::Optical optical1(OPTICAL_1), optical2(OPTICAL_2);
+pros::Distance intakeDist(INTAKE_DIST);
 
 pros::adi::Pneumatics clawPiston(CLAW_PISTON, false);
 pros::adi::Pneumatics armFlipPiston(ARM_FLIP_PISTON, false);
@@ -244,6 +245,12 @@ bool clawHasPin() {
 	return mm > 0 && mm <= CLAW_PIN_MM;
 }
 
+bool intakeHasStack() {
+	if (INTAKE_STACK_MM <= 0) return false;
+	int mm = intakeDist.get_distance();
+	return mm > 0 && mm <= INTAKE_STACK_MM;
+}
+
 // ============================================================================
 // Match loading
 // ============================================================================
@@ -312,9 +319,7 @@ bool armFlipped() { return armFlipPiston.is_extended(); }
 
 namespace {
 pros::Optical& optical(Side side) {
-	if (side == Side::LEFT) return leftOptical;
-	if (side == Side::RIGHT) return rightOptical;
-	return frontOptical;
+	return side == Side::TWO ? optical2 : optical1;
 }
 } // namespace
 
@@ -399,6 +404,6 @@ void robotStart() {
 	cascadeMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
 	intakeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 	cascadeRot.reset_position(); // the cascade starts all the way down
-	for (pros::Optical* o : {&frontOptical, &leftOptical, &rightOptical}) o->set_led_pwm(100);
+	for (pros::Optical* o : {&optical1, &optical2}) o->set_led_pwm(100);
 	pros::Task cascadeLoop(cascadeTask, "cascade");
 }

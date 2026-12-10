@@ -56,14 +56,14 @@ const Port PORTS[] = {
 	{DIST_FRONT, pros::DeviceType::distance, "DistF"},
 	{CLAW_DIST, pros::DeviceType::distance, "ClawDist"},
 	{std::abs(CASCADE_ROT), pros::DeviceType::rotation, "CascRot"},
-	{FRONT_OPTICAL, pros::DeviceType::optical, "OptF"},
-	{LEFT_OPTICAL, pros::DeviceType::optical, "OptL"},
-	{RIGHT_OPTICAL, pros::DeviceType::optical, "OptR"},
+	{OPTICAL_1, pros::DeviceType::optical, "Opt1"},
+	{OPTICAL_2, pros::DeviceType::optical, "Opt2"},
+	{INTAKE_DIST, pros::DeviceType::distance, "IntakeDist"},
 };
 
 /** How many measurements in config.hpp are still placeholders. */
 int unmeasured() {
-	double values[] = {CASCADE_IN_PER_DEG, CLAW_HEIGHT_DOWN, static_cast<double>(CLAW_PIN_MM),
+	double values[] = {CASCADE_IN_PER_DEG, CLAW_HEIGHT_DOWN, static_cast<double>(CLAW_PIN_MM), static_cast<double>(INTAKE_STACK_MM),
 	                   TOGGLE_HIT_IN};
 	int n = 0;
 	for (double v : values)
@@ -112,17 +112,17 @@ Check checkCascade() {
 }
 
 Check checkClaw() {
-	std::snprintf(buf, sizeof buf, "Claw %s, %s (%d mm)", clawClosed() ? "closed" : "open",
-	              clawHasPin() ? "pin in" : "no pin", static_cast<int>(clawDist.get_distance()));
+	std::snprintf(buf, sizeof buf, "Claw %s, %s (%d mm) | intake %s (%d mm)", clawClosed() ? "closed" : "open",
+	              clawHasPin() ? "pin in" : "no pin", static_cast<int>(clawDist.get_distance()),
+	              intakeHasStack() ? "stack" : "empty", static_cast<int>(intakeDist.get_distance()));
 	return {buf, WHITE};
 }
 
 const char* colorName(ToggleColor c) { return c == ToggleColor::RED ? "RED" : c == ToggleColor::BLUE ? "BLUE" : "-"; }
 
 Check checkToggles() {
-	std::snprintf(buf, sizeof buf, "Opticals F %s %.0f  L %s %.0f  R %s %.0f", colorName(toggleColor(Side::FRONT)),
-	              toggleHue(Side::FRONT), colorName(toggleColor(Side::LEFT)), toggleHue(Side::LEFT),
-	              colorName(toggleColor(Side::RIGHT)), toggleHue(Side::RIGHT));
+	std::snprintf(buf, sizeof buf, "Opticals (front) 1: %s %.0f   2: %s %.0f", colorName(toggleColor(Side::ONE)),
+	              toggleHue(Side::ONE), colorName(toggleColor(Side::TWO)), toggleHue(Side::TWO));
 	return {buf, WHITE};
 }
 

@@ -29,8 +29,6 @@ void runSelectedAuto();
 float mx(float x);
 /** a heading on our side. */
 float mh(float heading);
-/** A toggle optical on our side: LEFT/RIGHT as written on red, swapped on blue. */
-Side mside(Side side);
 /** Drive to a point (red-side coordinates). */
 void goTo(float x, float y, int timeout = 2000, bool forwards = true, float maxSpeed = 127);
 /** Turn to a heading (red-side). */

@@ -28,7 +28,7 @@ constexpr std::int8_t CASCADE_B = -6;
 constexpr std::int8_t CASCADE_C = 8;
 constexpr std::int8_t INTAKE_MOTOR = 7;
 
-constexpr std::uint8_t RIGHT_OPTICAL = 9;  // toggle optical, right side
+constexpr std::uint8_t OPTICAL_2 = 9;      // toggle optical 2, faces the front
 
 // Sensors
 constexpr std::uint8_t IMU_A = 10;
@@ -39,9 +39,9 @@ constexpr std::uint8_t DIST_LEFT = 14;       // wall distance sensors
 constexpr std::uint8_t DIST_RIGHT = 15;
 constexpr std::uint8_t DIST_FRONT = 16;
 constexpr std::uint8_t CLAW_DIST = 17;
-constexpr std::uint8_t LEFT_OPTICAL = 18;  // toggle optical, left side
+constexpr std::uint8_t OPTICAL_1 = 18;     // toggle optical 1, faces the front
 constexpr std::int8_t CASCADE_ROT = 19;
-constexpr std::uint8_t FRONT_OPTICAL = 20; // toggle optical, front
+constexpr std::uint8_t INTAKE_DIST = 20;   // distance sensor in the intake: sees a stack in it
 // port 21: radio
 
 // Pistons (3-wire ports on the brain)
@@ -108,6 +108,7 @@ constexpr bool BALANCER_OUT_IS_EXTENDED = true; // PLANNED: air pushes them out
 constexpr bool CLAW_OUT_IS_CLOSED = true;    // PLANNED: air closes the claw (strong grip), rubber bands open it
 constexpr int CLAW_MS = 200;                 // time to close / open
 constexpr int CLAW_PIN_MM = 0;               // MEASURE: claw distance sensor reading with a pin in the claw (+ a few mm)
+constexpr int INTAKE_STACK_MM = 0;           // MEASURE: intake distance sensor reading with a stack in the intake (+ a few mm)
 
 // Match loading. Main way: dropped into the claw from the back, then close and lift.
 constexpr int LOAD_SETTLE_MS = 100;          // after the sensor sees the load: time for it to drop all the way in
