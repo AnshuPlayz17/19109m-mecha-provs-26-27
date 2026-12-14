@@ -7,9 +7,64 @@
 
 using namespace cfg;
 
+// ============================================================================
+// Two IMUs averaged
+// ============================================================================
+
 namespace {
 bool good(double v) { return std::isfinite(v) && v != PROS_ERR_F; }
 } // namespace
+
+DualImu::DualImu(std::uint8_t portA, std::uint8_t portB) : pros::Imu(portA), b(portB) {}
+
+std::int32_t DualImu::reset(bool blocking) const {
+	b.reset(false);
+	std::int32_t r = pros::Imu::reset(false);
+	if (blocking) {
+		pros::delay(100);
+		while (is_calibrating()) pros::delay(10);
+	}
+	return r;
+}
+
+bool DualImu::is_calibrating() const { return pros::Imu::is_calibrating() || b.is_calibrating(); }
+
+double DualImu::rotationA() const {
+	double v = pros::Imu::get_rotation();
+	return good(v) ? v * IMU_A_SCALE : INFINITY;
+}
+
+double DualImu::rotationB() const {
+	double v = b.get_rotation();
+	return good(v) ? v * IMU_B_SCALE : INFINITY;
+}
+
+bool DualImu::okA() const { return std::isfinite(rotationA()); }
+bool DualImu::okB() const { return std::isfinite(rotationB()); }
+
+double DualImu::get_rotation() const {
+	double ra = rotationA(), rb = rotationB();
+	if (std::isfinite(ra) && std::isfinite(rb)) return (ra + rb) / 2;
+	if (std::isfinite(ra)) return ra;
+	if (std::isfinite(rb)) return rb;
+	return PROS_ERR_F;
+}
+
+double DualImu::get_heading() const {
+	double r = get_rotation();
+	if (!good(r)) return PROS_ERR_F;
+	double h = std::fmod(r, 360);
+	return h < 0 ? h + 360 : h;
+}
+
+std::int32_t DualImu::set_rotation(double target) const {
+	b.set_rotation(target / IMU_B_SCALE);
+	return pros::Imu::set_rotation(target / IMU_A_SCALE);
+}
+
+std::int32_t DualImu::set_heading(double target) const { return set_rotation(target); }
+std::int32_t DualImu::tare_rotation() const { return set_rotation(0); }
+std::int32_t DualImu::tare_heading() const { return set_rotation(0); }
 
 // ============================================================================
 // Devices
@@ -20,12 +75,12 @@ pros::MotorGroup rightDrive({RIGHT_FRONT, RIGHT_BACK}, pros::MotorGears::blue);
 pros::MotorGroup cascadeMotors({CASCADE_A, CASCADE_B, CASCADE_C});
 pros::Motor intakeMotor(INTAKE_MOTOR);
 
-pros::Imu imu(IMU);
+DualImu imu(IMU_A, IMU_B);
 pros::Rotation verticalEnc(TRACK_VERTICAL);
 pros::Rotation horizontalEnc(TRACK_HORIZONTAL);
 pros::Rotation cascadeRot(CASCADE_ROT);
 pros::Distance distLeft(DIST_LEFT), distRight(DIST_RIGHT), clawDist(CLAW_DIST);
-pros::Optical optical1(OPTICAL_1), optical2(OPTICAL_2), opticalSide(OPTICAL_SIDE), opticalSide2(OPTICAL_SIDE_2);
+pros::Optical optical1(OPTICAL_1), optical2(OPTICAL_2), opticalSide(OPTICAL_SIDE);
 pros::Distance intakeDist(INTAKE_DIST);
 
 pros::adi::Pneumatics clawPiston(CLAW_PISTON, false);
@@ -67,7 +122,7 @@ lemlib::ControllerSettings angularPid(2, // kP
 lemlib::Chassis chassis(drivetrain, lateralPid, angularPid, sensors);
 
 void calibrate() {
-	imu.reset(true); // waits until it has calibrated
+	imu.reset(true);
 	chassis.calibrate(false); // the IMUs are done; this resets the tracking wheels
 }
 
@@ -265,7 +320,6 @@ bool armFlipped() { return armFlipPiston.is_extended(); }
 namespace {
 pros::Optical& optical(Side side) {
 	if (side == Side::SIDE) return opticalSide;
-	if (side == Side::SIDE2) return opticalSide2;
 	return side == Side::TWO ? optical2 : optical1;
 }
 } // namespace
@@ -350,6 +404,6 @@ void robotStart() {
 	cascadeMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
 	intakeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 	cascadeRot.reset_position(); // the cascade starts all the way down
-	for (pros::Optical* o : {&optical1, &optical2, &opticalSide, &opticalSide2}) o->set_led_pwm(100);
+	for (pros::Optical* o : {&optical1, &optical2, &opticalSide}) o->set_led_pwm(100);
 	pros::Task cascadeLoop(cascadeTask, "cascade");
 }

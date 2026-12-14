@@ -25,7 +25,7 @@ void autonomous() {
 	lemlib::Pose p = chassis.getPose();
 	ui::report("done in %.2f s", (pros::millis() - start) / 1000.0);
 	ui::report("end: x %.1f  y %.1f  heading %.1f", p.x, p.y, p.theta);
-	ui::report("heading %.1f, battery %d%%", imu.get_rotation(),
+	ui::report("IMUs differ %.1f deg, battery %d%%", std::abs(imu.rotationA() - imu.rotationB()),
 	           static_cast<int>(pros::battery::get_capacity()));
 	if (!std::isnan(cascadeInches())) ui::report("cascade %.1f in, claw %s", cascadeInches(), clawClosed() ? "closed" : "open");
 	ui::showReport(30000);

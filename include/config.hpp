@@ -31,8 +31,8 @@ constexpr std::int8_t INTAKE_MOTOR = 7;
 constexpr std::uint8_t OPTICAL_2 = 9;      // toggle optical 2, faces the front
 
 // Sensors
-constexpr std::uint8_t IMU = 10;
-constexpr std::uint8_t OPTICAL_SIDE_2 = 11; // toggle optical, faces the other side
+constexpr std::uint8_t IMU_A = 10;
+constexpr std::uint8_t IMU_B = 11;
 constexpr std::int8_t TRACK_VERTICAL = 12;   // rotation sensor, wheel rolls forward/back
 constexpr std::int8_t TRACK_HORIZONTAL = 13; // rotation sensor, wheel rolls left/right
 constexpr std::uint8_t DIST_LEFT = 14;       // wall distance sensors
@@ -65,6 +65,10 @@ constexpr float TRACK_WHEEL_DIAMETER = lemlib::Omniwheel::NEW_2; // 2" omnis (2.
 constexpr float VERTICAL_OFFSET = -0.25; // PLANNED: cross-brace hole 15, 0.25" left of the center line
 constexpr float HORIZONTAL_OFFSET = -1;  // PLANNED: drive-rail hole 20, 1" behind the turning center (hole 18)
 
+// If one IMU always reads a little more or less than the other over 10 turns, fix it here
+// (1.0 = no change). Measure: spin 10 full turns by hand, scale = 3600 / reading.
+constexpr double IMU_A_SCALE = 1.0;
+constexpr double IMU_B_SCALE = 1.0;
 
 // ============================================================================
 // Wall distance sensors (for position resets)
@@ -131,5 +135,6 @@ constexpr double TOGGLE_HIT_IN = 0;          // MEASURE: cascade rise (in) where
 // ============================================================================
 
 constexpr int BATTERY_MIN_PERCENT = 80;
+constexpr double IMU_MAX_DISAGREE = 2;       // degrees between the two IMUs before the check turns red
 
 } // namespace cfg

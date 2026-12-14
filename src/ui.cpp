@@ -47,7 +47,8 @@ const Port PORTS[] = {
 	{std::abs(CASCADE_B), pros::DeviceType::motor, "CascB"},
 	{std::abs(INTAKE_MOTOR), pros::DeviceType::motor, "Intake"},
 	{std::abs(CASCADE_C), pros::DeviceType::motor, "CascC"},
-	{IMU, pros::DeviceType::imu, "IMU"},
+	{IMU_A, pros::DeviceType::imu, "IMU A"},
+	{IMU_B, pros::DeviceType::imu, "IMU B"},
 	{std::abs(TRACK_VERTICAL), pros::DeviceType::rotation, "TrackV"},
 	{std::abs(TRACK_HORIZONTAL), pros::DeviceType::rotation, "TrackH"},
 	{DIST_LEFT, pros::DeviceType::distance, "DistL"},
@@ -57,7 +58,6 @@ const Port PORTS[] = {
 	{OPTICAL_1, pros::DeviceType::optical, "Opt1"},
 	{OPTICAL_2, pros::DeviceType::optical, "Opt2"},
 	{OPTICAL_SIDE, pros::DeviceType::optical, "OptSide"},
-	{OPTICAL_SIDE_2, pros::DeviceType::optical, "OptSide2"},
 	{INTAKE_DIST, pros::DeviceType::distance, "IntakeDist"},
 };
 
@@ -74,11 +74,13 @@ int unmeasured() {
 char buf[160];
 
 Check checkImu() {
-	if (imu.is_calibrating()) return {"IMU: calibrating, keep still", YELLOW};
-	double r = imu.get_rotation();
-	if (!std::isfinite(r) || r == PROS_ERR_F) return {"IMU not working", RED};
-	std::snprintf(buf, sizeof buf, "IMU ok, heading %.1f", r);
-	return {buf, GREEN};
+	bool calibrating = imu.is_calibrating();
+	bool a = imu.okA(), b = imu.okB();
+	if (calibrating) return {"IMUs: calibrating, keep still", YELLOW};
+	if (!a || !b) return {std::string("IMU ") + (!a ? "A" : "") + (!a && !b ? "+" : "") + (!b ? "B" : "") + " not working", RED};
+	double diff = std::abs(imu.rotationA() - imu.rotationB());
+	std::snprintf(buf, sizeof buf, "IMUs ok, differ %.1f deg, heading %.1f", diff, imu.get_rotation());
+	return {buf, diff <= IMU_MAX_DISAGREE ? GREEN : RED};
 }
 
 Check checkPorts() {
@@ -119,10 +121,9 @@ Check checkClaw() {
 const char* colorName(ToggleColor c) { return c == ToggleColor::RED ? "RED" : c == ToggleColor::BLUE ? "BLUE" : "-"; }
 
 Check checkToggles() {
-	std::snprintf(buf, sizeof buf, "Opt 1 %s %.0f  2 %s %.0f  side %s %.0f  side2 %s %.0f", colorName(toggleColor(Side::ONE)),
+	std::snprintf(buf, sizeof buf, "Opticals 1: %s %.0f  2: %s %.0f  side: %s %.0f", colorName(toggleColor(Side::ONE)),
 	              toggleHue(Side::ONE), colorName(toggleColor(Side::TWO)), toggleHue(Side::TWO),
-	              colorName(toggleColor(Side::SIDE)), toggleHue(Side::SIDE), colorName(toggleColor(Side::SIDE2)),
-	              toggleHue(Side::SIDE2));
+	              colorName(toggleColor(Side::SIDE)), toggleHue(Side::SIDE));
 	return {buf, WHITE};
 }
 
