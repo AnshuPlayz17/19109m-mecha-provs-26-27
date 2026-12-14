@@ -88,6 +88,7 @@ pros::adi::Pneumatics armFlipPiston(ARM_FLIP_PISTON, false);
 pros::adi::Pneumatics balancerPiston(BALANCER_PISTON, !BALANCER_OUT_IS_EXTENDED);
 pros::adi::Pneumatics balancerPiston2(BALANCER_PISTON_2, !BALANCER_OUT_IS_EXTENDED);
 pros::adi::Pneumatics intakeRaisePiston(INTAKE_RAISE_PISTON, false);
+pros::adi::DigitalIn cascadeBottom(CASCADE_BOTTOM_SWITCH);
 
 pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
@@ -203,6 +204,8 @@ void updateBalancers() {
 
 void cascadeTask() {
 	while (true) {
+		// all the way down: the height is exactly 0 here, so any string stretch or slip is wiped out
+		if (cascadeBottom.get_value() && std::abs(cascadeRot.get_position()) > 50) cascadeRot.reset_position();
 		updateBalancers();
 		updateLanded();
 		if (cascadeAuto && cascadeSetUp()) {
@@ -235,6 +238,8 @@ double cascadeInches() {
 bool balancersOut() { return balancersAreOut; }
 
 bool cascadeLanded() { return landed; }
+
+bool cascadeAtBottom() { return cascadeBottom.get_value(); }
 
 bool scoreByFeel(int timeout) {
 	std::uint32_t start = pros::millis();

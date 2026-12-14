@@ -105,9 +105,9 @@ Check checkArm() {
 Check checkCascade() {
 	double in = cascadeInches();
 	if (std::isnan(in)) return {"Cascade: not set up (CASCADE_IN_PER_DEG)", YELLOW};
-	std::snprintf(buf, sizeof buf, "Cascade %.1f in (%.0f deg), %d mA%s", in, cascadeRot.get_position() / 100.0,
-	              cascadeCurrent(), balancersOut() ? ", BALANCERS OUT" : "");
-	return {buf, std::abs(in) < 0.5 && !balancersOut() ? GREEN : RED};
+	std::snprintf(buf, sizeof buf, "Cascade %.1f in (%.0f deg), %d mA, %s%s", in, cascadeRot.get_position() / 100.0,
+	              cascadeCurrent(), cascadeAtBottom() ? "at bottom" : "NOT at bottom", balancersOut() ? ", BALANCERS OUT" : "");
+	return {buf, cascadeAtBottom() && !balancersOut() ? GREEN : RED};
 }
 
 Check checkClaw() {

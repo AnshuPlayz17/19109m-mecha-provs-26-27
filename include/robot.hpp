@@ -63,6 +63,8 @@ void cascadeManual(int power);
 /** True once, while lowering, the string has gone slack for LANDED_MS (current dropped, or the
  * slack switch opened): the stack has landed on the goal. Cleared when it stops lowering. */
 bool cascadeLanded();
+/** Whether the bottom limit switch is pressed (cascade all the way down). */
+bool cascadeAtBottom();
 /** The cascade motors' average current, mA (check screen, and how landing is felt). */
 int cascadeCurrent();
 /** Autos: lower until the stack lands on the goal, open the claw, then send the cascade to the
