@@ -7,35 +7,13 @@
 
 // Devices and mechanisms of the rebuild, used by driver control and the autos.
 
-/** Two IMUs that act like one: LemLib reads the average of both. If one stops working,
- * it uses the other one alone. */
-class DualImu : public pros::Imu {
-	public:
-		DualImu(std::uint8_t portA, std::uint8_t portB);
-		std::int32_t reset(bool blocking = false) const override;
-		bool is_calibrating() const override;
-		double get_rotation() const override;
-		double get_heading() const override;
-		std::int32_t set_rotation(double target) const override;
-		std::int32_t set_heading(double target) const override;
-		std::int32_t tare_rotation() const override;
-		std::int32_t tare_heading() const override;
-		/** Each IMU's own reading (infinity if it isn't working), for the check screen. */
-		double rotationA() const;
-		double rotationB() const;
-		bool okA() const;
-		bool okB() const;
-	private:
-		pros::Imu b;
-};
-
 extern pros::MotorGroup leftDrive, rightDrive;
 extern pros::MotorGroup cascadeMotors; // the 2 that always drive the cascade
 extern pros::Motor intakeMotor;
-extern DualImu imu;
+extern pros::Imu imu;
 extern pros::Rotation verticalEnc, horizontalEnc, cascadeRot;
 extern pros::Distance distLeft, distRight, clawDist;
-extern pros::Optical optical1, optical2, opticalSide;
+extern pros::Optical optical1, optical2, opticalSide, opticalSide2;
 extern pros::Distance intakeDist;
 extern pros::adi::Pneumatics clawPiston, armFlipPiston, balancerPiston;
 extern lemlib::Chassis chassis;
@@ -95,8 +73,8 @@ bool armFlipped();
 
 // ---- toggle optical ----
 enum class ToggleColor { NONE, RED, BLUE };
-/** Which toggle optical: ONE and TWO face the front, SIDE faces the side. */
-enum class Side { ONE, TWO, SIDE };
+/** Which toggle optical: ONE and TWO face the front, SIDE and SIDE2 face each side. */
+enum class Side { ONE, TWO, SIDE, SIDE2 };
 /** The color a toggle optical sees (NONE if nothing is close or the color isn't clear). */
 ToggleColor toggleColor(Side side);
 /** Whether the toggle in front of that sensor shows our alliance's color. */
