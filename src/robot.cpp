@@ -135,13 +135,31 @@ std::atomic<bool> cascadeAuto {false};
 std::atomic<double> cascadeTarget {0};
 std::atomic<int> cascadeManualPower {0};
 std::atomic<bool> cascadeThere {false};
+std::atomic<bool> landed {false};
+std::atomic<int> lastPower {0};
 
 bool cascadeSetUp() { return CASCADE_IN_PER_DEG != 0; }
 
 /** Power to the 2 cascade motors (0 = hold). */
 void cascadePower(int power) {
+	lastPower = power;
 	if (power == 0) cascadeMotors.brake();
 	else cascadeMotors.move(power);
+}
+
+/** Watches for the stack landing: pushing down, above the bottom, but the spool has stopped. */
+void updateLanded() {
+	static std::uint32_t slowSince = 0;
+	double in = cascadeInches();
+	double speed = std::abs(cascadeRot.get_velocity() / 100.0 * CASCADE_IN_PER_DEG); // in/s
+	bool pushingDown = lastPower < -CASCADE_HOLD_POWER;
+	if (!pushingDown || std::isnan(in) || in < LANDED_MIN_IN || speed > LANDED_SPEED) {
+		slowSince = 0;
+		landed = false;
+		return;
+	}
+	if (slowSince == 0) slowSince = pros::millis();
+	if (pros::millis() - slowSince >= static_cast<std::uint32_t>(LANDED_MS)) landed = true;
 }
 
 std::atomic<bool> balancersAreOut {false};
@@ -162,6 +180,7 @@ void updateBalancers() {
 void cascadeTask() {
 	while (true) {
 		updateBalancers();
+		updateLanded();
 		if (cascadeAuto && cascadeSetUp()) {
 			double error = cascadeTarget - cascadeInches();
 			if (std::abs(error) < CASCADE_TOLERANCE) {
@@ -190,6 +209,24 @@ double cascadeInches() {
 }
 
 bool balancersOut() { return balancersAreOut; }
+
+bool cascadeLanded() { return landed; }
+
+bool scoreByFeel(int timeout) {
+	std::uint32_t start = pros::millis();
+	cascadeManual(-90);
+	pros::delay(LANDED_MS); // let it get moving first
+	while (!landed) {
+		if (pros::millis() - start > static_cast<std::uint32_t>(timeout)) {
+			cascadeManual(0);
+			return false;
+		}
+		pros::delay(10);
+	}
+	clawOpen(true);
+	cascadeTo(0);
+	return true;
+}
 
 double clawHeight() { return CLAW_HEIGHT_DOWN + cascadeInches(); }
 

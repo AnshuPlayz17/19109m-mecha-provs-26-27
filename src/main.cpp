@@ -38,6 +38,8 @@ constexpr int DEADBAND = 8;
  * Driver controls (first try; tell us what you want changed):
  *   Left stick up/down: drive    Right stick left/right: turn
  *   R1 / R2: cascade up / down (holds when let go)    B: cascade all the way down
+ *   Scoring: hold R2 to lower the stack onto a goal. When it lands, the claw opens and the
+ *   cascade goes to the bottom by itself (let go of R2).
  *   L1: claw open / close
  *   L2 (hold): intake in    Down: intake out
  *   Up: toggle hit (cascade swings the toggle arm)    X: arm flip piston
@@ -64,7 +66,17 @@ void opcontrol() {
 		bool up = controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1);
 		bool down = controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2);
 		static bool wasManual = false;
-		if (up || down) {
+		static bool dropping = false; // landed, scored, going to the bottom: ignore R2 until it's let go
+		if (down && !dropping && clawClosed() && cascadeLanded()) {
+			clawOpen(false);
+			cascadeTo(0);
+			dropping = true;
+			controller.rumble(".");
+		}
+		if (dropping && !down) dropping = false;
+		if (dropping) {
+			// keep going down on its own
+		} else if (up || down) {
 			cascadeManual(up ? 127 : -100);
 			wasManual = true;
 		} else if (wasManual) {

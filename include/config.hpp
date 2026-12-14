@@ -94,6 +94,11 @@ constexpr double CASCADE_KP = 25;            // power per inch of error
 constexpr int CASCADE_MIN_POWER = 20;        // enough to move it at all
 constexpr double CASCADE_TOLERANCE = 0.3;    // inches: close enough, hold
 constexpr int CASCADE_HOLD_POWER = 8;        // gentle push up while holding (gravity)
+// Score by feel: while lowering, if the spool stops turning (the stack has landed on the goal),
+// open the claw and send the cascade to the bottom.
+constexpr double LANDED_SPEED = 1.5;         // in/s: slower than this while pushing down = landed
+constexpr int LANDED_MS = 80;                // ...for this long
+constexpr double LANDED_MIN_IN = 2;          // ignore it this close to the bottom (that's the hardstop, not a goal)
 // Balancers: out when the claw rise reaches BALANCER_OUT_AT, back in below BALANCER_IN_AT
 // (the gap stops them flicking in and out at the top).
 constexpr double BALANCER_OUT_AT = CASCADE_TRAVEL - 1;
