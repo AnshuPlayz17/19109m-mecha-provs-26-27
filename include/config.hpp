@@ -37,7 +37,7 @@ constexpr std::int8_t TRACK_VERTICAL = 12;   // rotation sensor, wheel rolls for
 constexpr std::int8_t TRACK_HORIZONTAL = 13; // rotation sensor, wheel rolls left/right
 constexpr std::uint8_t DIST_LEFT = 14;       // wall distance sensors
 constexpr std::uint8_t DIST_RIGHT = 15;
-constexpr std::uint8_t OPTICAL_SIDE = 16;  // toggle optical, faces the side
+// port 16: free (spare)
 constexpr std::uint8_t CLAW_DIST = 17;
 constexpr std::uint8_t OPTICAL_1 = 18;     // toggle optical 1, faces the front
 constexpr std::int8_t CASCADE_ROT = 19;

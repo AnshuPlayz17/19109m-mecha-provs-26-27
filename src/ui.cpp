@@ -57,7 +57,6 @@ const Port PORTS[] = {
 	{std::abs(CASCADE_ROT), pros::DeviceType::rotation, "CascRot"},
 	{OPTICAL_1, pros::DeviceType::optical, "Opt1"},
 	{OPTICAL_2, pros::DeviceType::optical, "Opt2"},
-	{OPTICAL_SIDE, pros::DeviceType::optical, "OptSide"},
 	{INTAKE_DIST, pros::DeviceType::distance, "IntakeDist"},
 };
 
@@ -88,7 +87,7 @@ Check checkPorts() {
 	for (const Port& p : PORTS)
 		if (pros::Device::get_plugged_type(p.port) != p.type)
 			missing += std::string(missing.empty() ? "" : ", ") + std::to_string(p.port) + " " + p.name;
-	if (missing.empty()) return {"All 20 devices plugged in", GREEN};
+	if (missing.empty()) return {"All 19 devices plugged in", GREEN};
 	return {"Unplugged: " + missing, RED};
 }
 
@@ -121,9 +120,8 @@ Check checkClaw() {
 const char* colorName(ToggleColor c) { return c == ToggleColor::RED ? "RED" : c == ToggleColor::BLUE ? "BLUE" : "-"; }
 
 Check checkToggles() {
-	std::snprintf(buf, sizeof buf, "Opticals 1: %s %.0f  2: %s %.0f  side: %s %.0f", colorName(toggleColor(Side::ONE)),
-	              toggleHue(Side::ONE), colorName(toggleColor(Side::TWO)), toggleHue(Side::TWO),
-	              colorName(toggleColor(Side::SIDE)), toggleHue(Side::SIDE));
+	std::snprintf(buf, sizeof buf, "Opticals (front) 1: %s %.0f   2: %s %.0f", colorName(toggleColor(Side::ONE)),
+	              toggleHue(Side::ONE), colorName(toggleColor(Side::TWO)), toggleHue(Side::TWO));
 	return {buf, WHITE};
 }
 
