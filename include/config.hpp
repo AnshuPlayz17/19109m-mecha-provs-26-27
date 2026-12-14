@@ -48,6 +48,8 @@ constexpr std::uint8_t INTAKE_DIST = 20;   // distance sensor in the intake: see
 constexpr char CLAW_PISTON = 'A';     // single-acting, rubber bands return it
 constexpr char ARM_FLIP_PISTON = 'B'; // double-acting
 constexpr char BALANCER_PISTON = 'C';  // balancers, solenoid 1 (2 pistons): out by themselves at the top of the cascade
+constexpr char INTAKE_RAISE_PISTON = 'F'; // raises / lowers the intake
+constexpr bool INTAKE_OUT_IS_UP = true;    // PLANNED: piston out = intake up
 constexpr char BALANCER_PISTON_2 = 'E'; // balancers, solenoid 2 (1 piston): fires with solenoid 1 (D stays free for the slack switch)
 
 // ============================================================================

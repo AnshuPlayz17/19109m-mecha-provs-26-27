@@ -87,6 +87,7 @@ pros::adi::Pneumatics clawPiston(CLAW_PISTON, false);
 pros::adi::Pneumatics armFlipPiston(ARM_FLIP_PISTON, false);
 pros::adi::Pneumatics balancerPiston(BALANCER_PISTON, !BALANCER_OUT_IS_EXTENDED);
 pros::adi::Pneumatics balancerPiston2(BALANCER_PISTON_2, !BALANCER_OUT_IS_EXTENDED);
+pros::adi::Pneumatics intakeRaisePiston(INTAKE_RAISE_PISTON, false);
 
 pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
@@ -280,6 +281,13 @@ void intake(int power) {
 	if (power == 0) intakeMotor.brake();
 	else intakeMotor.move(power);
 }
+
+void intakeUp(bool up) {
+	if (up == INTAKE_OUT_IS_UP) intakeRaisePiston.extend();
+	else intakeRaisePiston.retract();
+}
+
+bool intakeIsUp() { return intakeRaisePiston.is_extended() == INTAKE_OUT_IS_UP; }
 
 // ============================================================================
 // Claw

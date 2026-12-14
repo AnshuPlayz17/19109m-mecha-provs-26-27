@@ -41,7 +41,7 @@ constexpr int DEADBAND = 8;
  *   Scoring: hold R2 to lower the stack onto a goal. When it lands, the claw opens and the
  *   cascade goes to the bottom by itself (let go of R2).
  *   L1: claw open / close
- *   L2 (hold): intake in    Down: intake out
+ *   L2 (hold): intake in    Down: intake out    A: intake up / down (piston)
  *   Up: toggle hit (cascade swings the toggle arm)    X: arm flip piston
  *   Off the field only: B + Down together runs the picked auto (with the report).
  */
@@ -92,6 +92,7 @@ void opcontrol() {
 		}
 
 		// intake
+		if (!pros::competition::is_disabled() && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) intakeUp(!intakeIsUp());
 		if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
 			intake(127);
 		} else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {

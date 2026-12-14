@@ -37,7 +37,7 @@ extern pros::Rotation verticalEnc, horizontalEnc, cascadeRot;
 extern pros::Distance distLeft, distRight, clawDist;
 extern pros::Optical optical1, optical2;
 extern pros::Distance intakeDist;
-extern pros::adi::Pneumatics clawPiston, armFlipPiston, balancerPiston, balancerPiston2;
+extern pros::adi::Pneumatics clawPiston, armFlipPiston, balancerPiston, balancerPiston2, intakeRaisePiston;
 extern lemlib::Chassis chassis;
 extern pros::Controller controller;
 
@@ -75,6 +75,9 @@ bool balancersOut();
 // ---- intake ----
 /** Spins the intake (-127..127, + = in). */
 void intake(int power);
+/** Raises (true) or lowers (false) the intake with its piston. */
+void intakeUp(bool up);
+bool intakeIsUp();
 
 // ---- claw ----
 void clawClose(bool wait = true);
