@@ -79,8 +79,8 @@ DualImu imu(IMU_A, IMU_B);
 pros::Rotation verticalEnc(TRACK_VERTICAL);
 pros::Rotation horizontalEnc(TRACK_HORIZONTAL);
 pros::Rotation cascadeRot(CASCADE_ROT);
-pros::Distance distLeft(DIST_LEFT), distRight(DIST_RIGHT), distFront(DIST_FRONT), clawDist(CLAW_DIST);
-pros::Optical optical1(OPTICAL_1), optical2(OPTICAL_2);
+pros::Distance distLeft(DIST_LEFT), distRight(DIST_RIGHT), clawDist(CLAW_DIST);
+pros::Optical optical1(OPTICAL_1), optical2(OPTICAL_2), opticalSide(OPTICAL_SIDE);
 pros::Distance intakeDist(INTAKE_DIST);
 
 pros::adi::Pneumatics clawPiston(CLAW_PISTON, false);
@@ -319,6 +319,7 @@ bool armFlipped() { return armFlipPiston.is_extended(); }
 
 namespace {
 pros::Optical& optical(Side side) {
+	if (side == Side::SIDE) return opticalSide;
 	return side == Side::TWO ? optical2 : optical1;
 }
 } // namespace
@@ -362,7 +363,6 @@ WallReset wallReset() {
 	WallSensor wallSensors[] = {
 		{&distLeft, DIST_LEFT_X, DIST_LEFT_Y, -90},
 		{&distRight, DIST_RIGHT_X, DIST_RIGHT_Y, 90},
-		{&distFront, DIST_FRONT_X, DIST_FRONT_Y, 0},
 	};
 	lemlib::Pose pose = chassis.getPose();
 	double t = pose.theta * DEG;
@@ -404,6 +404,6 @@ void robotStart() {
 	cascadeMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
 	intakeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 	cascadeRot.reset_position(); // the cascade starts all the way down
-	for (pros::Optical* o : {&optical1, &optical2}) o->set_led_pwm(100);
+	for (pros::Optical* o : {&optical1, &optical2, &opticalSide}) o->set_led_pwm(100);
 	pros::Task cascadeLoop(cascadeTask, "cascade");
 }

@@ -34,8 +34,8 @@ extern pros::MotorGroup cascadeMotors; // the 2 that always drive the cascade
 extern pros::Motor intakeMotor;
 extern DualImu imu;
 extern pros::Rotation verticalEnc, horizontalEnc, cascadeRot;
-extern pros::Distance distLeft, distRight, distFront, clawDist;
-extern pros::Optical optical1, optical2;
+extern pros::Distance distLeft, distRight, clawDist;
+extern pros::Optical optical1, optical2, opticalSide;
 extern pros::Distance intakeDist;
 extern pros::adi::Pneumatics clawPiston, armFlipPiston, balancerPiston;
 extern lemlib::Chassis chassis;
@@ -95,8 +95,8 @@ bool armFlipped();
 
 // ---- toggle optical ----
 enum class ToggleColor { NONE, RED, BLUE };
-/** Which toggle optical (both face the front). */
-enum class Side { ONE, TWO };
+/** Which toggle optical: ONE and TWO face the front, SIDE faces the side. */
+enum class Side { ONE, TWO, SIDE };
 /** The color a toggle optical sees (NONE if nothing is close or the color isn't clear). */
 ToggleColor toggleColor(Side side);
 /** Whether the toggle in front of that sensor shows our alliance's color. */

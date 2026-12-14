@@ -53,11 +53,11 @@ const Port PORTS[] = {
 	{std::abs(TRACK_HORIZONTAL), pros::DeviceType::rotation, "TrackH"},
 	{DIST_LEFT, pros::DeviceType::distance, "DistL"},
 	{DIST_RIGHT, pros::DeviceType::distance, "DistR"},
-	{DIST_FRONT, pros::DeviceType::distance, "DistF"},
 	{CLAW_DIST, pros::DeviceType::distance, "ClawDist"},
 	{std::abs(CASCADE_ROT), pros::DeviceType::rotation, "CascRot"},
 	{OPTICAL_1, pros::DeviceType::optical, "Opt1"},
 	{OPTICAL_2, pros::DeviceType::optical, "Opt2"},
+	{OPTICAL_SIDE, pros::DeviceType::optical, "OptSide"},
 	{INTAKE_DIST, pros::DeviceType::distance, "IntakeDist"},
 };
 
@@ -121,8 +121,9 @@ Check checkClaw() {
 const char* colorName(ToggleColor c) { return c == ToggleColor::RED ? "RED" : c == ToggleColor::BLUE ? "BLUE" : "-"; }
 
 Check checkToggles() {
-	std::snprintf(buf, sizeof buf, "Opticals (front) 1: %s %.0f   2: %s %.0f", colorName(toggleColor(Side::ONE)),
-	              toggleHue(Side::ONE), colorName(toggleColor(Side::TWO)), toggleHue(Side::TWO));
+	std::snprintf(buf, sizeof buf, "Opticals 1: %s %.0f  2: %s %.0f  side: %s %.0f", colorName(toggleColor(Side::ONE)),
+	              toggleHue(Side::ONE), colorName(toggleColor(Side::TWO)), toggleHue(Side::TWO),
+	              colorName(toggleColor(Side::SIDE)), toggleHue(Side::SIDE));
 	return {buf, WHITE};
 }
 

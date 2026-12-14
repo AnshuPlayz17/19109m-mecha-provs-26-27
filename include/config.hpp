@@ -37,7 +37,7 @@ constexpr std::int8_t TRACK_VERTICAL = 12;   // rotation sensor, wheel rolls for
 constexpr std::int8_t TRACK_HORIZONTAL = 13; // rotation sensor, wheel rolls left/right
 constexpr std::uint8_t DIST_LEFT = 14;       // wall distance sensors
 constexpr std::uint8_t DIST_RIGHT = 15;
-constexpr std::uint8_t DIST_FRONT = 16;
+constexpr std::uint8_t OPTICAL_SIDE = 16;  // toggle optical, faces the side
 constexpr std::uint8_t CLAW_DIST = 17;
 constexpr std::uint8_t OPTICAL_1 = 18;     // toggle optical 1, faces the front
 constexpr std::int8_t CASCADE_ROT = 19;
@@ -78,7 +78,6 @@ constexpr double IMU_B_SCALE = 1.0;
 // Side sensors level with the turning center, back sensor on the center line.
 constexpr float DIST_LEFT_X = -7.5, DIST_LEFT_Y = 0;   // PLANNED
 constexpr float DIST_RIGHT_X = 7.5, DIST_RIGHT_Y = 0;  // PLANNED
-constexpr float DIST_FRONT_X = 0, DIST_FRONT_Y = 8.5;  // PLANNED
 constexpr float WALL_RESET_MAX_ANGLE = 8; // only reset if the sensor points within this many degrees of square to the wall
 constexpr float WALL_RESET_MAX_JUMP = 8;  // ignore a reading that moves the robot more than this (it saw a goal, not the wall)
 constexpr int WALL_RESET_MAX_MM = 2000;   // past this the sensor isn't reliable
