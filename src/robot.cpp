@@ -86,6 +86,7 @@ pros::Distance intakeDist(INTAKE_DIST);
 pros::adi::Pneumatics clawPiston(CLAW_PISTON, false);
 pros::adi::Pneumatics armFlipPiston(ARM_FLIP_PISTON, false);
 pros::adi::Pneumatics balancerPiston(BALANCER_PISTON, !BALANCER_OUT_IS_EXTENDED);
+pros::adi::Pneumatics balancerPiston2(BALANCER_PISTON_2, !BALANCER_OUT_IS_EXTENDED);
 
 pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
@@ -193,8 +194,10 @@ void updateBalancers() {
 	else if (in < BALANCER_IN_AT) out = false;
 	if (out == balancersAreOut) return;
 	balancersAreOut = out;
-	if (out == BALANCER_OUT_IS_EXTENDED) balancerPiston.extend();
-	else balancerPiston.retract();
+	for (pros::adi::Pneumatics* p : {&balancerPiston, &balancerPiston2}) {
+		if (out == BALANCER_OUT_IS_EXTENDED) p->extend();
+		else p->retract();
+	}
 }
 
 void cascadeTask() {

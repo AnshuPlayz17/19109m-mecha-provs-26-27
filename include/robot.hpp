@@ -37,7 +37,7 @@ extern pros::Rotation verticalEnc, horizontalEnc, cascadeRot;
 extern pros::Distance distLeft, distRight, clawDist;
 extern pros::Optical optical1, optical2;
 extern pros::Distance intakeDist;
-extern pros::adi::Pneumatics clawPiston, armFlipPiston, balancerPiston;
+extern pros::adi::Pneumatics clawPiston, armFlipPiston, balancerPiston, balancerPiston2;
 extern lemlib::Chassis chassis;
 extern pros::Controller controller;
 

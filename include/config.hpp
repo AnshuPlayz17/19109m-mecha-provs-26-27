@@ -47,7 +47,8 @@ constexpr std::uint8_t INTAKE_DIST = 20;   // distance sensor in the intake: see
 // Pistons (3-wire ports on the brain)
 constexpr char CLAW_PISTON = 'A';     // single-acting, rubber bands return it
 constexpr char ARM_FLIP_PISTON = 'B'; // double-acting
-constexpr char BALANCER_PISTON = 'C';  // balancers: come out by themselves when the cascade is at the top
+constexpr char BALANCER_PISTON = 'C';  // balancers, solenoid 1 (2 pistons): out by themselves at the top of the cascade
+constexpr char BALANCER_PISTON_2 = 'E'; // balancers, solenoid 2 (1 piston): fires with solenoid 1 (D stays free for the slack switch)
 
 // ============================================================================
 // Drive + odometry
