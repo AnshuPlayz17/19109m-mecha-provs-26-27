@@ -60,9 +60,11 @@ void clawHeightTo(double inches);
 bool cascadeWait(int timeout = 2000);
 /** Driver control: drives the cascade at this power (-127..127) and stops any move to a height. */
 void cascadeManual(int power);
-/** True once the cascade has been pushing down but stopped moving for LANDED_MS: the stack has
- * landed on the goal. Cleared when the cascade moves again or stops pushing down. */
+/** True once, while lowering, the string has gone slack for LANDED_MS (current dropped, or the
+ * slack switch opened): the stack has landed on the goal. Cleared when it stops lowering. */
 bool cascadeLanded();
+/** The cascade motors' average current, mA (check screen, and how landing is felt). */
+int cascadeCurrent();
 /** Autos: lower until the stack lands on the goal, open the claw, then send the cascade to the
  * bottom (returns right away after opening). Gives up after `timeout` ms. Returns true if it landed. */
 bool scoreByFeel(int timeout = 2000);

@@ -147,19 +147,39 @@ void cascadePower(int power) {
 	else cascadeMotors.move(power);
 }
 
-/** Watches for the stack landing: pushing down, above the bottom, but the spool has stopped. */
+} // namespace
+
+int cascadeCurrent() {
+	double sum = 0;
+	int n = 0;
+	for (int i = 0; i < 3; i++) {
+		std::int32_t mA = cascadeMotors.get_current_draw(i);
+		if (mA != PROS_ERR) sum += mA, n++;
+	}
+	return n ? static_cast<int>(sum / n) : 0;
+}
+
+namespace {
+pros::adi::DigitalIn* slackSwitch = SLACK_SWITCH ? new pros::adi::DigitalIn(SLACK_SWITCH) : nullptr;
+
+/** Watches for the stack landing while lowering: the string goes slack, so the cascade motors'
+ * current drops (or the slack switch opens). The spool keeps turning, so its speed can't tell. */
 void updateLanded() {
-	static std::uint32_t slowSince = 0;
+	static std::uint32_t slackSince = 0;
 	double in = cascadeInches();
-	double speed = std::abs(cascadeRot.get_velocity() / 100.0 * CASCADE_IN_PER_DEG); // in/s
 	bool pushingDown = lastPower < -CASCADE_HOLD_POWER;
-	if (!pushingDown || std::isnan(in) || in < LANDED_MIN_IN || speed > LANDED_SPEED) {
-		slowSince = 0;
+	bool slack;
+	if (slackSwitch) slack = !slackSwitch->get_value(); // switch let go = string slack
+	else if (LANDED_CURRENT_MA > 0) slack = cascadeCurrent() < LANDED_CURRENT_MA;
+	else slack = false; // not set up yet
+	bool tooLow = !std::isnan(in) && in < LANDED_MIN_IN;
+	if (!pushingDown || tooLow || !slack) {
+		slackSince = 0;
 		landed = false;
 		return;
 	}
-	if (slowSince == 0) slowSince = pros::millis();
-	if (pros::millis() - slowSince >= static_cast<std::uint32_t>(LANDED_MS)) landed = true;
+	if (slackSince == 0) slackSince = pros::millis();
+	if (pros::millis() - slackSince >= static_cast<std::uint32_t>(LANDED_MS)) landed = true;
 }
 
 std::atomic<bool> balancersAreOut {false};

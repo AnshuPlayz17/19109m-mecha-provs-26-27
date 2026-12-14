@@ -62,7 +62,7 @@ const Port PORTS[] = {
 
 /** How many measurements in config.hpp are still placeholders. */
 int unmeasured() {
-	double values[] = {CASCADE_IN_PER_DEG, CLAW_HEIGHT_DOWN, static_cast<double>(CLAW_PIN_MM), static_cast<double>(INTAKE_STACK_MM),
+	double values[] = {CASCADE_IN_PER_DEG, CLAW_HEIGHT_DOWN, static_cast<double>(CLAW_PIN_MM), static_cast<double>(INTAKE_STACK_MM), static_cast<double>(LANDED_CURRENT_MA),
 	                   TOGGLE_HIT_IN};
 	int n = 0;
 	for (double v : values)
@@ -105,8 +105,8 @@ Check checkArm() {
 Check checkCascade() {
 	double in = cascadeInches();
 	if (std::isnan(in)) return {"Cascade: not set up (CASCADE_IN_PER_DEG)", YELLOW};
-	std::snprintf(buf, sizeof buf, "Cascade %.1f in up (%.0f deg)%s", in, cascadeRot.get_position() / 100.0,
-	              balancersOut() ? ", BALANCERS OUT" : "");
+	std::snprintf(buf, sizeof buf, "Cascade %.1f in (%.0f deg), %d mA%s", in, cascadeRot.get_position() / 100.0,
+	              cascadeCurrent(), balancersOut() ? ", BALANCERS OUT" : "");
 	return {buf, std::abs(in) < 0.5 && !balancersOut() ? GREEN : RED};
 }
 
