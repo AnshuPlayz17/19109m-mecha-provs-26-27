@@ -63,7 +63,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
     <ul>
       <li><b>Shorter pull-offs:</b> after scoring, the robot backs off 2.5" instead of 6.5" before it spins. That's enough for its corners to clear the goal. It still pulls off 6.5" in the 3 spots where it needs the room. Saves about 2 s.</li>
       <li><b>Goal 3's wall stack goes on Goal 3:</b> it sits right under Goal 3, so after load 1 the robot grabs it and backs straight up onto Goal 3. Load 6 goes on Goal 2 instead, so the score is the same. This is the shorter path for that stack, and it saves about 1.5 s.</li>
-      <li><b>Toggles while driving:</b> the cascade lifts as the robot drives past each toggle, with no stop. The bottom toggle flips on the way to the bottom-right wall stack.</li>
+      <li><b>Toggles while driving:</b> the intake runs as the robot drives past each toggle, with no stop. The bottom toggle flips on the way to the bottom-right wall stack.</li>
       <li><b>No separate park move:</b> the last score on the tall goal already leaves the robot in the middle square.</li>
     </ul>
   </section>
@@ -72,10 +72,8 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
     <h2>Still to check</h2>
     <ul>
       <li>Times are estimates (about 70 in/s top speed, 420°/s spins, 0.5 s per load).</li>
-      <li>Is a 2.5" pull-off enough on the real robot before it spins?</li>
-      <li>Does the toggle flip when the cascade lifts while driving past it?</li>
-      <li>Does the robot count as parked while it's touching the tall goal?</li>
-      <li>The robot passes the middle square's corner pins with very little room, so the drive has to be accurate there.</li>
+            <li>Does the toggle flip when the intake runs while the robot drives past it?</li>
+            <li>The robot passes the middle square's corner pins with very little room, so the drive has to be accurate there.</li>
     </ul>
   </section>
 </div>

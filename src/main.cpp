@@ -42,7 +42,7 @@ constexpr int DEADBAND = 8;
  *   cascade goes to the bottom by itself (let go of R2).
  *   L1: claw open / close
  *   L2 (hold): intake in    Down: intake out    Y: intake up / down (piston)
- *   Up: toggle hit (cascade swings the toggle arm)    X: arm flip piston
+ *   Up: toggle hit (the intake runs the toggle arm)    X: arm flip piston
  *   Off the field only: B + Down together runs the picked auto (with the report).
  */
 void opcontrol() {

@@ -50,7 +50,7 @@ PFL = (0, 0, 0, "stop", "Pull forward off the goal", 6.5)
 PF2 = (0, 0, 0, "stop", "Ease off the goal", None)
 TURN90 = (0, 0, 90, "stop", "Turn to face along the wall", None)  # placed 6.5" ahead of the score below
 R = [
- (-60, 0, 0, "start", "Start at the wall toggle, preload (bare) in the claw. The cascade lifts as it drives off: wall toggle flips", None),
+ (-60, 0, 0, "start", "Start at the wall toggle, preload (bare) in the claw. Intake runs as it drives off: wall toggle flips", None),
  N("G2", 0, "score", "Back onto Red Goal 2: PRELOAD (1st, bare)"),
  PF,
  N("A", 135, "grab", "Back up onto the wall stack by the short goal"),
@@ -80,7 +80,7 @@ R += [
  N("TALL", 225, "tall", "Across, back onto the TALL goal: load 7 (1st, bare)"),
  PF,
  (-9.5, -38, 180, None, "Forward down past the middle square", None),
- (2, -57, 160, None, "Lift while driving past: bottom toggle flips", None),
+ (2, -57, 160, None, "Intake runs while driving past: bottom toggle flips", None),
  N("D", 330, "grab", "Turn, back onto the wall stack by the bottom-right short goal"),
  (9.2, -46, 330, "stop", "Forward off the wall", None),
  (9.2, -26, 180, None, "Spin, back up between the middle square and the cluster", None),

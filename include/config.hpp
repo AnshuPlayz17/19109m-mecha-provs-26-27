@@ -22,7 +22,7 @@ constexpr std::int8_t LEFT_BACK = -2;
 constexpr std::int8_t RIGHT_FRONT = 3;
 constexpr std::int8_t RIGHT_BACK = 4;
 
-// Cascade: 3 x 11 W (33 W); its spool also swings the toggle arm. Intake: its own 11 W motor.
+// Cascade: 3 x 11 W (33 W). Intake: its own 11 W motor, which also runs the toggle arm.
 constexpr std::int8_t CASCADE_A = 5;
 constexpr std::int8_t CASCADE_B = -6;
 constexpr std::int8_t CASCADE_C = 8;
@@ -138,10 +138,11 @@ constexpr double BLUE_HUE_MIN = 190, BLUE_HUE_MAX = 250;
 constexpr int TOGGLE_MIN_PROXIMITY = 100;    // 0-255: closer than this counts as "sees a toggle"
 
 // ============================================================================
-// Toggle arm: no motor of its own. The cascade spool swings it, so raising the cascade runs it.
+// Toggle arm: no motor of its own. Running the intake turns it.
 // ============================================================================
 
-constexpr double TOGGLE_HIT_IN = 0;          // MEASURE: cascade rise (in) where the toggle arm is all the way out
+constexpr int TOGGLE_INTAKE_MS = 0;          // MEASURE: how long the intake runs to flip a toggle (ms)
+constexpr int TOGGLE_INTAKE_POWER = 127;     // -127..127: make it negative if the toggle needs the intake run backwards
 
 // ============================================================================
 // Pre-auto check

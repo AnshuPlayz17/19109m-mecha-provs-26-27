@@ -365,16 +365,14 @@ bool loadFromIntake() {
 }
 
 // ============================================================================
-// Toggle arm (the cascade spool swings it)
+// Toggle arm (the intake runs it)
 // ============================================================================
 
 void toggleHit() {
-	if (TOGGLE_HIT_IN <= 0 || std::isnan(cascadeInches())) return;
-	double before = cascadeInches();
-	cascadeTo(TOGGLE_HIT_IN);
-	cascadeWait(1000);
-	cascadeTo(before);
-	cascadeWait(1000);
+	if (TOGGLE_INTAKE_MS <= 0) return;
+	intake(TOGGLE_INTAKE_POWER);
+	pros::delay(TOGGLE_INTAKE_MS);
+	intake(0);
 }
 
 void armFlip(bool out) {

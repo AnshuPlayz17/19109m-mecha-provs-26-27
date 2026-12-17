@@ -98,9 +98,10 @@ bool loadFromBack();
  * nothing came in time. */
 bool loadFromIntake();
 
-// ---- toggle arm (driven by the cascade spool) ----
-/** Flips a toggle: raises the cascade to TOGGLE_HIT_IN (the arm swings out), then back to where
- * it was. Waits until done (about 0.5 s). Does nothing until TOGGLE_HIT_IN is measured. */
+// ---- toggle arm (driven by the intake) ----
+/** Flips a toggle: runs the intake at TOGGLE_INTAKE_POWER for TOGGLE_INTAKE_MS, then stops it.
+ * Waits until done, so the robot can keep driving if this runs in its own task. Does nothing
+ * until TOGGLE_INTAKE_MS is measured. */
 void toggleHit();
 /** The double-acting arm flip piston. */
 void armFlip(bool out);

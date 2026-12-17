@@ -107,7 +107,7 @@ td.blank { width: 34%; border-bottom: 1.5px solid var(--ink); }
       <thead><tr><th>Part</th><th>What</th><th>Power</th></tr></thead>
       <tbody>
         <tr><td>Drive</td><td>4 × 11 W motors, 4 × 3.25" omnis (2 a side), 450 rpm (~77 in/s), 13" wide × 14.5" long</td><td class="num">44 W</td></tr>
-        <tr><td>Cascade</td><td>3 × 11 W on the spool. The spool also swings the toggle arm.</td><td class="num">33 W</td></tr>
+        <tr><td>Cascade</td><td>3 × 11 W on the spool.</td><td class="num">33 W</td></tr>
         <tr><td>Intake</td><td>1 × 11 W, its own motor (no PTO)</td><td class="num">11 W</td></tr>
         <tr><td>Pistons</td><td>Claw, balancers (single-acting) · arm flip (double-acting)</td><td class="num">air</td></tr>
         <tr><td>Sensors</td><td>12 (see 04)</td><td class="num">—</td></tr>
@@ -345,17 +345,17 @@ td.blank { width: 34%; border-bottom: 1.5px solid var(--ink); }
         <circle cx="200" cy="92" r="5" fill="var(--ink)"/>
         <text x="200" y="134" text-anchor="middle" class="b">spool</text>
         <text x="200" y="149" text-anchor="middle" class="g">+ rotation sensor</text>
-        <path d="M220 92 H250" class="lead"/><text x="256" y="88" class="b">CASCADE · 33 W</text><text x="256" y="103" class="g">3 motors · spool swings the toggle arm</text>
+        <path d="M220 92 H250" class="lead"/><text x="256" y="88" class="b">CASCADE · 33 W</text><text x="256" y="103" class="g">3 motors on the spool</text>
         <line x1="20" y1="170" x2="440" y2="170" stroke="var(--rule)"/>
         <rect x="20" y="180" width="74" height="34" rx="5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.5"/>
         <text x="57" y="202" text-anchor="middle" class="b">11 W</text>
         <path d="M94 197 H180" stroke="var(--ink)" stroke-width="3"/>
         <rect x="180" y="184" width="40" height="26" rx="3" fill="var(--tint)" stroke="var(--ink)" stroke-width="2"/>
-        <text x="256" y="195" class="b">INTAKE · 11 W</text><text x="256" y="210" class="g">its own motor</text>
+        <text x="256" y="195" class="b">INTAKE · 11 W</text><text x="256" y="210" class="g">its own motor · also runs the toggle arm</text>
       </svg></div>
       <ul class="chk">
         <li>All 3 cascade motors on the same shaft (or geared together) so they can't fight each other.</li>
-        <li>The toggle arm runs off the spool: it swings out as the cascade rises. Make sure it never sticks out past 18" at the start or hits a goal while scoring.</li>
+        <li>The toggle arm runs off the intake: running the intake turns it. Make sure it never sticks out past 18" at the start or hits a goal while scoring.</li>
         <li>Lift the heaviest real load (claw + a full stack) all the way up before building the rest.</li>
         <li>The cascade holds its height on its own when the motors brake. If it slides down, add rubber bands to help it.</li>
         <li>The intake runs any time, even while the cascade moves.</li>
@@ -465,7 +465,7 @@ td.blank { width: 34%; border-bottom: 1.5px solid var(--ink); }
         <tr><td>Claw height, cascade down</td><td>Floor to the bottom of the closed claw</td><td class="blank"></td></tr>
         <tr><td>Cascade top reading</td><td>Raise all the way: degrees on the check screen</td><td class="blank"></td></tr>
         <tr><td>Claw sensor with a pin</td><td>mm on the check screen with a pin in</td><td class="blank"></td></tr>
-        <tr><td>Toggle arm out</td><td>Cascade inches on the check screen when the toggle arm is all the way out</td><td class="blank"></td></tr>
+        <tr><td>Toggle arm out</td><td>How long the intake runs to flip a toggle (ms), and which way</td><td class="blank"></td></tr>
         <tr><td>Optical hue, red toggle</td><td>Front / left / right</td><td class="blank"></td></tr>
         <tr><td>Optical hue, blue toggle</td><td>Front / left / right</td><td class="blank"></td></tr>
         <tr><td>Piston directions</td><td>Claw, balancers: what does air do?</td><td class="blank"></td></tr>
