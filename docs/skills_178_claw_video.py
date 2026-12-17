@@ -80,7 +80,7 @@ R += [
  N("TALL", 225, "tall", "Across, back onto the TALL goal: load 7 (1st, bare)"),
  PF,
  (-9.5, -38, 180, "stop", "Forward down past the middle square", None),
- N("KBS", 225, "grab", "Back onto the bottom-right cluster's bottom pin (bare)"),
+ I("KBS", 45, "Forward: INTAKE the bottom-right cluster's bottom pin (bare), hand it to the claw"),
  N("BR", 270, "score", "Back onto the bottom-right short goal: cluster pin (1st, bare)"),
  PF,
  (2, -57, 160, None, "Intake runs while driving past: bottom toggle flips", None),
