@@ -33,42 +33,50 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
 <div class="wrap">
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Robot Skills plan (draft)</span>
-    <h1>Skills path: 158 plan</h1>
-    <p class="lede">The 2 short goals and the tall goal start with a pin, so they count from the start once we own them. Red Goals 2 and 3 start empty: each gets a bare pin first (the preload, then load 1), and cup + pin stacks go on top. Red side, claw at the back, 3.25" wheels, robot 13" wide × 14.5" long. This is a plan only. Nothing has run it yet, and the crash check is clear with the current robot size.</p>
+    <h1>Skills path: 168 (team path + 1 wall stack)</h1>
+    <p class="lede">This is the team's path: 6 on Red Goal 2, 6 loads on Red Goal 3, then the tall goal. One addition: after the bottom toggle, the wall stack by the bottom-right short goal goes on the tall goal too. Every goal starts empty, so each one gets a bare pin first. The tall goal's bare pin is load 7, so the wall stack goes on after it, near the end. Red side, claw at the back, 3.25" wheels, robot 13" × 14.5". This is a plan only. Nothing has run it yet.</p>
     <div class="stats">
-      <div class="stat"><b>158</b><span>points planned</span></div>
-      <div class="stat"><b>~46.4 s</b><span>of 60 s</span></div>
-      <div class="stat"><b>15</b><span>yellow halves + park</span></div>
+      <div class="stat"><b>168</b><span>points planned</span></div>
+      <div class="stat"><b>~55.4 s</b><span>loads into the intake</span></div>
+      <div class="stat"><b>~60.8 s</b><span>claw only (too slow)</span></div>
     </div>
   </header>
 
-  <video src="skills-path.mp4" controls muted playsinline preload="metadata"></video>
+  <h2>Loads into the intake: about 55.4 s</h2>
+  <video src="skills-168-intake.mp4" controls muted playsinline preload="metadata"></video>
+  <h2>Claw only: about 60.8 s</h2>
+  <video src="skills-168-claw.mp4" controls muted playsinline preload="metadata"></video>
 
   <section>
     <h2>Where the points come from</h2>
     <div class="tbl"><table>
-      <thead><tr><th>Goal</th><th>First pin</th><th>Then on top (cup + pin)</th><th>Halves</th><th>Points</th></tr></thead>
+      <thead><tr><th>Goal</th><th>First pin (bare)</th><th>Then on top (cup + pin)</th><th>Halves</th><th>Points</th></tr></thead>
       <tbody>
-        <tr><td>Left short goal</td><td>Starts with one (owned by the wall toggle)</td><td>Wall stack A (intake)</td><td class="n">2</td><td class="n">20</td></tr>
-        <tr><td>Red Goal 2</td><td>Preload (bare)</td><td>Wall stack C, corner stack, loads 2, 4, 6</td><td class="n">6</td><td class="n">60</td></tr>
-        <tr><td>Red Goal 3</td><td>Load 1 (bare)</td><td>Loads 3, 5, 7</td><td class="n">4</td><td class="n">40</td></tr>
-        <tr><td>Bottom-right short goal</td><td>Starts with one (owned by the bottom toggle)</td><td>Wall stack D</td><td class="n">2</td><td class="n">20</td></tr>
-        <tr><td>Tall goal (middle)</td><td>Starts with one (owned by parking)</td><td></td><td class="n">1</td><td class="n">10</td></tr>
-        <tr><td>Park in the midfield</td><td></td><td></td><td></td><td class="n">8</td></tr>
+        <tr><td>Red Goal 2</td><td>Preload</td><td>Wall stack by the short goal, wall stack by Goal 2, both line stacks, wall stack by Goal 3</td><td class="n">6</td><td class="n">60</td></tr>
+        <tr><td>Red Goal 3</td><td>Load 1</td><td>Loads 2 to 6</td><td class="n">6</td><td class="n">60</td></tr>
+        <tr><td>Tall goal</td><td>Load 7</td><td>Wall stack by the bottom-right short goal, both blue-side line stacks</td><td class="n">4</td><td class="n">40</td></tr>
+        <tr><td>Park in the midfield (owns the tall goal)</td><td></td><td></td><td></td><td class="n">8</td></tr>
       </tbody>
-      <tfoot><tr><td>Total</td><td></td><td></td><td class="n">15</td><td class="n">158</td></tr></tfoot>
+      <tfoot><tr><td>Total</td><td></td><td></td><td class="n">16</td><td class="n">168</td></tr></tfoot>
     </table></div>
-    <p class="note">Scoring: each pin shows one half. An owned yellow half is 10 and parking in the midfield is 8, so 15 × 10 + 8 = 158. Both toggles get flipped with small cascade lifts along the way. On the video the goal numbers count only the pins we add. The counter starts at 3 for the 3 starting pins.</p>
+    <p class="note">Both toggles get flipped with small cascade lifts: the wall toggle at the start and the bottom toggle before the Goal 3 wall stack.</p>
+  </section>
+
+  <section>
+    <h2>Why the intake version is 5 s faster</h2>
+    <ul>
+      <li>Claw only: the robot backs into the loader, then has to spin 180° to back onto Goal 3, and spin again to go back. That's 2 spins on every load, 14 in total.</li>
+      <li>Intake: the robot drives forward into the loader and backs straight onto Goal 3, with no spins. The intake hands the stack to the claw while the robot drives. That only works if the handoff takes less time than the drive, about 1 s.</li>
+      <li>The claw-only version ends at about 60.8 s, so the park is too late: 160, or 150 without the park. To make it fit, drop the bottom-right wall stack: 158 at about 56 s.</li>
+    </ul>
   </section>
 
   <section>
     <h2>Still to check</h2>
     <ul>
-      <li>Do the short goals and the tall goal really start with a yellow-up pin in skills? If not, this plan drops to 128.</li>
-      <li>Times are estimates (about 70 in/s top speed, quick grabs). There are about 13.6 s spare, enough for a slower robot or one more load or stack.</li>
-      <li>Can Red Goal 2 hold 6 pins at the cascade's height?</li>
-      <li>We get 7 loads: 1 bare, 6 cup + pin. Is that right?</li>
-      <li>Left out: wall stack B, the field stack and the cluster pins.</li>
+      <li>Times are estimates (about 70 in/s top speed, 0.5 s per load).</li>
+      <li>The robot passes the middle square's corner pins with about 0.2" to spare, so the drive has to be accurate there.</li>
+      <li>Can Red Goal 2 and 3 hold 6 pins each at the cascade's height? Can the tall goal take 4?</li>
     </ul>
   </section>
 </div>
