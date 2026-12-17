@@ -44,62 +44,64 @@ def I(target, h, text):
 def N(target, h, act, text, extra=None):
     tgt = GOALS.get(target) or STACKS.get(target) or CPINS.get(target) or MID.get(target)
     x_, y_ = back(tgt, h, 1.0 if target == "TALL" else 0.0); return (x_, y_, h, act, text, extra if extra else target)  # the tall goal is wider
+PFD = 2.5
 PF = (0, 0, 0, "stop", "Pull forward off the goal", None)
+PFL = (0, 0, 0, "stop", "Pull forward off the goal", 6.5)
 PF2 = (0, 0, 0, "stop", "Ease off the goal", None)
 TURN90 = (0, 0, 90, "stop", "Turn to face along the wall", None)  # placed 6.5" ahead of the score below
 R = [
- (-60, 0, 0, "start", "Start at the wall toggle, preload (bare) in the claw", None),
- (-60, 0, 0, "arm", "Small lift: wall toggle flips (owns the left quadrant)", None),
+ (-60, 0, 0, "start", "Start at the wall toggle, preload (bare) in the claw. The cascade lifts as it drives off: wall toggle flips", None),
  N("G2", 0, "score", "Back onto Red Goal 2: PRELOAD (1st, bare)"),
  PF,
  N("A", 135, "grab", "Back up onto the wall stack by the short goal"),
  N("G2", 0, "score", "Back onto Red Goal 2: wall stack by the short goal"),
- PF,
+ PFL,
  N("C", 45, "grab", "Back onto the wall stack beside Red Goal 2"),
  N("G2", 0, "score", "Back onto Red Goal 2: wall stack by Red Goal 2"),
  N("FS", 0, "grab", "Curve back onto line stack 1"),
  N("G2", 90, "score", "Back onto Red Goal 2: line stack 1"),
- PF,
+ PFL,
  N("CS", 45, "grab", "Back down onto line stack 2 (corner)"),
  N("G2", 180, "score", "Back up onto Red Goal 2: line stack 2"),
  PF,
- (-10, -34, 90, None, "Over the top of Red Goal 3", None),
- (4, -58, 180, "arm", "Small lift near the wall: bottom toggle flips", None),
- N("B", 30, "grab", "Back onto the wall stack by Red Goal 3"),
- (-40, -57, 50, None, "Forward under Red Goal 3", None),
- N("G2", 180, "score", "Back up onto Red Goal 2: wall stack by Red Goal 3"),
- PF,
  (LD[0], LD[1], 90, "load", "Onto the loader: LOAD 1 (bare pin)", None),
  N("G3", 270, "score", "Turn, back onto Red Goal 3: load 1 (1st, bare)"),
+ PF,
+ (-40, -56, 330, "stop", "Forward, down beside Red Goal 3", None),
+ N("B", 330, "grab", "Back down onto the wall stack under Red Goal 3"),
+ N("G3", 270, "score", "Back up onto Red Goal 3: wall stack under it"),
 ]
 for n in range(2, 7):
     R += [PF, (LD[0], LD[1], 90, "load", f"Back onto the loader: LOAD {n} (cup + pin)", None),
-          N("G3", 270, "score", f"Turn, back onto Red Goal 3: load {n}")]
+          N("G3", 270, "score", f"Turn, back onto Red Goal 3: load {n}") if n < 6 else N("G2", 180, "score", f"Turn, back up onto Red Goal 2: load {n}")]
 R += [
  PF,
  (LD[0], LD[1], 90, "load", "Back onto the loader: LOAD 7 (bare pin)", None),
  N("TALL", 225, "tall", "Across, back onto the TALL goal: load 7 (1st, bare)"),
  PF,
  (-9.5, -38, 180, None, "Forward down past the middle square", None),
+ (2, -57, 160, None, "Lift while driving past: bottom toggle flips", None),
  N("D", 330, "grab", "Turn, back onto the wall stack by the bottom-right short goal"),
  (9.2, -46, 330, "stop", "Forward off the wall", None),
  (9.2, -26, 180, None, "Spin, back up between the middle square and the cluster", None),
  N("TALL", 135, "tall", "Back onto the TALL goal: wall stack"),
- PF,
+ PFL,
  (13.25, 0, 180, None, "Back up past the tall goal", None),
  N("FS2", 225, "grab", "Back onto the blue side's line stack 1"),
  N("TALL", 45, "tall", "Back onto the TALL goal: line stack 1"),
  PF,
  N("CS2", 225, "grab", "Spin, back onto the blue side's line stack 2"),
- N("TALL", 45, "tall", "Spin, back down the line onto the TALL goal: line stack 2"),
+ N("TALL", 45, "tall", "Spin, back onto the TALL goal: line stack 2, PARKED"),
  PF,
 ]
-R[-1] = R[-1][:3] + ("park",) + R[-1][4:]
+R.pop()
+R[-1] = R[-1][:3] + ("tall",) + R[-1][4:]
+PARK_AT_END = True
 # a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
 for _i in range(1, len(R)):
     if R[_i][3] in ("stop", "park") and R[_i][4] == "Pull forward off the goal" and R[_i - 1][3] in ("score", "tall"):
         _x, _y, _h = R[_i - 1][:3]
-        R[_i] = (round(_x + 6.5 * math.sin(math.radians(_h)), 1), round(_y + 6.5 * math.cos(math.radians(_h)), 1), _h) + R[_i][3:]
+        R[_i] = (round(_x + (R[_i][5] or PFD) * math.sin(math.radians(_h)), 1), round(_y + (R[_i][5] or PFD) * math.cos(math.radians(_h)), 1), _h) + R[_i][3:]
         if R[_i][3] == "park": R[_i] = R[_i][:4] + ("Pull forward into the middle square: PARK (owns the tall goal)",) + R[_i][5:]
     elif R[_i][4] == "Ease off the goal":
         _x, _y, _h = R[_i - 1][:3]
@@ -320,7 +322,7 @@ def field_layer():
     # side panel
     d.rectangle([760, 0, W, H], fill=(255, 255, 255))
     d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
-    d.text((790, 30), "19109M  ·  Skills: team path, 168", font=f_m, fill=(110, 116, 126))
+    d.text((790, 30), "19109M  ·  Skills: team path, 168, claw only", font=f_m, fill=(110, 116, 126))
     d.text((790, 56), "6 on Goal 2, 6 on Goal 3, 4 on tall", font=f_b, fill=(20, 22, 26))
     d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
     return im
