@@ -33,16 +33,16 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
 <div class="wrap">
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Robot Skills plan (draft)</span>
-    <h1>Skills path: 168, claw only</h1>
-    <p class="lede">This is the team's path plus the wall stack by the bottom-right short goal, with the claw doing all the work (no intake loading). Every goal starts empty, so each one gets a bare pin first. Red side, 3.25" wheels, robot 13" × 14.5". This is a plan only. Nothing has run it yet.</p>
+    <h1>Skills path: 178, claw only</h1>
+    <p class="lede">This is the team's path, plus 2 more pieces on the bottom-right short goal: a bare pin from the bottom-right cluster, then the wall stack under that goal. The bottom toggle owns that goal. Every goal starts empty, so each one gets a bare pin first. Claw only, no intake loading. Red side, 3.25" wheels, robot 13" × 14.5". This is a plan only. Nothing has run it yet.</p>
     <div class="stats">
-      <div class="stat"><b>168</b><span>points planned</span></div>
-      <div class="stat"><b>~56.2 s</b><span>of 60 s (was 60.8)</span></div>
-      <div class="stat"><b>16</b><span>yellow halves + park</span></div>
+      <div class="stat"><b>178</b><span>points planned</span></div>
+      <div class="stat"><b>~58.0 s</b><span>of 60 s</span></div>
+      <div class="stat"><b>17</b><span>yellow halves + park</span></div>
     </div>
   </header>
 
-  <video src="skills-168-claw.mp4" controls muted playsinline preload="metadata"></video>
+  <video src="skills-178-claw.mp4" controls muted playsinline preload="metadata"></video>
 
   <section>
     <h2>Where the points come from</h2>
@@ -51,29 +51,32 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <tbody>
         <tr><td>Red Goal 2</td><td>Preload</td><td>Wall stack by the short goal, wall stack by Goal 2, both line stacks, load 6</td><td class="n">6</td><td class="n">60</td></tr>
         <tr><td>Red Goal 3</td><td>Load 1</td><td>Wall stack under Goal 3, loads 2 to 5</td><td class="n">6</td><td class="n">60</td></tr>
-        <tr><td>Tall goal</td><td>Load 7</td><td>Wall stack by the bottom-right short goal, both blue-side line stacks</td><td class="n">4</td><td class="n">40</td></tr>
+        <tr><td>Bottom-right short goal</td><td>Bottom pin of the bottom-right cluster</td><td>Wall stack under the goal</td><td class="n">2</td><td class="n">20</td></tr>
+        <tr><td>Tall goal</td><td>Load 7</td><td>Both blue-side line stacks</td><td class="n">3</td><td class="n">30</td></tr>
         <tr><td>Park in the midfield (owns the tall goal)</td><td></td><td></td><td></td><td class="n">8</td></tr>
       </tbody>
-      <tfoot><tr><td>Total</td><td></td><td></td><td class="n">16</td><td class="n">168</td></tr></tfoot>
+      <tfoot><tr><td>Total</td><td></td><td></td><td class="n">17</td><td class="n">178</td></tr></tfoot>
     </table></div>
+    <p class="note">The difference from 168: the wall stack under the bottom-right short goal goes on that short goal (right above it) instead of the tall goal. A cluster pin goes on first. That's 1 more half for about 1.8 s.</p>
   </section>
 
   <section>
-    <h2>What made it 4.6 s faster</h2>
+    <h2>How it got faster</h2>
     <ul>
-      <li><b>Shorter pull-offs:</b> after scoring, the robot backs off 2.5" instead of 6.5" before it spins. That's enough for its corners to clear the goal. It still pulls off 6.5" in the 3 spots where it needs the room. Saves about 2 s.</li>
-      <li><b>Goal 3's wall stack goes on Goal 3:</b> it sits right under Goal 3, so after load 1 the robot grabs it and backs straight up onto Goal 3. Load 6 goes on Goal 2 instead, so the score is the same. This is the shorter path for that stack, and it saves about 1.5 s.</li>
-      <li><b>Toggles while driving:</b> the intake runs as the robot drives past each toggle, with no stop. The bottom toggle flips on the way to the bottom-right wall stack.</li>
-      <li><b>No separate park move:</b> the last score on the tall goal already leaves the robot in the middle square.</li>
+      <li><b>Short pull-offs:</b> the robot backs off a goal 2.5" before it spins, not 6.5" (6.5" only where it needs the room).</li>
+      <li><b>Wall stacks go on the goal right above them:</b> the one under Goal 3 goes on Goal 3, and the one under the bottom-right short goal goes on that goal. Load 6 goes on Goal 2 instead, so Goal 2 still gets 6.</li>
+      <li><b>Toggles while driving:</b> the intake runs as the robot drives past each toggle, with no stop.</li>
+      <li><b>No separate park move:</b> the last score on the tall goal leaves the robot in the middle square, touching the goal.</li>
     </ul>
   </section>
 
   <section>
     <h2>Still to check</h2>
     <ul>
-      <li>Times are estimates (about 70 in/s top speed, 420°/s spins, 0.5 s per load).</li>
-            <li>Does the toggle flip when the intake runs while the robot drives past it?</li>
-            <li>The robot passes the middle square's corner pins with very little room, so the drive has to be accurate there.</li>
+      <li>Times are estimates (about 70 in/s top speed, 420°/s spins, 0.5 s per load). There's only about 2 s to spare, so if the robot is slower, drop the 2 short-goal pieces: 168 at about 56 s.</li>
+      <li>Does the toggle flip when the intake runs while the robot drives past it?</li>
+      <li>Can the claw grab a single cluster pin cleanly without knocking the other 3?</li>
+      <li>The robot passes the middle square's corner pins and the cluster with very little room, so the drive has to be accurate there.</li>
     </ul>
   </section>
 </div>
