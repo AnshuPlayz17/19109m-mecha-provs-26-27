@@ -40,7 +40,7 @@ for a, dur, fn, i, ph in seg_t: step_start.setdefault(i, a)
 NAMES = {"G2": "Red Goal 2", "G3": "Red Goal 3", "LS": "Left short goal", "TS": "Top short goal", "BR": "Bottom-right short goal", "TALL": "Tall goal"}
 events = []  # (time, points, label, goal)
 for i, r in enumerate(R):
-    if r[3] in ("score", "tall"): events.append((step_done[i], 10, NAMES.get(r[5], r[5]), r[5]))
+    if r[3] in ("score", "tall"): events.append((step_done[i], 5 if "red side up" in r[4] else 10, NAMES.get(r[5], r[5]), r[5]))
 events.append((TOTAL, 8, "Park in the middle", "TALL"))
 events.sort()
 pickups = {R[i][5]: step_done[i] for i in range(len(R)) if R[i][3] in ("grab", "intake", "pick")}
@@ -271,7 +271,8 @@ for f in frames:
         if e[2] != "Park in the middle":
             counts[e[3]] = counts.get(e[3], 0) + 1
             pops[e[3]] = max(pops.get(e[3], 0), math.exp(-((tt - e[0]) / 0.15)))
-    halves = sum(1 for e in done if e[1] == 10)
+    halves = sum(1 for e in done if e[1] in (5, 10))
+    yellow = sum(1 for e in done if e[1] == 10); reds = sum(1 for e in done if e[1] == 5)
     carrying = carry[idx] if (ph == "act" and R[idx][3] in ("grab", "load", "intake", "pick")) else (carry[idx - 1] if idx > 0 else False)
     if tt >= TOTAL: carrying = False
     step_txt = "Get ready" if tt < 0 else ("Done: parked" if tt >= TOTAL else R[idx][4])
@@ -297,7 +298,8 @@ for f in frames:
         text(cr, "FINAL SCORE", W / 2, 400, 28, (0.62, 0.66, 0.73), align="center", alpha=a)
         cr.save(); cr.translate(W / 2, 600); s = 0.9 + 0.1 * a; cr.scale(s, s)
         text(cr, str(final), 0, 0, 220, WHITE, align="center", alpha=a); cr.restore()
-        text(cr, f"{halves} yellow halves × 10 + 8 park  ·  {TOTAL:.1f} s", W / 2, 690, 30, YEL, align="center", alpha=a)
+        extra = f" + {reds} red × 5" if reds else ""
+        text(cr, f"{yellow} yellow × 10{extra} + 8 park  ·  {TOTAL:.1f} s", W / 2, 690, 30, YEL, align="center", alpha=a)
     if tt < 0:
         a = 1 - ease((t - 0.6) / 0.6)
         cr.set_source_rgba(*BG, 0.7 * a); cr.paint()
