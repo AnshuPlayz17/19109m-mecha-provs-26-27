@@ -33,16 +33,16 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
 <div class="wrap">
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Robot Skills plan (draft)</span>
-    <h1>Skills path: 178, all yellow, claw only</h1>
-    <p class="lede">Every goal's first pin is a yellow bare pin (the preload or a bare load), so every piece is a full 10. A cluster pin as a first pin would most likely show red (5). The robot drives through stacks, clusters and loose pins and only avoids goals and walls. The 2 blue-side line stacks and 2 blue-side wall stacks go on the tall goal at the end. Planned at our robot's realistic speed. Nothing has run it yet.</p>
+    <h1>Skills path: 188, all yellow</h1>
+    <p class="lede">Every goal's first pin is a yellow bare pin (the preload or a bare load), so every piece is a full 10. The robot drives through stacks, clusters and loose pins and only avoids goals and walls. The loads and the early stacks use the claw. At the end the robot drives forward into each stack, intakes it, and backs straight onto the tall goal while the intake hands it to the claw, so there are no spins. Planned at our robot's realistic speed. Nothing has run it yet.</p>
     <div class="stats">
-      <div class="stat"><b>178</b><span>points planned</span></div>
-      <div class="stat"><b>~57.0 s</b><span>of 60 s</span></div>
-      <div class="stat"><b>17</b><span>yellow halves + park</span></div>
+      <div class="stat"><b>188</b><span>points planned</span></div>
+      <div class="stat"><b>~59.7 s</b><span>of 60 s</span></div>
+      <div class="stat"><b>18</b><span>yellow halves + park</span></div>
     </div>
   </header>
 
-  <video src="skills-178-run.mp4" controls muted playsinline preload="metadata"></video>
+  <video src="skills-188-run.mp4" controls muted playsinline preload="metadata"></video>
 
   <section>
     <h2>Where the points come from</h2>
@@ -51,21 +51,22 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <tbody>
         <tr><td>Red Goal 2 (left toggle red)</td><td>Preload</td><td>Wall stack by the short goal, wall stack by Goal 2, both red line stacks, load 6</td><td class="n">6</td><td class="n">60</td></tr>
         <tr><td>Red Goal 3 (bottom toggle red)</td><td>Load 1</td><td>Wall stack under Goal 3, loads 2 to 5</td><td class="n">6</td><td class="n">60</td></tr>
-        <tr><td>Tall goal</td><td>Load 7</td><td>Wall stack under the bottom-right short goal, both blue line stacks, top-right wall stack</td><td class="n">5</td><td class="n">50</td></tr>
+        <tr><td>Tall goal</td><td>Load 7</td><td>Intake: wall stack under the bottom-right short goal, right wall stack, both blue line stacks, top-right wall stack</td><td class="n">6</td><td class="n">60</td></tr>
         <tr><td>Park in the midfield (the last score leaves the robot there)</td><td></td><td></td><td></td><td class="n">8</td></tr>
       </tbody>
-      <tfoot><tr><td>Total</td><td></td><td></td><td class="n">17</td><td class="n">178</td></tr></tfoot>
+      <tfoot><tr><td>Total</td><td></td><td></td><td class="n">18</td><td class="n">188</td></tr></tfoot>
     </table></div>
-    <p class="note">Why not more: an 18th piece (the right wall stack on the tall goal) runs about 61.3 s. Cluster pins as first pins are only 5, so a cluster pin + wall stack on a short goal is 15 for 2 pieces, which doesn't beat a 10-point stack on a goal that's already open. The old 188 plan used 4 cluster pins as first pins, so it was really 168.</p>
+    <p class="note">Why the intake at the end: with the claw, every pickup there needs a spin (back onto the stack, then turn to back onto the tall goal). Driving forward into the stack and backing straight onto the goal saves about 1.8 s, enough for the 18th piece. With the claw only, the most is 178.</p>
   </section>
 
   <section>
     <h2>Still to check</h2>
     <ul>
-      <li>Times are estimates (about 70 in/s top speed, 420°/s spins, 0.5 s per load). About 3 s to spare.</li>
+      <li>Only about 0.3 s to spare. If the real robot is slower, drop the last piece (the top-right wall stack) and park: 178.</li>
+      <li>Does the intake hand a stack to the claw in about 0.4 s while the robot backs up?</li>
+      <li>The bottom toggle flips as the robot drives past about 7" from the wall. Does the toggle arm reach that far when the intake runs?</li>
+      <li>Can the tall goal hold 6 pieces at the cascade's height?</li>
       <li>The robot keeps at least 0.3" from every goal in the plan, and drives through stacks, clusters and loose pins.</li>
-      <li>The bottom toggle flips as the robot drives past about 17" from it. Check how far the toggle arm reaches when the intake runs.</li>
-      <li>Can the tall goal hold 5 pieces at the cascade's height?</li>
     </ul>
   </section>
 </div>
