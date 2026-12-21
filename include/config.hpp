@@ -127,6 +127,13 @@ constexpr int LOAD_SETTLE_MS = 100;          // after the sensor sees the load: 
 constexpr int LOAD_TIMEOUT_MS = 3000;        // give up waiting for a load after this
 constexpr double LOAD_LIFT = 2;              // inches to lift right after closing (clears the loader)
 
+// Skills routes (S1: 128, S2: 138). Planned calm: about 74% speed, a pause to settle before each release.
+constexpr int SKILLS_SPEED = 95;              // PLANNED: drive speed for the calm skills routes (0-127)
+constexpr double SCORE_CLEAR_IN = 1.0;        // PLANNED: lift the held piece this far above the stack before backing on
+constexpr double HELD_PIECE_BELOW_CLAW_IN = 0; // MEASURE: how far the bottom of a held piece hangs below the bottom of the claw, in
+constexpr double WALL_STACK_GRAB_IN = 0;      // MEASURE: claw height (bottom of the claw above the floor) that grabs the top cup + pin of a wall stack, in
+constexpr int SCORE_SETTLE_MS = 150;          // PLANNED: pause on the goal before lowering, so the stack stops swinging
+
 // ============================================================================
 // Toggle optical: which color the toggle shows. Starting values: check them on a real toggle
 // (the check screen shows the hue) and fix if needed.

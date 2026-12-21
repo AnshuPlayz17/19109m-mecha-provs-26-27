@@ -32,16 +32,22 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
 
 <div class="wrap">
   <header>
-    <span class="eyebrow">19109M · Override 2026–27 · Robot Skills plan (draft)</span>
-    <h1>Skills: 183 safe run, then 188</h1>
-    <p class="lede">Tune the 183 run first. It only puts 5 on the tall goal (the held piece's bottom has to reach about 35.2", not 41.7") and has 1.5 s to spare. Once that's consistent, switch to 188 (6 on the tall goal). Both are claw only for the loads and the early stacks, and use the intake for the pickups at the end. The robot drives through stacks, clusters and loose pins. Planned at our robot's realistic speed. Nothing has run them yet.</p>
+    <span class="eyebrow">19109M · Override 2026–27 · Robot Skills plans (draft)</span>
+    <h1>Skills: 128 → 138 → 183 → 188</h1>
+    <p class="lede">Tune in this order. 128 and 138 are calm runs: about 74% speed, a short settle before every release, at least 0.5" from every goal, claw only, and both are coded on the robot as autos S1 and S2 (build 29). Once they're consistent, move up to 183 (5 on the tall goal), then 188 (6 on the tall goal). Every first pin on a goal is a yellow bare pin (the preload or a bare load). Nothing has run on the robot yet.</p>
     <div class="stats">
-      <div class="stat"><b>183</b><span>safe run · ~58.5 s</span></div>
-      <div class="stat"><b>188</b><span>full run · ~59.7 s</span></div>
+      <div class="stat"><b>128</b><span>calm · ~51.8 s · auto S1</span></div>
+      <div class="stat"><b>138</b><span>calm · ~55.7 s · auto S2</span></div>
+      <div class="stat"><b>183</b><span>~58.5 s</span></div>
+      <div class="stat"><b>188</b><span>~59.7 s</span></div>
     </div>
   </header>
 
-  <h2>183 safe run (tune this first)</h2>
+  <h2>128 calm (auto S1)</h2>
+  <video src="skills-128-run.mp4" controls muted playsinline preload="metadata"></video>
+  <h2>138 calm (auto S2)</h2>
+  <video src="skills-138-run.mp4" controls muted playsinline preload="metadata"></video>
+  <h2>183 safe run</h2>
   <video src="skills-183-run.mp4" controls muted playsinline preload="metadata"></video>
   <h2>188 full run</h2>
   <video src="skills-188-run.mp4" controls muted playsinline preload="metadata"></video>
@@ -49,26 +55,25 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <section>
     <h2>Where the points come from</h2>
     <div class="tbl"><table>
-      <thead><tr><th>Goal</th><th>183 safe run</th><th>Points</th><th>188 full run</th><th>Points</th></tr></thead>
+      <thead><tr><th>Goal</th><th>128</th><th>138</th><th>183</th><th>188</th></tr></thead>
       <tbody>
-        <tr><td>Red Goal 2 (left toggle red)</td><td>Preload, 2 wall stacks, both red line stacks, load 6</td><td class="n">60</td><td>Same</td><td class="n">60</td></tr>
-        <tr><td>Red Goal 3 (bottom toggle red)</td><td>Load 1, the wall stack under it, loads 2 to 5</td><td class="n">60</td><td>Same</td><td class="n">60</td></tr>
-        <tr><td>Tall goal</td><td>Load 7, bottom-right wall stack, right wall stack, both blue line stacks (5)</td><td class="n">50</td><td>Same + the top-right wall stack (6)</td><td class="n">60</td></tr>
-        <tr><td>Bottom-right short goal</td><td>Bottom-right cluster pin (intake), most likely red side up</td><td class="n">5</td><td>—</td><td class="n">0</td></tr>
-        <tr><td>Park (the last score leaves the robot in the middle)</td><td></td><td class="n">8</td><td></td><td class="n">8</td></tr>
+        <tr><td>Red Goal 2: preload, 2 wall stacks, both red line stacks, load 6</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">60</td></tr>
+        <tr><td>Red Goal 3: load 1, wall stack under it, loads 2 to 5</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">60</td></tr>
+        <tr><td>Tall goal: load 7, then stacks from the blue side (intake)</td><td class="n">—</td><td class="n">10</td><td class="n">50</td><td class="n">60</td></tr>
+        <tr><td>Bottom-right short goal: cluster pin (red side up)</td><td class="n">—</td><td class="n">—</td><td class="n">5</td><td class="n">—</td></tr>
+        <tr><td>Park in the middle</td><td class="n">8</td><td class="n">8</td><td class="n">8</td><td class="n">8</td></tr>
       </tbody>
-      <tfoot><tr><td>Total</td><td></td><td class="n">183</td><td></td><td class="n">188</td></tr></tfoot>
+      <tfoot><tr><td>Total</td><td class="n">128</td><td class="n">138</td><td class="n">183</td><td class="n">188</td></tr></tfoot>
     </table></div>
-    <p class="note">Why there's no other 188: we only have time for 18 pieces and only 3 yellow first pins (the preload and 2 bare loads), so 188 needs 6 + 6 + 6. 6 on the tall goal needs 41.7" of lift, and 7 on Goal 2 or 3 would need 42.7".</p>
+    <p class="note">Toggles: the wall toggle (left) at the start and the bottom toggle on the way past (owns Goal 3). Both flip by running the intake.</p>
   </section>
 
   <section>
-    <h2>Still to check</h2>
+    <h2>Before running S1 / S2 on the robot</h2>
     <ul>
-      <li>Times are estimates (about 70 in/s top speed, 420°/s spins, 0.5 s per load, 0.4 s for an intake pickup and handoff).</li>
-      <li>Cascade: for 188, the bottom of a held piece has to reach about 41.7" fully up (35.2" for 183).</li>
-      <li>The bottom toggle flips as the robot drives past, about 7" from the wall. Does the toggle arm reach?</li>
-      <li>The robot keeps at least 0.3" from every goal in the plan.</li>
+      <li>Measure and fill in config.hpp: CLAW_HEIGHT_DOWN, HELD_PIECE_BELOW_CLAW_IN, WALL_STACK_GRAB_IN, CASCADE_IN_PER_DEG, LANDED_CURRENT_MA, TOGGLE_INTAKE_MS. The check screen counts what's still missing.</li>
+      <li>Start: robot at the left wall toggle (red: x -60, y 0, facing up the field), preload in the claw.</li>
+      <li>After each test run, send a photo of the 30 s report on the brain.</li>
     </ul>
   </section>
 </div>
