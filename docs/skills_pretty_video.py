@@ -142,7 +142,8 @@ def draw_pieces(cr, t, counts, pops):
     for key, (px, py) in STACKS.items():
         a = gone_alpha(key)
         if a > 0: stack_icon(cr, px, py, a)
-    for (px, py) in [(69.5, 24), (69.5, -24), (24, 69.5)]: stack_icon(cr, px, py)
+    for (px, py) in [(69.5, 24), (69.5, -24), (24, 69.5)]:
+        if (px, py) not in STACKS.values(): stack_icon(cr, px, py)
     for key, (px, py) in CPINS.items():
         a = gone_alpha(key)
         if a > 0: pin_icon(cr, px, py, a, 7)
