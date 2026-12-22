@@ -10,16 +10,19 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 VENV = ROOT / "tools" / ".venv"
 PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 NEEDS = ["pros-cli==3.5.6", "sentry-sdk<2", "setuptools<80", "bleak"]  # pros-cli breaks with newer sentry / setuptools
+# a Mac's own Python 3.9: the newest Bluetooth parts say they support it but don't
+NEEDS += [f"pyobjc-{part}<12; sys_platform == 'darwin' and python_version < '3.10'"
+          for part in ("core", "framework-Cocoa", "framework-CoreBluetooth", "framework-libdispatch")]
 
 
 def own_python():
     """The first time: get what this needs into tools/.venv, then run from there."""
     ready = VENV / "ready"
-    if not ready.exists():
+    if not ready.exists() or ready.read_text() != "\n".join(NEEDS):
         print("First time: getting the tools (needs internet, a minute or two)...")
         subprocess.check_call([sys.executable, "-m", "venv", str(VENV)])
         subprocess.check_call([str(PYTHON), "-m", "pip", "install", "-q", "--disable-pip-version-check", *NEEDS])
-        ready.touch()
+        ready.write_text("\n".join(NEEDS))
     sys.exit(subprocess.call([str(PYTHON), __file__, *sys.argv[1:]]))
 
 
