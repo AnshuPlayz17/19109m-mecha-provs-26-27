@@ -1,0 +1,175 @@
+// Tests for mlib. Run: sh tests/run.sh   (on a computer, no robot needed)
+#include "../include/mlib/mlib.hpp"
+
+#include <cstdio>
+#include <random>
+#include <string>
+
+using namespace mlib;
+
+static int passed = 0, failed = 0;
+static void check(const char* what, bool ok) {
+	ok ? passed++ : failed++;
+	printf("%s  %s\n", ok ? "ok  " : "FAIL", what);
+}
+static bool near(double a, double b, double by = 0.01) { return std::abs(a - b) <= by; }
+
+static const float WALL = 71.4f, HALF = 7.25f, BAR = 13;
+
+static void geometry() {
+	check("wrap 350 = -10", near(wrap(350), -10));
+	check("wrap -190 = 170", near(wrap(-190), 170));
+	Spot s = fromTouching(-47.6f, -23.8f, 11.35f, 0);
+	check("claw on Goal 2 facing away: robot is 11.35 in front of it", near(s.x, -47.6) && near(s.y, -12.45));
+	check("standing exactly there misses by 0", near(missBy(s, 11.35f, -47.6f, -23.8f), 0));
+	check("1 in to the side misses by 1", near(missBy({s.x + 1, s.y, 0}, 11.35f, -47.6f, -23.8f), 1));
+	check("A1 start: front 0.65 in from the left toggle", near(gapToBar({-63.5f, -9, 270}, 270, WALL, HALF, BAR), 0.65));
+	check("A1 bottom toggle: front 0.35 in from it", near(gapToBar({-0.8f, -63.8f, 180}, 180, WALL, HALF, BAR), 0.35));
+	check("facing away from the toggle = 99", gapToBar({-63.5f, -9, 90}, 270, WALL, HALF, BAR) == 99);
+	check("sideways to the toggle = 99", gapToBar({-63.5f, 0, 180}, 270, WALL, HALF, BAR) == 99);
+	check("pointing past the end of the bar = 99", gapToBar({-63.5f, -14, 270}, 270, WALL, HALF, BAR) == 99);
+	WallFix f = wallFix(0, -5, 0, -90, 20, WALL, 8); // facing up, left sensor reads 20 in
+	check("left sensor gives x", f.x && !f.y && near(f.value, -46.4));
+	f = wallFix(180, -5, 0, -90, 20, WALL, 8); // turned around: the same sensor sees the right wall
+	check("turned around it gives x from the right wall", f.x && near(f.value, 46.4));
+	f = wallFix(30, -5, 0, -90, 20, WALL, 8);
+	check("30 degrees off square = no fix", !f.x && !f.y);
+}
+
+static void motion() {
+	DriveExit slow(0, 24, 0.7f, 15, 0, 0);
+	bool early = false;
+	int steps = 0;
+	for (float y = 0; y < 23.4f && !early; y += 0.6f) early = slow.step(0, y); // 60 in/s right up to the target
+	check("fast and close is not done (it would slide past)", !early && !slow.step(0, 23.9f));
+	bool done = false;
+	while (!done && steps++ < 10) done = slow.step(0, 24);
+	check("done a moment later, once it's slow", done && steps <= 4);
+	DriveExit stuck(0, 24, 0.7f, 15, 0, 22);
+	steps = 0;
+	while (!stuck.step(0, 22) && steps < 100) steps++;
+	check("pushing against something 2 in away: done after 60 ms", steps == 5);
+	DriveExit far(0, 24, 0.7f, 15, 0, 10);
+	bool any = false;
+	for (int i = 0; i < 100; i++) any |= far.step(0, 10);
+	check("stopped 14 in away is NOT done", !any);
+	TurnExit turn(90, 4, 90, 0);
+	check("turning too fast through the target is not done", !turn.step(88));
+	check("then slow = done", turn.step(88.5f));
+	TurnExit around(-10, 4, 90, 350);
+	check("350 and -10 are the same heading", around.step(350));
+}
+
+static void sensors() {
+	check("two IMUs: average", near(backedUp(10, 12), 11));
+	check("one unplugged: use the other", near(backedUp(INFINITY, 12), 12) && near(backedUp(10, NAN), 10));
+	check("both gone: says so", std::isinf(backedUp(INFINITY, INFINITY)));
+	Steady s(50);
+	for (int i = 0; i < 4; i++) s.step(true, 10);
+	check("40 of 50 ms is not enough", !s.done());
+	s.step(false, 10);
+	for (int i = 0; i < 4; i++) s.step(true, 10);
+	check("one miss starts it over", !s.done());
+	check("50 ms in a row is", s.step(true, 10));
+}
+
+static void timing() {
+	check("a 1.1 s retry fits at 2.6 s with 10.5 s to go", fits(2.6f, 1.1f, 10.5f, 14.7f));
+	check("it doesn't fit 1 s later", !fits(3.6f, 1.1f, 10.5f, 14.7f));
+	check("2 toggles share 1.6 s of spare time", near(longestWait(0.4f, 12.7f, 14.7f, 2, 0.3f), 0.8));
+	check("running late: still the shortest wait", near(longestWait(13, 2.5f, 14.7f, 1, 0.3f), 0.3));
+}
+
+static StackReader reader;
+static void feed(Piece p, int ms, int power = 127, bool holding = true, bool dropped = false) {
+	for (int t = 0; t < ms; t += 10) reader.update(p, power, holding, dropped, 10);
+}
+static bool reads(const std::string& want) {
+	std::string got;
+	for (int i = 0; i < reader.count(); i++) got += "-RBYC"[static_cast<int>(reader.part(i))];
+	return got == want;
+}
+static void stack() {
+	feed(Piece::NONE, 100), feed(Piece::RED, 80), feed(Piece::NONE, 20), feed(Piece::YELLOW, 80), feed(Piece::CUP, 80);
+	check("red/yellow pin, then a cup", reads("RYC"));
+	feed(Piece::CUP, 2000, 0);
+	check("stopped in front of the sensor: not counted again", reads("RYC"));
+	reader.update(Piece::NONE, 0, false, true, 10);
+	check("claw opens = scored, empty", reads(""));
+	feed(Piece::NONE, 100), feed(Piece::YELLOW, 80), feed(Piece::NONE, 80), feed(Piece::YELLOW, 80);
+	check("two of the same with a gap = two", reads("YY"));
+	feed(Piece::NONE, 150, -127, false);
+	check("spitting out, not sure yet", reads("YY"));
+	feed(Piece::NONE, 100, -127, false);
+	check("spat out", reads(""));
+	feed(Piece::NONE, 100), feed(Piece::BLUE, 20), feed(Piece::NONE, 100);
+	check("a 20 ms flicker is ignored", reads(""));
+	for (int i = 0; i < 4; i++) feed(Piece::RED, 50), feed(Piece::YELLOW, 50);
+	check("more than 6 keeps the newest", reads("RYRYRY"));
+	reader.update(Piece::YELLOW, 127, true, true, 10);
+	check("claw opens but one is still in the intake: kept", reads("RYRYRY"));
+}
+
+// The formulas from before mlib (build 46), to prove nothing changed when the code moved.
+static float oldGap(float x, float y, float deg, bool left) {
+	float h = deg * M_PI / 180, s = std::sin(h), c = std::cos(h), facing = left ? -s : -c;
+	if (facing < 0.8f) return 99;
+	float ahead = (WALL + (left ? x : y)) / facing, along = left ? y + ahead * c : x + ahead * s;
+	return std::abs(along) < 13 ? ahead - HALF : 99;
+}
+static WallFix oldWall(double theta, float wx, float wy, float wf, double d) {
+	auto wr = [](double a) { while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
+	double t = theta * M_PI / 180, sx = wx * std::cos(t) + wy * std::sin(t), sy = -wx * std::sin(t) + wy * std::cos(t), facing = wr(theta + wf);
+	for (int w = 0; w < 4; w++) {
+		double off = wr(facing - w * 90.0);
+		if (std::abs(off) > 8) continue;
+		double along = d * std::cos(off * M_PI / 180);
+		if (w == 0 || w == 2) return {false, true, (w == 0 ? WALL - along : -WALL + along) - sy};
+		return {true, false, (w == 1 ? WALL - along : -WALL + along) - sx};
+	}
+	return {};
+}
+static void sameAsBefore() {
+	std::mt19937 rng(1);
+	auto r = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); };
+	int badGap = 0, badWall = 0, badDrive = 0, hits = 0, fixes = 0, ends = 0;
+	for (int i = 0; i < 1000000; i++) {
+		bool left = i & 1;
+		float a = r(-71, 71), b = r(-20, 20), h = (left ? 270 : 180) + r(-60, 60) + 360 * (i % 3 - 1), x = left ? a : b, y = left ? b : a;
+		float o = oldGap(x, y, h, left), n = gapToBar({x, y, h}, left ? 270 : 180, WALL, HALF, BAR);
+		hits += o != 99;
+		if (!near(o, n)) badGap++;
+		double th = r(-720, 720), d = r(1, 70);
+		float wx = r(-7, 7), wy = r(-7, 7), wf = i & 2 ? 90 : -90;
+		WallFix p = oldWall(th, wx, wy, wf, d), q = wallFix(th, wx, wy, wf, d, WALL, 8);
+		fixes += p.x || p.y;
+		if (p.x != q.x || p.y != q.y || !near(p.value, q.value)) badWall++;
+	}
+	for (int run = 0; run < 20000; run++) { // random drives that slow down near the target
+		float tx = r(-50, 50), ty = r(-50, 50), x = r(-50, 50), y = r(-50, 50), lx = x, ly = y, speed = 999, k = r(0.02f, 0.3f);
+		int still = 0;
+		DriveExit e(tx, ty, 0.7f, 15, x, y);
+		for (int s = 0; s < 300; s++) {
+			float step = std::min(0.75f, k * std::hypot(tx - x, ty - y)), d0 = std::hypot(tx - x, ty - y) + 1e-6f;
+			x += (tx - x) / d0 * step + r(-0.01f, 0.01f), y += (ty - y) / d0 * step + r(-0.01f, 0.01f);
+			float d = std::hypot(tx - x, ty - y), m = std::hypot(x - lx, y - ly);
+			speed = speed > 900 ? m * 100 : 0.5f * speed + 0.5f * m * 100;
+			still = m < 0.02f ? still + 1 : 0;
+			lx = x, ly = y;
+			bool was = (d <= 0.7f && speed <= 15) || (d < 3 && still >= 6), now = e.step(x, y);
+			if (was != now) badDrive++;
+			if (was) { ends++; break; }
+		}
+	}
+	printf("      compared: %d toggle gaps, %d wall fixes, %d finished drives\n", hits, fixes, ends);
+	check("toggle gap: same as the old code (1,000,000 spots; the very edge can round)", badGap <= 5 && hits > 1000);
+	check("wall reset: same as the old code (1,000,000 readings)", badWall <= 5 && fixes > 1000);
+	check("drive end: same step as the old code (20,000 drives)", badDrive == 0 && ends > 1000);
+	printf("      differences: %d, %d, %d\n", badGap, badWall, badDrive);
+}
+
+int main() {
+	geometry(), motion(), sensors(), timing(), stack(), sameAsBefore();
+	printf("\n%d passed, %d failed\n", passed, failed);
+	return failed != 0;
+}

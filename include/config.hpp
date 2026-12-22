@@ -197,6 +197,7 @@ constexpr double CUP_SATURATION_MAX = 0.25;  // 0-1: less colorful than this = t
 // ============================================================================
 
 constexpr int TOGGLE_INTAKE_MS = 0;          // MEASURE: how long the intake runs to flip a toggle (ms). Only for the Up button; the auto goes by the opticals
+constexpr float TOGGLE_HALF_BAR_IN = 13;     // the toggle bar reaches this far to each side of the middle of its wall
 constexpr int TOGGLE_SEEN_MS = 50;           // PLANNED: auto: the opticals have to see our color this long before the intake stops
 constexpr float TOGGLE_MIN_WAIT_S = 0.3;     // PLANNED: auto: wait at least this long for it, even when running late
 constexpr float TOGGLE_REACH_IN = 3.5;       // PLANNED: how close the robot's front must be to a toggle for the intake to flip it

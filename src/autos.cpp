@@ -431,12 +431,7 @@ void runRoute(const Step* steps, int count, int speed = SKILLS_SPEED, int settle
 /** How far the front of the robot is from the left (or bottom) toggle, red side; 99 if its middle isn't pointing at it. */
 float toggleGap(bool leftToggle) {
 	lemlib::Pose p = chassis.getPose();
-	float x = mx(p.x), y = my(p.y), h = mh(p.theta) * M_PI / 180, s = std::sin(h), c = std::cos(h);
-	float facing = leftToggle ? -s : -c; // 1 = straight at the wall
-	if (facing < 0.8f) return 99;
-	float ahead = (field::WALL + (leftToggle ? x : y)) / facing; // from the robot's center to the wall
-	float along = leftToggle ? y + ahead * c : x + ahead * s; // where on the wall it points
-	return std::abs(along) < 13 ? ahead - ROBOT_HALF_LENGTH : 99;
+	return mlib::gapToBar({mx(p.x), my(p.y), mh(p.theta)}, leftToggle ? 270 : 180, field::WALL, ROBOT_HALF_LENGTH, TOGGLE_HALF_BAR_IN);
 }
 
 std::atomic<bool> toggleDone {false}; // the opticals saw our color on the toggle
@@ -455,11 +450,11 @@ void toggleBeside(bool leftToggle) {
 	int run = ++toggleRun;
 	toggleDone = false;
 	pros::Task([run, leftToggle] {
-		int seen = 0;
-		while (seen < TOGGLE_SEEN_MS && run == toggleRun) {
+		mlib::Steady seen(TOGGLE_SEEN_MS);
+		while (!seen.done() && run == toggleRun) {
 			bool near = toggleGap(leftToggle) <= TOGGLE_REACH_IN;
 			intake(near ? TOGGLE_INTAKE_POWER : 0);
-			seen = near && toggleShowsOurs() ? seen + 10 : 0;
+			seen.step(near && toggleShowsOurs(), 10);
 			pros::delay(10);
 		}
 		if (run == toggleRun) {
@@ -473,19 +468,14 @@ void toggleBeside(bool leftToggle) {
  * there, then ends the move so the next one starts at once (no settling). It also has to be slower than
  * `maxSpeed` (in/s), so it can't slide on past. `near` runs every 10 ms. */
 template <typename Near> void rollTo(float x, float y, float within, float maxSpeed, Near near) {
-	lemlib::Pose last = chassis.getPose();
-	int still = 0;
-	float speed = 999; // smoothed, starts high so it can't end before it's known
+	lemlib::Pose from = chassis.getPose();
+	mlib::DriveExit exit(x, y, within, maxSpeed, from.x, from.y);
 	while (chassis.isInMotion()) {
 		pros::delay(10);
 		lemlib::Pose p = chassis.getPose();
-		float d = std::hypot(x - p.x, y - p.y);
-		near(d);
-		float moved = std::hypot(p.x - last.x, p.y - last.y);
-		speed = speed > 900 ? moved * 100 : 0.5f * speed + 0.5f * moved * 100;
-		still = moved < 0.02f ? still + 1 : 0;
-		last = p;
-		if ((d <= within && speed <= maxSpeed) || (d < 3 && still >= 6)) break;
+		bool done = exit.step(p.x, p.y);
+		near(exit.distance());
+		if (done) break;
 	}
 	chassis.cancelMotion();
 }
@@ -494,12 +484,10 @@ template <typename Near> void rollTo(float x, float y, float within, float maxSp
  * earlier, because the drive straightens itself out. */
 void turnedTo(float heading, bool beforeLongDrive = false) {
 	float within = beforeLongDrive ? FAST_TURN_ROLL_DEG : FAST_TURN_DEG, maxSpeed = beforeLongDrive ? FAST_TURN_ROLL_SPEED : FAST_TURN_END_SPEED;
-	float last = chassis.getPose().theta;
+	mlib::TurnExit exit(heading, within, maxSpeed, chassis.getPose().theta);
 	while (chassis.isInMotion()) {
 		pros::delay(10);
-		float theta = chassis.getPose().theta, speed = std::abs(theta - last) * 100;
-		last = theta;
-		if (std::abs(std::remainder(heading - theta, 360.0)) <= within && speed <= maxSpeed) break;
+		if (exit.step(chassis.getPose().theta)) break;
 	}
 	chassis.cancelMotion();
 }
@@ -522,8 +510,7 @@ bool grabAgain(const Step& s, int speed) {
 /** How far (in) the held piece is from the middle of the goal, going by the odometry. */
 float aimError(const Step& s) {
 	lemlib::Pose p = chassis.getPose();
-	float h = p.theta * M_PI / 180;
-	return std::hypot(p.x - s.reach * std::sin(h) - mx(s.tx), p.y - s.reach * std::cos(h) - my(s.ty));
+	return mlib::missBy({p.x, p.y, p.theta}, s.reach, mx(s.tx), my(s.ty));
 }
 
 /** Fast runner for the 15 s autos: nothing settles and nothing waits unless the next move needs it. The
@@ -603,7 +590,7 @@ void runFast(const Step* steps, int count, int speed) {
 			while (pros::millis() - closedAt < static_cast<std::uint32_t>(FAST_GRAB_MS)) pros::delay(5);
 			for (int ms = 0; CLAW_PIN_MM > 0 && !clawHasPin() && ms < 100; ms += 10) pros::delay(10); // only if it doesn't see it yet
 			held = CLAW_PIN_MM == 0 || clawHasPin();
-			if (!held && s.planned > 0 && seconds() + RETRY_S + end - s.planned < AUTO_LATEST_S) {
+			if (!held && s.planned > 0 && mlib::fits(seconds(), RETRY_S, end - s.planned, AUTO_LATEST_S)) {
 				held = grabAgain(s, speed);
 				ui::report("step %d: missed, second try %s at %.1f s", i, held ? "worked" : "missed too", seconds());
 			}
@@ -617,8 +604,8 @@ void runFast(const Step* steps, int count, int speed) {
 			// rest (the spare time is shared between the toggles that are left)
 			int toggles = 0;
 			for (int k = i; k < count; k++) toggles += steps[k].act == 'H';
-			float spare = (AUTO_LATEST_S - (end - s.planned) - seconds()) / toggles;
-			std::uint32_t most = static_cast<std::uint32_t>(std::max(TOGGLE_MIN_WAIT_S, spare) * 1000);
+			float wait = mlib::longestWait(seconds(), end - s.planned, AUTO_LATEST_S, toggles, TOGGLE_MIN_WAIT_S);
+			std::uint32_t most = static_cast<std::uint32_t>(wait * 1000);
 			while (!toggleDone && pros::millis() - t < most) pros::delay(10);
 			chassis.tank(0, 0);
 			const char* which = s.x < s.y ? "left" : "bottom";

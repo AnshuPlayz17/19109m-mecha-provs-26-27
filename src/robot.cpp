@@ -47,9 +47,8 @@ bool DualImu::okB() const { return std::isfinite(rotationB()); }
 
 double DualImu::get_rotation() const {
 	double ra = rotationA(), rb = rotationB();
-	if (std::isfinite(ra) && std::isfinite(rb)) return (ra + rb) / 2;
-	if (std::isfinite(ra)) return ra;
-	if (std::isfinite(rb)) return rb;
+	double r = mlib::backedUp(ra, rb);
+	if (std::isfinite(r)) return r;
 	return PROS_ERR_F;
 }
 
@@ -487,20 +486,11 @@ bool toggleIsOurs(Side side) { return toggleColor(side) == (isRed ? ToggleColor:
 // ============================================================================
 
 namespace {
-constexpr double DEG = M_PI / 180;
-
 struct WallSensor {
 		pros::Distance* sensor;
 		float x, y;   // where it sits on the robot (x right, y forward)
 		float facing; // which way it points, degrees from the robot's front (clockwise)
 };
-
-/** -180..180 */
-double wrap(double a) {
-	while (a > 180) a -= 360;
-	while (a < -180) a += 360;
-	return a;
-}
 } // namespace
 
 namespace {
@@ -532,8 +522,8 @@ void clearResetStats() {
 
 bool pointReset(float x, float y, float reach) {
 	lemlib::Pose pose = chassis.getPose();
-	double t = pose.theta * DEG;
-	double nx = x + reach * std::sin(t), ny = y + reach * std::cos(t);
+	mlib::Spot at = mlib::fromTouching(x, y, reach, pose.theta);
+	double nx = at.x, ny = at.y;
 	double dx = nx - pose.x, dy = ny - pose.y;
 	if (std::hypot(dx, dy) > POINT_RESET_MAX_JUMP) return false;
 	chassis.setPose(nx, ny, pose.theta);
@@ -570,32 +560,15 @@ WallReset wallResetBlend(float blend, float maxJump) {
 		{&distRight, DIST_RIGHT_X, DIST_RIGHT_Y, 90},
 	};
 	lemlib::Pose pose = chassis.getPose();
-	double t = pose.theta * DEG;
 	WallReset result;
 	double newX = pose.x, newY = pose.y;
 
 	for (const WallSensor& w : wallSensors) {
 		int mm = w.sensor->get_distance();
 		if (mm <= 0 || mm > WALL_RESET_MAX_MM || mm == PROS_ERR) continue;
-		double d = mm / 25.4;
-		// where the sensor is on the field, from the robot's center (LemLib: heading 0 = +Y, clockwise)
-		double sx = w.x * std::cos(t) + w.y * std::sin(t);
-		double sy = -w.x * std::sin(t) + w.y * std::cos(t);
-		double facing = wrap(pose.theta + w.facing);
-		// which wall it points at, and how far off square
-		for (int wall = 0; wall < 4; wall++) {
-			double wallAngle = wall * 90.0; // 0 = far wall (+Y), 90 = right (+X), 180 = near (-Y), 270 = left (-X)
-			double off = wrap(facing - wallAngle);
-			if (std::abs(off) > WALL_RESET_MAX_ANGLE) continue;
-			double along = d * std::cos(off * DEG); // straight-line distance to the wall
-			if (wall == 0 || wall == 2) {
-				double y = (wall == 0 ? field::WALL - along : -field::WALL + along) - sy;
-				if (std::abs(y - pose.y) <= maxJump && !result.y) newY = pose.y + (y - pose.y) * blend, result.y = true;
-			} else {
-				double x = (wall == 1 ? field::WALL - along : -field::WALL + along) - sx;
-				if (std::abs(x - pose.x) <= maxJump && !result.x) newX = pose.x + (x - pose.x) * blend, result.x = true;
-			}
-		}
+		mlib::WallFix fix = mlib::wallFix(pose.theta, w.x, w.y, w.facing, mm / 25.4, field::WALL, WALL_RESET_MAX_ANGLE);
+		if (fix.y && !result.y && std::abs(fix.value - pose.y) <= maxJump) newY = pose.y + (fix.value - pose.y) * blend, result.y = true;
+		if (fix.x && !result.x && std::abs(fix.value - pose.x) <= maxJump) newX = pose.x + (fix.value - pose.x) * blend, result.x = true;
 	}
 	result.dx = newX - pose.x;
 	result.dy = newY - pose.y;

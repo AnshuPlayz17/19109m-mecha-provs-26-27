@@ -2,7 +2,10 @@
 
 #include "api.h"
 #include "lemlib/api.hpp"
-#include "stackreader.hpp"
+#include "mlib/mlib.hpp"
+
+using mlib::Piece;
+using mlib::StackReader;
 
 #include <atomic>
 

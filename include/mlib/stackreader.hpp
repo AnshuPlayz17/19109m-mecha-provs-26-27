@@ -1,7 +1,7 @@
 #pragma once
 
 // Works out what a stack looks like from the colors the intake optical sees go past.
-// No robot code in here, so it can be tested on a computer.
+namespace mlib {
 
 enum class Piece { NONE, RED, BLUE, YELLOW, CUP };
 
@@ -53,3 +53,5 @@ class StackReader {
 		Piece candidate = Piece::NONE, last = Piece::NONE;
 		int candidateMs = 0, emptyMs = 0;
 };
+
+} // namespace mlib

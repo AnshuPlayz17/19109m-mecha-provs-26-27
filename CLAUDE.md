@@ -11,7 +11,7 @@ The old robot's code (with autos 7 and 8 locked at build 355) stays in `19109M-R
 - `include/config.hpp`: every port, measurement and tuning number. `MEASURE` = placeholder, fill in from the real robot; never guess.
 - `src/robot.cpp`: devices, the two IMUs averaged (`DualImu`), LemLib, cascade (3 motors), intake (also runs the toggle arm), claw, wall resets.
 - `src/autos.cpp`: the auto list. Started from 0; the team adds autos one at a time.
-- `include/stackreader.hpp`: turns the intake optical (port 16) into the stack shown on the brain and controller.
+- `include/mlib/`: the team's own library (LemLib drives, mlib decides). Only math and logic, no PROS or LemLib inside; guide in its `README.md`. After changing it run `sh tests/run.sh`.
 - `src/ui.cpp`: pre-auto check screen + auto picker, the 30 s report after every auto, the controller screen.
 
 ## Workflow

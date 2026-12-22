@@ -1,0 +1,46 @@
+# mlib: 19109M's library
+
+**LemLib drives. mlib decides.** LemLib knows where the robot is and moves it. mlib answers the questions LemLib
+doesn't: is the robot close enough to move on, can we trust this sensor, is there still time, what is in the robot?
+
+It has no PROS or LemLib code inside, only math and logic. That is on purpose: every part can be tested on a
+computer before it ever runs on the robot (`sh tests/run.sh`).
+
+Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away from the driver, clockwise, like LemLib.
+
+## The parts
+
+### `motion.hpp`: when is a move done?
+- **`DriveExit`**: LemLib waits for the robot to settle, which costs time after every move. This ends a drive once the
+  robot is close **and** slow. Close alone isn't enough: a fast robot would slide past. If it's pushing against
+  something within 3 in of the target, it's done too.
+- **`TurnExit`**: the same for turns.
+- Used in: `rollTo` and `turnedTo` in `src/autos.cpp`.
+
+### `geometry.hpp`: where are we really?
+- **`fromTouching`**: the robot just scored on a goal, and we know where the goal is, so we know where the robot is.
+  That removes odometry drift in the middle of an auto.
+- **`wallFix`**: the same idea from a distance sensor and a wall, only when it points nearly square at the wall.
+- **`missBy`**: how far the held piece is from the goal's middle. Too far = turn a little before letting go.
+- **`gapToBar`**: how far the front is from a toggle, only if it points at the toggle.
+- Used in: `pointReset` and `wallResetBlend` in `src/robot.cpp`, `aimError` and `toggleGap` in `src/autos.cpp`.
+
+### `sensors.hpp`: can we trust it?
+- **`backedUp`**: two IMUs are averaged. If one is unplugged, the other takes over.
+- **`Steady`**: something has to be seen for a set time without a break, so one bad reading can't trigger it.
+- Used in: `DualImu` in `src/robot.cpp`, the toggles in `src/autos.cpp`.
+
+### `timing.hpp`: is there time?
+- **`fits`**: only try a missed grab again if the rest of the auto still fits in the 15 seconds.
+- **`longestWait`**: how long to wait at a toggle at most: the spare time, shared between the toggles that are left.
+- Used in: `runFast` in `src/autos.cpp`.
+
+### `stackreader.hpp`: what's in the robot?
+- **`StackReader`**: turns the colors going past the intake optical into the stack, for the brain and the controller.
+- Used in: `stackTask` in `src/robot.cpp`.
+
+## Adding a part
+1. Write down the question it answers in one sentence.
+2. Put it in the file that fits. No `pros::` and no `lemlib::` in here: pass numbers in, get an answer out.
+3. Add tests to `tests/mlib_test.cpp`: normal, on the edge, and something going wrong (a sensor unplugged).
+4. `sh tests/run.sh`, then `make`, then try it on the robot and write the result in the notebook.
