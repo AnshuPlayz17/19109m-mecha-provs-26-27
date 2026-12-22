@@ -86,13 +86,11 @@ R = [
  (-35.1, -49.1, 262.6, 'score', 'Turn, back onto Red Goal 3: load 5', 'G3'),
  (0, 0, 0, 'stop', 'Pull forward off the goal', 6.5),
  (-56.5, -59.2, 90, 'load', 'Back onto the loader: LOAD 6 (cup + pin)', None),
- (-45.0, -34.9, 167.0, 'score', 'Turn, back up onto Red Goal 2: load 6', 'G2'),
+ (-47.9, -35.1, 181.3, 'score', 'Turn, back up onto Red Goal 2: load 6', 'G2'),
  (0, 0, 0, 'stop', 'Pull forward off the goal', 6.5),
- (-18.69, -37.83, 121.8, None, 'Over the top of Red Goal 3', None),
- (2, -57, 180, None, 'Intake runs while driving past: bottom toggle flips red', None),
- (-5.93, -60.21, 191.5, None, 'Back along the wall, under Red Goal 3', None),
  (-56.5, -59.2, 90, 'load', 'Back onto the loader: LOAD 7 (bare pin)', None),
- (-9.0, -8.5, 226.5, 'tall', 'Across, back onto the TALL goal: load 7 (1st, bare), ends PARKED in the middle', 'TALL'),
+ (-2.5, -58.1, 90, None, 'Intake runs while driving past: bottom toggle flips red', None),
+ (0.9, -12.3, 175.6, 'tall', 'Up onto the TALL goal: load 7 (1st, bare), ends PARKED in the middle', 'TALL'),
 ]
 # a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
 for _i in range(1, len(R)):

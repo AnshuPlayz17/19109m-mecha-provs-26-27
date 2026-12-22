@@ -127,3 +127,19 @@ struct WallReset {
 /** Fixes the robot's X and/or Y from the wall distance sensors, if they point square at a wall
  * and agree with odometry within a few inches. Robot should be still. */
 WallReset wallReset();
+/** Same, but only moves the robot `blend` of the way (0..1) and ignores readings off by more than
+ * `maxJump` inches. Used by the live resets while driving. */
+WallReset wallResetBlend(float blend, float maxJump);
+/** The robot is touching a known point (a goal it just scored on, a stack it just picked up):
+ * puts the robot `reach` inches from it along its heading (+ = behind the robot, the claw;
+ * - = in front, the intake). Ignored if that moves the robot more than POINT_RESET_MAX_JUMP. */
+bool pointReset(float x, float y, float reach);
+/** Live wall resets in the background while an auto drives (on / off). */
+void liveResets(bool on);
+/** How many resets of each kind ran since the last clear, and the biggest fix, for the report. */
+struct ResetStats {
+		int wall = 0, point = 0, live = 0;
+		float biggest = 0;
+};
+ResetStats resetStats();
+void clearResetStats();

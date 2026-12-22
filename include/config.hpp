@@ -85,6 +85,11 @@ constexpr float DIST_RIGHT_X = 7.5, DIST_RIGHT_Y = 0;  // PLANNED
 constexpr float WALL_RESET_MAX_ANGLE = 8; // only reset if the sensor points within this many degrees of square to the wall
 constexpr float WALL_RESET_MAX_JUMP = 8;  // ignore a reading that moves the robot more than this (it saw a goal, not the wall)
 constexpr int WALL_RESET_MAX_MM = 2000;   // past this the sensor isn't reliable
+// Position resets during autos (all PLANNED: tune on the robot)
+constexpr float POINT_RESET_MAX_JUMP = 3.0;  // goal / stack resets: ignore one that moves the robot more than this, in
+constexpr int LIVE_RESET_MS = 40;            // live wall resets while driving: how often
+constexpr float LIVE_RESET_BLEND = 0.2;      // live wall resets: move this fraction of the way each time (no jumps)
+constexpr float LIVE_RESET_MAX_JUMP = 2.0;   // live wall resets: ignore a reading further off than this, in
 
 // ============================================================================
 // Cascade (3 stages, 17.5" each, 2.5" overlap: 30" of travel)

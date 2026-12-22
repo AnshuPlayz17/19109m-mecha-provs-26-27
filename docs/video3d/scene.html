@@ -1,0 +1,268 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>19109M skills 3D</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0d0f13; font-family: "DejaVu Sans", sans-serif; }
+  #c { position: absolute; inset: 0; }
+  .hud { position: absolute; color: #e8ebf0; }
+  #team { left: 28px; top: 22px; font: 600 22px "DejaVu Sans Mono", monospace; color: #c9ced6; letter-spacing: 1px; }
+  #title { left: 28px; top: 54px; font: 15px "DejaVu Sans", sans-serif; color: #8a919c; letter-spacing: 2px; text-transform: uppercase; }
+  #score { left: 50%; top: 12px; transform: translateX(-100%); padding-right: 26px; font: 700 64px "DejaVu Sans Mono", monospace; color: #ff3b45; text-shadow: 0 0 18px rgba(255,59,69,.35); }
+  #timer { left: 50%; top: 14px; font: 700 52px "DejaVu Sans Mono", monospace; color: #f2f4f7; }
+  #phase { left: 50%; top: 76px; transform: translateX(6px); font: 12px "DejaVu Sans", sans-serif; color: #8a919c; letter-spacing: 3px; }
+  #toasts { right: 28px; top: 26px; width: 360px; }
+  .toast { display: flex; align-items: center; justify-content: flex-end; gap: 10px; height: 34px; margin-bottom: 6px; font: 600 20px "DejaVu Sans Mono", monospace; color: #e8ebf0; }
+  .toast i { display: inline-block; width: 4px; height: 26px; background: #ff3b45; }
+  .toast b { color: #ffcf3f; font-weight: 700; }
+  #graph { left: 70px; right: 70px; bottom: 26px; height: 120px; background: rgba(20,22,28,.78); border-top: 1px solid rgba(255,255,255,.07); }
+  #graph svg { width: 100%; height: 100%; }
+  #glabel { left: 82px; bottom: 132px; font: 12px "DejaVu Sans", sans-serif; color: #8a919c; letter-spacing: 2px; }
+  #now { left: 28px; bottom: 170px; max-width: 760px; font: 22px "DejaVu Sans", sans-serif; color: #d9dde3; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
+  #card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(13,15,19,.0); color: #fff; opacity: 0; }
+  #card .k { font: 26px "DejaVu Sans", sans-serif; color: #8a919c; letter-spacing: 6px; }
+  #card .v { font: 700 220px "DejaVu Sans Mono", monospace; color: #ff3b45; text-shadow: 0 0 40px rgba(255,59,69,.4); }
+  #card .s { font: 30px "DejaVu Sans", sans-serif; color: #ffcf3f; }
+</style></head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<div class="hud" id="team">19109M</div>
+<div class="hud" id="title"></div>
+<div class="hud" id="score">0</div>
+<div class="hud" id="timer">1:00</div>
+<div class="hud" id="phase">ROBOT SKILLS</div>
+<div class="hud" id="toasts"></div>
+<div class="hud" id="now"></div>
+<div class="hud" id="glabel">SCORE</div>
+<div class="hud" id="graph"><svg viewBox="0 0 1780 120" preserveAspectRatio="none" id="gsvg"></svg></div>
+<div id="card"><div class="k" id="cardk">FINAL SCORE</div><div class="v" id="cardv">0</div><div class="s" id="cards"></div></div>
+<script src="three.min.js"></script>
+<script>
+const P = new URLSearchParams(location.search);
+let D = null;
+const WALL = 71.4, T = 23.8;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(1920, 1080, false);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d0f13);
+scene.fog = new THREE.Fog(0x0d0f13, 420, 900);
+const camera = new THREE.PerspectiveCamera(34, 1920 / 1080, 1, 2000);
+camera.setViewOffset(1920, 1080, 0, 70, 1920, 1080); // lift the field above the score graph
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1c22, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.95); sun.position.set(-80, 200, 60);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 10, far: 500 }); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9fb4ff, 0.25); fill.position.set(120, 80, -100); scene.add(fill);
+const V = (x, y, z = 0) => new THREE.Vector3(x, z, -y); // field x, y, height
+const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .7, metalness: .05 }, o));
+// ---- field ----
+const floor = new THREE.Mesh(new THREE.BoxGeometry(2 * WALL, 1, 2 * WALL), M(0x1c1e23, { roughness: .95 }));
+floor.position.y = -0.5; floor.receiveShadow = true; scene.add(floor);
+const base = new THREE.Mesh(new THREE.BoxGeometry(2 * WALL + 10, 3, 2 * WALL + 10), M(0x16181d)); base.position.y = -2.2; scene.add(base);
+function tape(x1, y1, x2, y2, w = 1.0, col = 0xe9ecf1) {
+  const L = Math.hypot(x2 - x1, y2 - y1);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, L), M(col, { roughness: .6 }));
+  m.position.copy(V((x1 + x2) / 2, (y1 + y2) / 2, 0.05)); m.rotation.y = Math.atan2(x2 - x1, -(y2 - y1)) * -1;
+  m.lookAt(V(x2, y2, 0.05)); m.receiveShadow = true; scene.add(m);
+}
+for (const o of [-0.9, 0.9]) tape(-WALL + o, WALL + o, WALL + o, -WALL + o, 1.0);
+tape(-WALL, -WALL, -T / 2, -T / 2, 1.0); tape(T / 2, T / 2, WALL, WALL, 1.0);
+tape(-T, 0, 0, T); tape(0, T, T, 0); tape(T, 0, 0, -T); tape(0, -T, -T, 0);
+// quadrant tints
+const tints = {};
+function tri(name, pts, col) {
+  const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) s.lineTo(p[0], p[1]);
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.12; scene.add(m); tints[name] = m;
+}
+tri('L', [[-WALL, WALL], [0, 0], [-WALL, -WALL]], 0xff3b45); tri('B', [[-WALL, -WALL], [0, 0], [WALL, -WALL]], 0xff3b45);
+tri('T', [[-WALL, WALL], [WALL, WALL], [0, 0]], 0x3b7bff); tri('R', [[WALL, WALL], [0, 0], [WALL, -WALL]], 0x3b7bff);
+// walls: glass panels with a rail
+const glass = new THREE.MeshPhysicalMaterial({ color: 0xbfd3ff, transparent: true, opacity: 0.09, roughness: 0.1, metalness: 0, depthWrite: false });
+const rail = M(0x9aa1ad, { metalness: .4, roughness: .4 });
+for (const [x, y, w, d] of [[0, WALL, 2 * WALL, .4], [0, -WALL, 2 * WALL, .4], [WALL, 0, .4, 2 * WALL], [-WALL, 0, .4, 2 * WALL]]) {
+  const g = new THREE.Mesh(new THREE.BoxGeometry(w, 12, d), glass); g.position.copy(V(x, y, 6)); scene.add(g);
+  const r = new THREE.Mesh(new THREE.BoxGeometry(w + .6, .7, d + .6), rail); r.position.copy(V(x, y, 12)); scene.add(r);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w + .6, 1.2, d + .6), M(0x5b616b)); b.position.copy(V(x, y, .6)); scene.add(b);
+}
+for (const [x, y] of [[-WALL, WALL], [WALL, WALL], [WALL, -WALL], [-WALL, -WALL]]) {
+  const p = new THREE.Mesh(new THREE.BoxGeometry(2, 14, 2), rail); p.position.copy(V(x, y, 7)); scene.add(p);
+}
+// loader (red, left wall, bottom)
+const loader = new THREE.Mesh(new THREE.BoxGeometry(4.5, 8, 9.5), M(0xd8343c)); loader.position.copy(V(-WALL + 2.25, -59.75, 4)); loader.castShadow = true; scene.add(loader);
+// toggles: bars on the walls
+const toggles = {};
+for (const [k, x, y, alongX] of [['L', -WALL + 0.8, 0, false], ['R', WALL - 0.8, 0, false], ['T', 0, WALL - 0.8, true], ['B', 0, -WALL + 0.8, true]]) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 16 : 1.6, 2.2, alongX ? 1.6 : 16), M(0xf5c518, { emissive: 0x2a2000 }));
+  m.position.copy(V(x, y, 8.5)); m.castShadow = true; scene.add(m); toggles[k] = m;
+}
+// ---- pieces ----
+const YEL = M(0xf5c518, { roughness: .45, emissive: 0x1a1400 }), CUPM = M(0xb9bec7, { roughness: .35, metalness: .25 });
+const pinGeo = new THREE.CylinderGeometry(0.5, 1.7, 6.5, 20); pinGeo.translate(0, 3.25, 0);
+const tipGeo = new THREE.SphereGeometry(0.75, 16, 12); tipGeo.translate(0, 6.5, 0);
+const cupGeo = new THREE.CylinderGeometry(2.3, 1.7, 3.2, 24, 1, true); cupGeo.translate(0, 1.6, 0);
+const cupBase = new THREE.CylinderGeometry(1.7, 1.7, .4, 24); cupBase.translate(0, .2, 0);
+function makePin(col) {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(pinGeo, col || YEL); b.castShadow = true; g.add(b);
+  const t = new THREE.Mesh(tipGeo, col || YEL); t.castShadow = true; g.add(t); return g;
+}
+function makeStack() { // cup with a pin standing in it
+  const g = new THREE.Group();
+  const c = new THREE.Mesh(cupGeo, CUPM); c.material.side = THREE.DoubleSide; c.castShadow = true; g.add(c);
+  const cb = new THREE.Mesh(cupBase, CUPM); g.add(cb);
+  const p = makePin(); p.position.y = 0.5; g.add(p); return g;
+}
+function makeRedBluePin() {
+  const g = new THREE.Group();
+  const a = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.6, 3.2, 16), M(0x3b7bff)); a.position.y = 1.6; g.add(a);
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 3.2, 16), M(0xff3b45)); b.position.y = 4.8; g.add(b); return g;
+}
+// goals
+const goalObj = {};
+function goal(name, x, y, kind) {
+  const g = new THREE.Group(); g.position.copy(V(x, y, 0));
+  if (kind === 'red' || kind === 'blue') {
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), M(kind === 'red' ? 0xe0323b : 0x3070ff, { roughness: .4 }));
+    dome.scale.y = 0.78; dome.castShadow = true; g.add(dome);
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, .3), M(0xffffff)); eye.position.set(0, 1.9, -3.6); g.add(eye);
+  } else {
+    const h = kind === 'tall' ? 8.77 : 5.77, r = kind === 'tall' ? 4.6 : 3.6;
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, h, 28), M(0x1b1c20, { roughness: .5 })); c.position.y = h / 2; c.castShadow = true; g.add(c);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.85, .25, 8, 32), M(0x4a4f58)); ring.rotation.x = Math.PI / 2; ring.position.y = h; g.add(ring);
+  }
+  scene.add(g); goalObj[name] = { g, kind, n: 0, h: { red: 3.25, blue: 3.25, short: 5.77, tall: 8.77 }[kind], pieces: [] };
+}
+const tops = {};
+function stackTop(name, n) { const h = goalObj[name].h; return n <= 0 ? h : h + 5.9 + 6.5 * (n - 1); }
+// robot
+const robot = new THREE.Group(); scene.add(robot);
+const DARK = M(0x23262c, { roughness: .6, metalness: .3 }), TEAL = M(0x1fb5ad, { roughness: .5, metalness: .3 }), ALU = M(0xb8bec8, { roughness: .35, metalness: .7 });
+(function buildRobot() {
+  const ch = new THREE.Mesh(new THREE.BoxGeometry(13, 2.6, 14.5), DARK); ch.position.y = 2.6; ch.castShadow = true; robot.add(ch);
+  for (const sx of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(1, 3.4, 14.5), ALU); rail.position.set(sx * 6.2, 3.0, 0); rail.castShadow = true; robot.add(rail);
+    for (const sz of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.62, 1.2, 24), M(0x111216)); w.rotation.z = Math.PI / 2; w.position.set(sx * 7.0, 1.62, sz * 5.2); w.castShadow = true; robot.add(w);
+    }
+  }
+  const front = new THREE.Mesh(new THREE.BoxGeometry(10, 1.2, .6), TEAL); front.position.set(0, 3.6, -7.3); robot.add(front);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(11, .25, 12), M(0x2f343c)); plate.position.set(0, 4.0, 0); robot.add(plate);
+  const num = new THREE.Mesh(new THREE.BoxGeometry(8, 1.8, .2), M(0x101114, { emissive: 0x050506 })); num.position.set(0, 2.6, 7.3); robot.add(num);
+})();
+// cascade at the back: fixed stage + two moving stages + claw carriage
+const stages = [];
+const stageDims = [[17, 0], [16, 1], [16, 2]]; // height, index
+for (const [h, i] of stageDims) {
+  const st = new THREE.Group();
+  for (const sx of [-1, 1]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1.0 - i * 0.15, h, 1.0 - i * 0.15), i === 0 ? ALU : TEAL); b.position.set(sx * (4.6 - i * 0.7), h / 2, 0); b.castShadow = true; st.add(b);
+  }
+  const cross = new THREE.Mesh(new THREE.BoxGeometry(9.2 - i * 1.4, .6, .6), ALU); cross.position.set(0, h - .3, 0); st.add(cross);
+  st.position.set(0, 4.2, 5.8 + i * 0.2); robot.add(st); stages.push(st);
+}
+const carriage = new THREE.Group(); robot.add(carriage);
+const cbox = new THREE.Mesh(new THREE.BoxGeometry(7, 3.5, 1.2), M(0xff3b45, { roughness: .5 })); cbox.castShadow = true; carriage.add(cbox);
+for (const sx of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.2, 3.2), ALU); f.position.set(sx * 2.4, -1.2, 2.0); carriage.add(f); }
+const heldPin = makePin(); heldPin.visible = false; robot.add(heldPin);
+const heldStack = makeStack(); heldStack.visible = false; robot.add(heldStack);
+// field pieces
+const fieldPieces = {};
+function pieceAt(name, x, y, kind) {
+  const p = kind === 'stack' ? makeStack() : makePin(); p.position.copy(V(x, y, 0)); scene.add(p); fieldPieces[name] = p;
+}
+function setup() {
+  goal('G2', -2 * T, -T, 'red'); goal('G3', -T, -2 * T, 'red');
+  goal('BL1', 2 * T, T, 'blue'); goal('BL2', T, 2 * T, 'blue');
+  goal('LS', -2 * T, T, 'short'); goal('TS', -T, 2 * T, 'short'); goal('BR', T, -2 * T, 'short'); goal('RS', 2 * T, -T, 'short');
+  goal('TALL', 0, 0, 'tall');
+  for (const [k, [x, y]] of Object.entries(D.stacks)) pieceAt(k, x, y, 'stack');
+  for (const [k, [x, y]] of Object.entries(D.pins)) pieceAt(k, x, y, 'pin');
+  for (const [x, y] of D.clusters) { const c = new THREE.Mesh(cupGeo, CUPM); c.position.copy(V(x, y, 0)); scene.add(c); }
+  for (const [k, [x, y]] of Object.entries(D.mid)) { const m = makeRedBluePin(); m.position.copy(V(x, y, 0)); scene.add(m); }
+  // load pile beside the loader
+  for (let i = 0; i < 3; i++) { const s = makeStack(); s.position.copy(V(-WALL - 4, -52 - i * 4.5, 0)); scene.add(s); }
+  document.getElementById('title').textContent = D.title;
+  // graph path (score over time)
+  let pts = 0; const evs = D.events.filter(e => e.type === 'score' || e.type === 'park');
+  const X = t => 10 + 1760 * t / 60, Y = s => 110 - 100 * s / 200;
+  let d = `M${X(0)},${Y(0)}`; let full = d;
+  for (const e of evs) { d += ` L${X(e.t)},${Y(pts)}`; pts += e.pts; d += ` L${X(e.t)},${Y(pts)}`; }
+  d += ` L${X(60)},${Y(pts)}`;
+  document.getElementById('gsvg').innerHTML =
+    `<defs><clipPath id="cp"><rect id="cpr" x="0" y="0" width="0" height="120"/></clipPath></defs>` +
+    `<path d="${d}" fill="none" stroke="rgba(255,59,69,.25)" stroke-width="2"/>` +
+    `<g clip-path="url(#cp)"><path d="${d} L${X(60)},110 L${X(0)},110 Z" fill="rgba(255,59,69,.16)"/><path d="${d}" fill="none" stroke="#ff3b45" stroke-width="3"/></g>` +
+    `<line id="ph" x1="0" x2="0" y1="0" y2="120" stroke="#f2f4f7" stroke-width="2"/>` +
+    [0, 15, 30, 45, 60].map(s => `<text x="${X(s) + 4}" y="116" fill="#59606b" font-size="11">${s}s</text>`).join('');
+}
+// ---- per-frame ----
+const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
+let camTarget = null;
+const lerp = (a, b, u) => a + (b - a) * u;
+function render(t, mode) { // t = seconds into the run (can be < 0 for the intro, > total for the outro)
+  const tt = Math.min(Math.max(t, 0), D.total);
+  const f = Math.min(D.frames.x.length - 1, Math.round(tt * D.fps));
+  const x = D.frames.x[f], y = D.frames.y[f], h = D.frames.h[f], lift = D.frames.lift[f], carry = D.frames.carry[f];
+  robot.position.copy(V(x, y, 0)); robot.rotation.y = -h * Math.PI / 180;
+  // cascade: the stages share the lift, the carriage sits at the held piece's height
+  const rise = Math.max(0, lift - 1.5);
+  stages[1].position.y = 4.2 + rise * 0.33; stages[2].position.y = 4.2 + rise * 0.66;
+  carriage.position.set(0, Math.max(4.8, lift + 4.2), 7.9);
+  heldPin.visible = carry === 1; heldStack.visible = carry === 2;
+  heldPin.position.set(0, lift, 10.2); heldStack.position.set(0, lift, 10.2);
+  // pickups and scores up to now
+  for (const [k, p] of Object.entries(fieldPieces)) p.visible = true;
+  for (const g of Object.values(goalObj)) { for (const p of g.pieces) scene.remove(p); g.pieces = []; g.n = 0; }
+  let score = 0; const done = [];
+  for (const e of D.events) {
+    if (e.t > tt + 1e-6) continue;
+    if (e.type === 'pickup' && fieldPieces[e.target]) fieldPieces[e.target].visible = false;
+    if (e.type === 'score') {
+      const g = goalObj[e.goal]; const p = e.piece === 1 ? makePin() : makeStack();
+      const base = stackTop(e.goal, g.n) - (g.n === 0 ? 0 : 0.6);
+      const drop = smooth((tt - e.t) / 0.25);
+      p.position.copy(V(D.goals[e.goal][0], D.goals[e.goal][1], (g.n === 0 ? g.h - 1.2 : base) + 1.2 * (1 - drop)));
+      scene.add(p); g.pieces.push(p); g.n++;
+      score += e.pts; done.push(e);
+    }
+    if (e.type === 'park') { score += e.pts; done.push(e); }
+  }
+  // toggles + tints
+  const togT = { L: 0 }; for (const e of D.events) if (e.type === 'toggle') togT[e.which] = e.t;
+  for (const [k, m] of Object.entries(toggles)) {
+    if (togT[k] !== undefined && tt >= togT[k]) { const u = smooth((tt - togT[k]) / 0.4); const c = new THREE.Color(0xf5c518).lerp(new THREE.Color(k === 'T' || k === 'R' ? 0x3070ff : 0xe0323b), u); m.material = M(c); }
+    else m.material = M(0xf5c518, { emissive: 0x2a2000 });
+  }
+  for (const [k, m] of Object.entries(tints)) m.material.opacity = togT[k] !== undefined ? 0.22 * smooth((tt - togT[k]) / 0.6) : 0;
+  // camera: high 3/4 view from the red side, slow orbit, gently following the robot
+  const az = (-128 + 18 * Math.sin(t * 0.06)) * Math.PI / 180, R = 222, Hc = 165;
+  const goalT = new THREE.Vector3(lerp(0, robot.position.x, 0.35), 4, lerp(0, robot.position.z, 0.35));
+  if (!camTarget || mode === 'jump') camTarget = goalT.clone(); else camTarget.lerp(goalT, 0.06);
+  camera.position.set(camTarget.x + R * Math.sin(az), Hc, camTarget.z + R * Math.cos(az));
+  camera.lookAt(camTarget);
+  renderer.render(scene, camera);
+  // HUD
+  const shown = done.reduce((s, e) => s + e.pts * smooth((tt - e.t) / 0.3), 0);
+  document.getElementById('score').textContent = Math.round(shown);
+  const left = Math.max(0, 60 - tt);
+  document.getElementById('timer').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  const toasts = done.slice(-3).reverse().map(e => {
+    const a = smooth((tt - e.t) / 0.25) * (tt - e.t < 2.2 ? 1 : Math.max(0, 1 - (tt - e.t - 2.2) / 0.6));
+    const lab = e.type === 'park' ? 'PARKED' : ({ G2: 'GOAL 2', G3: 'GOAL 3', TALL: 'TALL GOAL', BR: 'SHORT GOAL', LS: 'SHORT GOAL', TS: 'SHORT GOAL' }[e.goal] || e.goal);
+    return a > 0.01 ? `<div class="toast" style="opacity:${a.toFixed(3)};transform:translateX(${(1 - a) * 30}px)"><i></i>19109M <b>+${e.pts}</b> ${lab}</div>` : '';
+  }).join('');
+  document.getElementById('toasts').innerHTML = toasts;
+  document.getElementById('cpr').setAttribute('width', 10 + 1760 * tt / 60);
+  document.getElementById('ph').setAttribute('x1', 10 + 1760 * tt / 60); document.getElementById('ph').setAttribute('x2', 10 + 1760 * tt / 60);
+  const step = D.frames.step[f];
+  document.getElementById('now').textContent = t < 0 ? 'Get ready' : (t > D.total ? 'Done: parked' : D.steps[step]);
+  // intro / outro card
+  const card = document.getElementById('card');
+  if (t < 0) { card.style.opacity = 1 - smooth((t + 0.6) / 0.6); card.style.background = `rgba(13,15,19,${0.85 * (1 - smooth((t + 0.6) / 0.6))})`; document.getElementById('cardk').textContent = '19109M · ROBOT SKILLS'; document.getElementById('cardv').textContent = D.title.replace(/[^0-9]/g, ''); document.getElementById('cards').textContent = D.title; }
+  else if (t > D.total + 0.8) { const a = smooth((t - D.total - 0.8) / 0.6); card.style.opacity = a; card.style.background = `rgba(13,15,19,${0.8 * a})`; document.getElementById('cardk').textContent = 'FINAL SCORE'; document.getElementById('cardv').textContent = score; document.getElementById('cards').textContent = `${D.title} · ${D.total.toFixed(1)} s`; }
+  else { card.style.opacity = 0; }
+  return score;
+}
+async function load(url) { D = await (await fetch(url)).json(); setup(); return D.total; }
+window.load = load; window.render = render;
+</script></body></html>

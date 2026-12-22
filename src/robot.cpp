@@ -1,3 +1,4 @@
+#include <atomic>
 #include "robot.hpp"
 #include "config.hpp"
 #include "field.hpp"
@@ -429,7 +430,68 @@ double wrap(double a) {
 }
 } // namespace
 
+namespace {
+ResetStats stats;
+pros::Mutex statsMutex;
+std::atomic<bool> liveOn {false};
+void noteFix(int kind, float dx, float dy) {
+	statsMutex.take(20);
+	if (kind == 0) stats.wall++;
+	else if (kind == 1) stats.point++;
+	else stats.live++;
+	stats.biggest = std::max(stats.biggest, static_cast<float>(std::hypot(dx, dy)));
+	statsMutex.give();
+}
+} // namespace
+
+ResetStats resetStats() {
+	statsMutex.take(20);
+	ResetStats s = stats;
+	statsMutex.give();
+	return s;
+}
+
+void clearResetStats() {
+	statsMutex.take(20);
+	stats = ResetStats {};
+	statsMutex.give();
+}
+
+bool pointReset(float x, float y, float reach) {
+	lemlib::Pose pose = chassis.getPose();
+	double t = pose.theta * DEG;
+	double nx = x + reach * std::sin(t), ny = y + reach * std::cos(t);
+	double dx = nx - pose.x, dy = ny - pose.y;
+	if (std::hypot(dx, dy) > POINT_RESET_MAX_JUMP) return false;
+	chassis.setPose(nx, ny, pose.theta);
+	noteFix(1, dx, dy);
+	return true;
+}
+
+void liveResets(bool on) {
+	static bool started = false;
+	liveOn = on;
+	if (on && !started) {
+		started = true;
+		pros::Task([] {
+			while (true) {
+				if (liveOn) {
+					WallReset r = wallResetBlend(LIVE_RESET_BLEND, LIVE_RESET_MAX_JUMP);
+					if (r.x || r.y) noteFix(2, r.dx, r.dy);
+				}
+				pros::delay(LIVE_RESET_MS);
+			}
+		}, "live resets");
+	}
+}
+
 WallReset wallReset() {
+	WallReset r = wallResetBlend(1.0f, WALL_RESET_MAX_JUMP);
+	if (r.x || r.y) noteFix(0, r.dx, r.dy);
+	return r;
+}
+
+WallReset wallResetBlend(float blend, float maxJump) {
 	WallSensor wallSensors[] = {
 		{&distLeft, DIST_LEFT_X, DIST_LEFT_Y, -90},
 		{&distRight, DIST_RIGHT_X, DIST_RIGHT_Y, 90},
@@ -455,10 +517,10 @@ WallReset wallReset() {
 			double along = d * std::cos(off * DEG); // straight-line distance to the wall
 			if (wall == 0 || wall == 2) {
 				double y = (wall == 0 ? field::WALL - along : -field::WALL + along) - sy;
-				if (std::abs(y - pose.y) <= WALL_RESET_MAX_JUMP && !result.y) newY = y, result.y = true;
+				if (std::abs(y - pose.y) <= maxJump && !result.y) newY = pose.y + (y - pose.y) * blend, result.y = true;
 			} else {
 				double x = (wall == 1 ? field::WALL - along : -field::WALL + along) - sx;
-				if (std::abs(x - pose.x) <= WALL_RESET_MAX_JUMP && !result.x) newX = x, result.x = true;
+				if (std::abs(x - pose.x) <= maxJump && !result.x) newX = pose.x + (x - pose.x) * blend, result.x = true;
 			}
 		}
 	}

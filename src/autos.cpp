@@ -62,12 +62,15 @@ void turnTest() {
 }
 
 // ============================================================================
-// Skills routes, made by the path planner (docs/skills_128_route.py, docs/skills_138_route.py).
+// Skills routes, made by the path planner (docs/skills_128_route.py, _138_, _148_).
 // Red-side field inches; the robot's heading at the end of each move. Each step:
 //   'S' back onto a red goal and score   'T' back onto the tall goal and score
 //   'W' back onto a wall stack and grab (top cup + pin)   'G' back onto a floor stack and grab
+//   'I' drive forward into a stack with the intake, hand it to the claw
 //   'L' back into the loader and load    'M' move and stop    'C' drive through without stopping
 //   'K' drive through while the intake runs (flips the bottom toggle)    'P' stop: parked
+// Position resets: live wall resets the whole time, a wall reset at the loader, and a reset from
+// the goal / stack after every score and pickup (it's at a known spot then).
 // ============================================================================
 
 struct Step {
@@ -77,90 +80,133 @@ struct Step {
 		bool turnFirst;  // turn in place toward the point first (the move turns too much to curve)
 		int goal;        // 'S' / 'T': 0 = Red Goal 2, 1 = Red Goal 3, 2 = tall goal
 		int timeout;     // ms
+		float tx, ty, reach; // the goal / stack it touches, and how far it is from the robot's center (+ behind, - in front)
 };
 
 const Step SKILLS_128[] = {
-	{-54.2f, -14.5f, 324.6f, 'S', false, false, 0, 1346}, // Back onto Red Goal 2: PRELOAD (1st, bare)
-	{-58.0f, -9.2f, 324.6f, 'M', true, false, -1, 1028}, // Pull forward off the goal
-	{-61.6f, 15.8f, 136.0f, 'W', false, true, -1, 1684}, // Back up onto the wall stack by the short goal
-	{-56.5f, -16.8f, 308.3f, 'S', false, true, 0, 1954}, // Back onto Red Goal 2: wall stack by the short goal
-	{-61.6f, -12.8f, 308.3f, 'M', true, false, -1, 1026}, // Pull forward off the goal
-	{-61.7f, -15.7f, 43.3f, 'W', false, false, -1, 1000}, // Back onto the wall stack beside Red Goal 2
-	{-38.6f, -16.8f, 52.1f, 'S', true, false, 0, 1609}, // Back onto Red Goal 2: wall stack by Red Goal 2
-	{-26.9f, -12.9f, 344.4f, 'G', true, false, -1, 1231}, // Curve back onto line stack 1
-	{-38.1f, -30.0f, 123.1f, 'S', false, false, 0, 1515}, // Back onto Red Goal 2: line stack 1
-	{-32.7f, -33.5f, 123.1f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-40.7f, -38.6f, 37.7f, 'G', false, false, -1, 1132}, // Back down onto line stack 2 (corner)
-	{-44.3f, -34.7f, 163.0f, 'S', false, false, 0, 1000}, // Back up onto Red Goal 2: line stack 2
-	{-42.4f, -40.9f, 163.0f, 'M', true, false, -1, 1026}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1608}, // Onto the loader: LOAD 1 (bare pin)
-	{-34.6f, -51.0f, 252.7f, 'S', false, true, 1, 1618}, // Turn, back onto Red Goal 3: load 1 (1st, bare)
-	{-40.8f, -52.9f, 252.7f, 'M', true, false, -1, 1026}, // Pull forward off the goal
-	{-40.5f, -52.8f, 330.0f, 'M', false, false, -1, 1000}, // Forward, down beside Red Goal 3
-	{-29.8f, -59.7f, 329.3f, 'W', false, false, -1, 1243}, // Back down onto the wall stack under Red Goal 3
-	{-33.6f, -53.4f, 239.4f, 'S', true, false, 1, 1057}, // Back up onto Red Goal 3: wall stack under it
-	{-39.2f, -56.7f, 239.4f, 'M', true, false, -1, 1027}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1411}, // Back onto the loader: LOAD 2 (cup + pin)
-	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628}, // Turn, back onto Red Goal 3: load 2
-	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417}, // Back onto the loader: LOAD 3 (cup + pin)
-	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628}, // Turn, back onto Red Goal 3: load 3
-	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417}, // Back onto the loader: LOAD 4 (cup + pin)
-	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628}, // Turn, back onto Red Goal 3: load 4
-	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417}, // Back onto the loader: LOAD 5 (cup + pin)
-	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628}, // Turn, back onto Red Goal 3: load 5
-	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417}, // Back onto the loader: LOAD 6 (cup + pin)
-	{-43.6f, -34.4f, 159.6f, 'S', false, true, 0, 1778}, // Turn, back up onto Red Goal 2: load 6
-	{-41.3f, -40.5f, 159.6f, 'M', true, false, -1, 1028}, // Pull forward off the goal
-	{-21.2f, -36.8f, 117.5f, 'C', true, false, -1, 1516}, // Over the top of Red Goal 3
-	{2.0f, -57.0f, 180.0f, 'K', true, false, -1, 1876}, // Intake runs while driving past: bottom toggle flips red
-	{-6.0f, -14.0f, 0.0f, 'P', true, true, -1, 2330}, // Into the middle square: PARK
+	{-54.2f, -14.5f, 324.6f, 'S', false, false, 0, 1346, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: PRELOAD (1st, bare)
+	{-58.0f, -9.2f, 324.6f, 'M', true, false, -1, 1028, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-61.6f, 15.8f, 136.0f, 'W', false, true, -1, 1684, -69.50f, 24.00f, 11.35f}, // Back up onto the wall stack by the short goal
+	{-56.5f, -16.8f, 308.3f, 'S', false, true, 0, 1954, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: wall stack by the short goal
+	{-61.6f, -12.8f, 308.3f, 'M', true, false, -1, 1026, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-61.7f, -15.7f, 43.3f, 'W', false, false, -1, 1000, -69.50f, -24.00f, 11.35f}, // Back onto the wall stack beside Red Goal 2
+	{-38.6f, -16.8f, 52.1f, 'S', true, false, 0, 1609, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: wall stack by Red Goal 2
+	{-26.9f, -12.9f, 344.4f, 'G', true, false, -1, 1231, -23.80f, -23.80f, 11.35f}, // Curve back onto line stack 1
+	{-38.1f, -30.0f, 123.1f, 'S', false, false, 0, 1515, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: line stack 1
+	{-32.7f, -33.5f, 123.1f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-40.7f, -38.6f, 37.7f, 'G', false, false, -1, 1132, -47.60f, -47.60f, 11.35f}, // Back down onto line stack 2 (corner)
+	{-44.3f, -34.7f, 163.0f, 'S', false, false, 0, 1000, -47.60f, -23.80f, 11.35f}, // Back up onto Red Goal 2: line stack 2
+	{-42.4f, -40.9f, 163.0f, 'M', true, false, -1, 1026, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1608, 0.00f, 0.00f, 0.00f}, // Onto the loader: LOAD 1 (bare pin)
+	{-34.6f, -51.0f, 252.7f, 'S', false, true, 1, 1618, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 1 (1st, bare)
+	{-40.8f, -52.9f, 252.7f, 'M', true, false, -1, 1026, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-40.5f, -52.8f, 330.0f, 'M', false, false, -1, 1000, 0.00f, 0.00f, 0.00f}, // Forward, down beside Red Goal 3
+	{-29.8f, -59.7f, 329.3f, 'W', false, false, -1, 1243, -24.00f, -69.50f, 11.35f}, // Back down onto the wall stack under Red Goal 3
+	{-33.6f, -53.4f, 239.4f, 'S', true, false, 1, 1057, -23.80f, -47.60f, 11.35f}, // Back up onto Red Goal 3: wall stack under it
+	{-39.2f, -56.7f, 239.4f, 'M', true, false, -1, 1027, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1411, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 2 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 2
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 3 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 3
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 4 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 4
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 5 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 5
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 6 (cup + pin)
+	{-43.6f, -34.4f, 159.6f, 'S', false, true, 0, 1778, -47.60f, -23.80f, 11.35f}, // Turn, back up onto Red Goal 2: load 6
+	{-41.3f, -40.5f, 159.6f, 'M', true, false, -1, 1028, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-21.2f, -36.8f, 117.5f, 'C', true, false, -1, 1516, 0.00f, 0.00f, 0.00f}, // Over the top of Red Goal 3
+	{2.0f, -57.0f, 180.0f, 'K', true, false, -1, 1876, 0.00f, 0.00f, 0.00f}, // Intake runs while driving past: bottom toggle flips red
+	{-6.0f, -14.0f, 0.0f, 'P', true, true, -1, 2330, 0.00f, 0.00f, 0.00f}, // Into the middle square: PARK
 };
 
 const Step SKILLS_138[] = {
-	{-54.2f, -14.5f, 324.6f, 'S', false, false, 0, 1346}, // Back onto Red Goal 2: PRELOAD (1st, bare)
-	{-58.0f, -9.2f, 324.6f, 'M', true, false, -1, 1028}, // Pull forward off the goal
-	{-61.6f, 15.8f, 136.0f, 'W', false, true, -1, 1684}, // Back up onto the wall stack by the short goal
-	{-56.5f, -16.8f, 308.3f, 'S', false, true, 0, 1954}, // Back onto Red Goal 2: wall stack by the short goal
-	{-61.6f, -12.8f, 308.3f, 'M', true, false, -1, 1026}, // Pull forward off the goal
-	{-61.7f, -15.7f, 43.3f, 'W', false, false, -1, 1000}, // Back onto the wall stack beside Red Goal 2
-	{-38.6f, -16.8f, 52.1f, 'S', true, false, 0, 1609}, // Back onto Red Goal 2: wall stack by Red Goal 2
-	{-26.9f, -12.9f, 344.4f, 'G', true, false, -1, 1231}, // Curve back onto line stack 1
-	{-38.1f, -30.0f, 123.1f, 'S', false, false, 0, 1515}, // Back onto Red Goal 2: line stack 1
-	{-32.7f, -33.5f, 123.1f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-40.7f, -38.6f, 37.7f, 'G', false, false, -1, 1132}, // Back down onto line stack 2 (corner)
-	{-44.3f, -34.7f, 163.0f, 'S', false, false, 0, 1000}, // Back up onto Red Goal 2: line stack 2
-	{-42.4f, -40.9f, 163.0f, 'M', true, false, -1, 1026}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1608}, // Onto the loader: LOAD 1 (bare pin)
-	{-34.6f, -51.0f, 252.5f, 'S', false, true, 1, 1618}, // Turn, back onto Red Goal 3: load 1 (1st, bare)
-	{-40.8f, -53.0f, 252.5f, 'M', true, false, -1, 1028}, // Pull forward off the goal
-	{-41.0f, -52.8f, 322.4f, 'M', true, false, -1, 1000}, // Forward, down beside Red Goal 3
-	{-29.8f, -59.7f, 329.3f, 'W', false, false, -1, 1260}, // Back down onto the wall stack under Red Goal 3
-	{-33.6f, -53.4f, 239.4f, 'S', true, false, 1, 1057}, // Back up onto Red Goal 3: wall stack under it
-	{-39.2f, -56.7f, 239.4f, 'M', true, false, -1, 1027}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1411}, // Back onto the loader: LOAD 2 (cup + pin)
-	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628}, // Turn, back onto Red Goal 3: load 2
-	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417}, // Back onto the loader: LOAD 3 (cup + pin)
-	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628}, // Turn, back onto Red Goal 3: load 3
-	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417}, // Back onto the loader: LOAD 4 (cup + pin)
-	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628}, // Turn, back onto Red Goal 3: load 4
-	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417}, // Back onto the loader: LOAD 5 (cup + pin)
-	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628}, // Turn, back onto Red Goal 3: load 5
-	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025}, // Pull forward off the goal
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417}, // Back onto the loader: LOAD 6 (cup + pin)
-	{-45.0f, -34.9f, 167.0f, 'S', false, true, 0, 1740}, // Turn, back up onto Red Goal 2: load 6
-	{-43.5f, -41.2f, 167.0f, 'M', true, false, -1, 1026}, // Pull forward off the goal
-	{-18.7f, -37.8f, 121.8f, 'C', true, false, -1, 1676}, // Over the top of Red Goal 3
-	{2.0f, -57.0f, 180.0f, 'K', true, false, -1, 1787}, // Intake runs while driving past: bottom toggle flips red
-	{-5.9f, -60.2f, 191.5f, 'C', true, false, -1, 1099}, // Back along the wall, under Red Goal 3
-	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 2570}, // Back onto the loader: LOAD 7 (bare pin)
-	{-9.0f, -8.5f, 226.5f, 'T', false, true, 2, 3231}, // Across, back onto the TALL goal: load 7 (1st, bare), ends PARKED in the middle
+	{-54.2f, -14.5f, 324.6f, 'S', false, false, 0, 1346, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: PRELOAD (1st, bare)
+	{-58.0f, -9.2f, 324.6f, 'M', true, false, -1, 1028, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-61.6f, 15.8f, 136.0f, 'W', false, true, -1, 1684, -69.50f, 24.00f, 11.35f}, // Back up onto the wall stack by the short goal
+	{-56.5f, -16.8f, 308.3f, 'S', false, true, 0, 1954, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: wall stack by the short goal
+	{-61.6f, -12.8f, 308.3f, 'M', true, false, -1, 1026, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-61.7f, -15.7f, 43.3f, 'W', false, false, -1, 1000, -69.50f, -24.00f, 11.35f}, // Back onto the wall stack beside Red Goal 2
+	{-38.6f, -16.8f, 52.1f, 'S', true, false, 0, 1609, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: wall stack by Red Goal 2
+	{-26.9f, -12.9f, 344.4f, 'G', true, false, -1, 1231, -23.80f, -23.80f, 11.35f}, // Curve back onto line stack 1
+	{-38.1f, -30.0f, 123.1f, 'S', false, false, 0, 1515, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: line stack 1
+	{-32.7f, -33.5f, 123.1f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-40.7f, -38.6f, 37.7f, 'G', false, false, -1, 1132, -47.60f, -47.60f, 11.35f}, // Back down onto line stack 2 (corner)
+	{-44.3f, -34.7f, 163.0f, 'S', false, false, 0, 1000, -47.60f, -23.80f, 11.35f}, // Back up onto Red Goal 2: line stack 2
+	{-42.4f, -40.9f, 163.0f, 'M', true, false, -1, 1026, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1608, 0.00f, 0.00f, 0.00f}, // Onto the loader: LOAD 1 (bare pin)
+	{-34.6f, -51.0f, 252.5f, 'S', false, true, 1, 1618, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 1 (1st, bare)
+	{-40.8f, -53.0f, 252.5f, 'M', true, false, -1, 1028, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-41.0f, -52.8f, 322.4f, 'M', true, false, -1, 1000, 0.00f, 0.00f, 0.00f}, // Forward, down beside Red Goal 3
+	{-29.8f, -59.7f, 329.3f, 'W', false, false, -1, 1260, -24.00f, -69.50f, 11.35f}, // Back down onto the wall stack under Red Goal 3
+	{-33.6f, -53.4f, 239.4f, 'S', true, false, 1, 1057, -23.80f, -47.60f, 11.35f}, // Back up onto Red Goal 3: wall stack under it
+	{-39.2f, -56.7f, 239.4f, 'M', true, false, -1, 1027, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1411, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 2 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 2
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 3 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 3
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 4 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 4
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 5 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 5
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 6 (cup + pin)
+	{-47.9f, -35.1f, 181.3f, 'S', false, true, 0, 1695, -47.60f, -23.80f, 11.35f}, // Turn, back up onto Red Goal 2: load 6
+	{-48.0f, -41.6f, 181.3f, 'M', true, false, -1, 1027, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1484, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 7 (bare pin)
+	{-2.5f, -58.1f, 90.0f, 'K', true, false, -1, 2690, 0.00f, 0.00f, 0.00f}, // Intake runs while driving past: bottom toggle flips red
+	{0.9f, -12.3f, 175.6f, 'T', false, false, 2, 2407, 0.00f, 0.00f, 12.35f}, // Up onto the TALL goal: load 7 (1st, bare), ends PARKED in the middle
+};
+
+const Step SKILLS_148[] = {
+	{-54.3f, -14.6f, 323.8f, 'S', false, false, 0, 1348, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: PRELOAD (1st, bare)
+	{-58.1f, -9.4f, 323.8f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-61.6f, 15.8f, 136.0f, 'W', false, true, -1, 1690, -69.50f, 24.00f, 11.35f}, // Back up onto the wall stack by the short goal
+	{-56.5f, -16.8f, 308.3f, 'S', false, true, 0, 1954, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: wall stack by the short goal
+	{-61.6f, -12.8f, 308.3f, 'M', true, false, -1, 1026, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-61.7f, -15.7f, 43.3f, 'W', false, false, -1, 1000, -69.50f, -24.00f, 11.35f}, // Back onto the wall stack beside Red Goal 2
+	{-38.6f, -16.8f, 52.1f, 'S', true, false, 0, 1609, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: wall stack by Red Goal 2
+	{-26.9f, -12.9f, 344.4f, 'G', true, false, -1, 1231, -23.80f, -23.80f, 11.35f}, // Curve back onto line stack 1
+	{-38.1f, -30.0f, 123.1f, 'S', false, false, 0, 1515, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: line stack 1
+	{-32.7f, -33.5f, 123.1f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-40.7f, -38.6f, 37.7f, 'G', false, false, -1, 1132, -47.60f, -47.60f, 11.35f}, // Back down onto line stack 2 (corner)
+	{-44.3f, -34.7f, 163.0f, 'S', false, false, 0, 1000, -47.60f, -23.80f, 11.35f}, // Back up onto Red Goal 2: line stack 2
+	{-42.4f, -40.9f, 163.0f, 'M', true, false, -1, 1026, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1608, 0.00f, 0.00f, 0.00f}, // Onto the loader: LOAD 1 (bare pin)
+	{-34.6f, -51.0f, 252.5f, 'S', false, true, 1, 1618, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 1 (1st, bare)
+	{-40.8f, -53.0f, 252.5f, 'M', true, false, -1, 1028, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-40.7f, -53.3f, 322.4f, 'M', false, false, -1, 1000, 0.00f, 0.00f, 0.00f}, // Forward, down beside Red Goal 3
+	{-29.8f, -59.7f, 329.3f, 'W', false, false, -1, 1241, -24.00f, -69.50f, 11.35f}, // Back down onto the wall stack under Red Goal 3
+	{-33.6f, -53.4f, 239.4f, 'S', true, false, 1, 1057, -23.80f, -47.60f, 11.35f}, // Back up onto Red Goal 3: wall stack under it
+	{-39.2f, -56.7f, 239.4f, 'M', true, false, -1, 1027, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1411, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 2 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 2
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 3 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 3
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 4 (cup + pin)
+	{-35.1f, -49.1f, 262.6f, 'S', false, true, 1, 1628, -23.80f, -47.60f, 11.35f}, // Turn, back onto Red Goal 3: load 4
+	{-41.5f, -49.9f, 262.6f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1417, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 5 (cup + pin)
+	{-48.0f, -35.1f, 182.0f, 'S', false, true, 0, 1694, -47.60f, -23.80f, 11.35f}, // Turn, back up onto Red Goal 2: load 5
+	{-48.2f, -41.6f, 182.0f, 'M', true, false, -1, 1027, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-56.5f, -59.2f, 90.0f, 'L', false, true, -1, 1481, 0.00f, 0.00f, 0.00f}, // Back onto the loader: LOAD 6 (bare pin)
+	{4.5f, -55.8f, 60.0f, 'K', true, false, -1, 2938, 0.00f, 0.00f, 0.00f}, // Intake runs while driving past: bottom toggle flips red
+	{12.2f, 1.8f, 81.4f, 'T', true, false, 2, 2833, 0.00f, 0.00f, 12.35f}, // Up onto the TALL goal: load 6 (1st, bare)
+	{18.6f, 2.8f, 81.4f, 'M', true, false, -1, 1026, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{19.2f, 15.5f, 29.0f, 'I', true, false, -1, 1246, 23.80f, 23.80f, -9.45f}, // Forward: INTAKE the blue side's line stack 1, hand it to the claw
+	{9.1f, 8.4f, 47.3f, 'T', false, false, 2, 1233, 0.00f, 0.00f, 12.35f}, // Back straight onto the TALL goal: the blue side's line stack 1
+	{13.9f, 12.8f, 47.3f, 'M', true, false, -1, 1027, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{40.9f, 40.9f, 44.8f, 'I', true, false, -1, 2164, 47.60f, 47.60f, -9.45f}, // Forward: INTAKE the blue side's line stack 2, hand it to the claw
+	{8.9f, 8.6f, 45.9f, 'T', false, false, 2, 2392, 0.00f, 0.00f, 12.35f}, // Back straight onto the TALL goal: the blue side's line stack 2, PARKED
 };
 
 /** Drives a planned route. Lifts while driving onto each goal, settles, then scores by feel. */
@@ -168,11 +214,13 @@ void runRoute(const Step* steps, int count) {
 	int onGoal[3] = {0, 0, 0};
 	const float goalHeight[3] = {field::ALLIANCE_GOAL_HEIGHT, field::ALLIANCE_GOAL_HEIGHT, field::TALL_GOAL_HEIGHT};
 	const char* goalName[3] = {"Goal 2", "Goal 3", "tall"};
+	clearResetStats();
+	liveResets(true);
 	clawClose(false); // the preload starts in the claw
 	pros::Task([] { toggleHit(); }, "toggle start"); // the wall toggle, right beside the start
 	for (int i = 0; i < count; i++) {
 		const Step& s = steps[i];
-		// get the cascade and claw ready while driving
+		// get the cascade, claw and intake ready while driving
 		if (s.act == 'S' || s.act == 'T') {
 			double top = field::stackTop(goalHeight[s.goal], onGoal[s.goal]);
 			clawHeightTo(top + SCORE_CLEAR_IN + HELD_PIECE_BELOW_CLAW_IN);
@@ -182,6 +230,10 @@ void runRoute(const Step* steps, int count) {
 		} else if (s.act == 'W') {
 			clawOpen(false);
 			clawHeightTo(WALL_STACK_GRAB_IN);
+		} else if (s.act == 'I') {
+			clawOpen(false);
+			cascadeTo(0);
+			intake(127);
 		} else if (s.act == 'K') {
 			pros::Task([] { toggleHit(); }, "toggle pass");
 		}
@@ -201,25 +253,37 @@ void runRoute(const Step* steps, int count) {
 			                    .earlyExitRange = through ? 4.0f : 0.0f});
 			waitMove();
 		}
-		// do the action
+		// do the action, then reset the position from what it's touching
 		if (s.act == 'S' || s.act == 'T') {
 			cascadeWait(1500);
 			pros::delay(SCORE_SETTLE_MS);
 			bool ok = scoreByFeel(2000);
 			onGoal[s.goal]++;
-			if (!ok) ui::report("step %d: %s piece %d didn't land", i, goalName[s.goal], onGoal[s.goal]);
+			if (ok) pointReset(mx(s.tx), s.ty, s.reach);
+			else ui::report("step %d: %s piece %d didn't land", i, goalName[s.goal], onGoal[s.goal]);
 		} else if (s.act == 'G' || s.act == 'W') {
 			clawClose();
 			cascadeTo(LOAD_LIFT);
+			if (CLAW_PIN_MM == 0 || clawHasPin()) pointReset(mx(s.tx), s.ty, s.reach);
+			else ui::report("step %d: grab missed", i);
+		} else if (s.act == 'I') {
+			bool got = loadFromIntake();
+			if (got) pointReset(mx(s.tx), s.ty, s.reach);
+			else ui::report("step %d: intake missed", i);
 		} else if (s.act == 'L') {
 			if (!loadFromBack()) ui::report("step %d: no load came", i);
+			wallReset(); // backed into the loader: square to the walls
 		}
 	}
+	liveResets(false);
+	ResetStats r = resetStats();
 	ui::report("scored: Goal 2 %d, Goal 3 %d, tall %d", onGoal[0], onGoal[1], onGoal[2]);
+	ui::report("resets: wall %d, goal/stack %d, live %d, biggest %.1f in", r.wall, r.point, r.live, r.biggest);
 }
 
 void skills128() { runRoute(SKILLS_128, sizeof(SKILLS_128) / sizeof(Step)); }
 void skills138() { runRoute(SKILLS_138, sizeof(SKILLS_138) / sizeof(Step)); }
+void skills148() { runRoute(SKILLS_148, sizeof(SKILLS_148) / sizeof(Step)); }
 
 } // namespace
 
@@ -229,6 +293,7 @@ const AutoEntry AUTOS[] = {
 	{"T2: Turn test 90", turnTest, 0, 0, 0},
 	{"S1: Skills 128", skills128, -60, 0, 0},
 	{"S2: Skills 138", skills138, -60, 0, 0},
+	{"S3: Skills 148", skills148, -60, 0, 0},
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 
