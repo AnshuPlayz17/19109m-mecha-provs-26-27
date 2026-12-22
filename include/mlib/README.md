@@ -41,8 +41,9 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 
 ### `recorder.hpp`: what really happened?
 - **`Recorder`**: the black box. 50 times a second it notes where the robot is, and when each step arrived and finished.
-- Used in: `src/blackbox.cpp`, which saves every auto to the brain's SD card as `run_001.csv`, `run_002.csv`, ...
-- Open them in `tools/replay.html`: the path, where time was lost, and how steady several runs are.
+- Used in: `src/blackbox.cpp`, which sends every auto to the laptop (controller plugged in, `pros terminal --output runs.csv`),
+  and saves it to the SD card if there is one.
+- Open the file in `tools/replay.html`: the path, where time was lost, and how steady several runs are.
 
 ## Adding a part
 1. Write down the question it answers in one sentence.

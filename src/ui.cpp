@@ -1,5 +1,6 @@
 #include "ui.hpp"
 #include "autos.hpp"
+#include "blackbox.hpp"
 #include "config.hpp"
 #include "robot.hpp"
 #include "liblvgl/lvgl.h"
@@ -164,6 +165,7 @@ lv_obj_t* stackLetter[StackReader::MAX];
 lv_obj_t* reportBox;
 lv_obj_t* reportLabel;
 lv_obj_t* reportTimer;
+lv_obj_t* sendLabel;
 
 void color(lv_obj_t* label, std::uint32_t c) { lv_obj_set_style_text_color(label, lv_color_hex(c), 0); }
 
@@ -223,6 +225,7 @@ void nextAuto(lv_event_t*) {
 void flipAlliance(lv_event_t*) {
 	if (canPick()) isRed = !isRed;
 }
+void sendRun(lv_event_t*) { blackbox::send(); }
 void closeReport(lv_event_t*) { reportUntil = 0; }
 
 void refresh(lv_timer_t*) {
@@ -242,6 +245,8 @@ void refresh(lv_timer_t*) {
 		else lv_obj_add_flag(reportBox, LV_OBJ_FLAG_HIDDEN);
 		reportShown = showing;
 	}
+
+	lv_label_set_text(sendLabel, blackbox::sending() ? "..." : "SEND");
 
 	// checks
 	bool allGreen = true;
@@ -291,6 +296,8 @@ void build() {
 		lv_obj_set_width(checkLabels[i], 300);
 		lv_label_set_long_mode(checkLabels[i], LV_LABEL_LONG_DOT);
 	}
+
+	sendLabel = lv_obj_get_child(button(scr, 216, 6, 90, 40, "SEND", sendRun), 0); // the last run, to the laptop
 
 	// auto picker on the right
 	autoLabel = label(scr, 316, 8, &lv_font_montserrat_16);

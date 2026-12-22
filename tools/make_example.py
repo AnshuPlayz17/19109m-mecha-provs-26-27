@@ -17,6 +17,6 @@ for run, late in enumerate(({6: .3, 12: .5}, {6: .1, 3: .2}, {12: .25, 14: .4}),
     rows = [f"run,{run},A1 example (made up),RED,48,95"]
     for i in range(1, len(R)):
         rows.append(f"step,{i-1},{acts.get(R[i][3], 'M')},{R[i][0]:.1f},{R[i][1]:.1f},{R[i][2]:.1f},{plan[i]:.2f},{round(arrive.get(i, done[i]) * 1000)},{round(done[i] * 1000)}")
-    out.append("\n".join(rows + pts + ["report,Made-up run for trying the page"]))
+    out.append("\n".join(rows + pts + ["report,Made-up run for trying the page", f"end,{len(R)-1},{len(pts)}"]))
 p = root / "tools/replay.html"; s = p.read_text()
 p.write_text(re.sub(r"/\*EXAMPLE\*/.*?/\*END\*/", lambda _: "/*EXAMPLE*/" + json.dumps(out) + "/*END*/", s, flags=re.S)); print("ok", len(p.read_text()) // 1024, "KB")

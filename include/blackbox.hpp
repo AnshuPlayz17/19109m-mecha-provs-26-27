@@ -1,7 +1,8 @@
 #pragma once
 
-// Records every auto and saves it to the brain's SD card as run_001.csv, run_002.csv, ...
-// Open them in tools/replay.html to see where the robot lost time or missed. Without an SD card nothing changes.
+// Records every auto and sends it to the laptop, no SD card needed: plug the controller into the laptop and run
+// `pros terminal --output runs.csv`. With an SD card in the brain it's also saved there (run_001.csv, ...).
+// Open them in tools/replay.html to see where the robot lost time or missed.
 namespace blackbox {
 
 /** Starts the recorder's own task (call once, from initialize()). */
@@ -17,5 +18,9 @@ void arrived(int step);
 void finished(int step);
 /** The auto is over: save it in the background. If the field cuts the auto off, it saves by itself. */
 void stop();
+
+/** Sends the last run to the laptop again (the SEND button). Not while a field or competition switch is plugged in. */
+void send();
+bool sending();
 
 } // namespace blackbox
