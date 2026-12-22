@@ -209,6 +209,9 @@ std::uint32_t pieceColor(Piece p) {
 	}
 }
 
+/** Part i of the stack counted from the bottom. */
+Piece fromBottom(const StackReader& stack, int i) { return stack.part(FIRST_IN_IS_TOP ? stack.count() - 1 - i : i); }
+
 bool canPick() { return pros::competition::is_disabled() || !pros::competition::is_connected(); }
 
 void prevAuto(lv_event_t*) {
@@ -259,14 +262,14 @@ void refresh(lv_timer_t*) {
 	std::snprintf(buf, sizeof buf, "x %.1f  y %.1f  h %.1f", p.x, p.y, p.theta);
 	lv_label_set_text(poseLabel, buf);
 
-	// the intake optical, and the stack that went in (left = first in)
+	// the intake optical, and the stack that went in (left = bottom, right = top)
 	std::snprintf(buf, sizeof buf, "intake %c h%.0f s%.2f p%d\naligner %s", pieceLetter(intakePiece()), intakeOptical.get_hue(),
 	              intakeOptical.get_saturation(), static_cast<int>(intakeOptical.get_proximity()),
 	              alignerTouching() ? "TOUCHING" : "not touching");
 	lv_label_set_text(intakeLabel, buf);
 	StackReader stack = robotStack();
 	for (int i = 0; i < StackReader::MAX; i++) {
-		Piece part = stack.part(i);
+		Piece part = fromBottom(stack, i);
 		char letter[2] = {part == Piece::NONE ? ' ' : pieceLetter(part), 0};
 		lv_obj_set_style_bg_color(stackBox[i], lv_color_hex(pieceColor(part)), 0);
 		lv_label_set_text(stackLetter[i], letter);
@@ -300,10 +303,12 @@ void build() {
 	lv_obj_set_width(poseLabel, 160);
 	intakeLabel = label(scr, 316, 184, &lv_font_montserrat_12);
 	lv_obj_set_width(intakeLabel, 164);
+	lv_label_set_text(label(scr, 316, 218, &lv_font_montserrat_12), "bot");
+	lv_label_set_text(label(scr, 454, 218, &lv_font_montserrat_12), "top");
 	for (int i = 0; i < StackReader::MAX; i++) {
 		stackBox[i] = lv_obj_create(scr);
-		lv_obj_set_pos(stackBox[i], 316 + i * 27, 215);
-		lv_obj_set_size(stackBox[i], 24, 22);
+		lv_obj_set_pos(stackBox[i], 340 + i * 19, 215);
+		lv_obj_set_size(stackBox[i], 17, 22);
 		lv_obj_set_style_border_width(stackBox[i], 0, 0);
 		lv_obj_set_style_pad_all(stackBox[i], 0, 0);
 		lv_obj_set_style_radius(stackBox[i], 4, 0);
@@ -350,10 +355,10 @@ void controllerTask() {
 			std::snprintf(text, sizeof text, "%-4s bat %3d%% B%-4d", isRed ? "RED" : "BLUE",
 			              static_cast<int>(pros::battery::get_capacity()), BUILD);
 		else {
-			// the stack that went in, first in first ("IN: Y R C"), or READY / NOT READY if there is none
+			// the stack that went in, bottom to top ("IN: C Y R"), or READY / NOT READY if there is none
 			StackReader stack = robotStack();
 			std::string parts = "IN:";
-			for (int i = 0; i < stack.count(); i++) parts += std::string(" ") + pieceLetter(stack.part(i));
+			for (int i = 0; i < stack.count(); i++) parts += std::string(" ") + pieceLetter(fromBottom(stack, i));
 			std::snprintf(text, sizeof text, "%-19s", stack.count() > 0 ? parts.c_str() : good ? "READY" : "NOT READY");
 		}
 		controller.print(line, 0, "%s", text);

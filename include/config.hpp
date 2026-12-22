@@ -188,6 +188,7 @@ constexpr int TOGGLE_MIN_PROXIMITY = 100;    // 0-255: closer than this counts a
 // ============================================================================
 
 constexpr int PIECE_MIN_PROXIMITY = 120;     // 0-255: closer than this counts as a piece
+constexpr bool FIRST_IN_IS_TOP = true;      // the pin goes into the intake first, and it's the top of the stack
 constexpr double YELLOW_HUE_MIN = 40, YELLOW_HUE_MAX = 90;
 constexpr double CUP_SATURATION_MAX = 0.25;  // 0-1: less colorful than this = the gray half of a cup
 
