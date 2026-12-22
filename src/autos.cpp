@@ -171,24 +171,25 @@ const Step SKILLS_138[] = {
 
 // Worlds AWP (15 s auto), the team's order, claw only: 7 halves on 3 goals with 2+ each (Goal 2: 3,
 // left short: 2, bottom-right short: 2; each short goal starts with a pin). The left toggle flips while
-// driving past it, the bottom one last (straight into it, then out). Run by runFast (no waits). Never past the Autonomous Line, ends off the wall. Planned at
-// full speed: all scored and toggled at about 13.0 s.
+// driving past it, the bottom one last (straight into it, then out). Every score is a straight back-up.
+// Run by runFast (no waits). Never past the Autonomous Line, ends off the wall. Planned at
+// full speed: all scored and toggled at about 13.4 s.
 const Step AWP_WORLDS[] = {
 	{-56.5f, -16.8f, 308.3f, 'S', false, false, 0, 700, -47.60f, -23.80f, 11.35f, true}, // Back onto Red Goal 2: PRELOAD
-	{-61.9f, -14.1f, 271.5f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false}, // Past the left toggle: the intake flips the LEFT TOGGLE red
-	{-60.5f, 17.1f, 127.1f, 'W', false, false, -1, 1375, -69.50f, 24.00f, 11.35f, false}, // Back onto the wall stack by the left short goal
-	{-57.7f, 18.6f, 242.6f, 'S', false, true, 3, 700, -47.60f, 23.80f, 11.35f, true}, // Back onto the LEFT SHORT GOAL: wall stack
-	{-59.9f, 17.4f, 242.6f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true}, // Ease off the goal (2.5 in)
-	{-59.9f, -18.0f, 58.0f, 'W', false, true, -1, 1491, -69.50f, -24.00f, 11.35f, false}, // Back onto the wall stack beside Red Goal 2
-	{-57.9f, -18.9f, 295.3f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true}, // Back onto Red Goal 2: wall stack
-	{-60.1f, -17.9f, 295.3f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true}, // Ease off the goal (2.5 in)
-	{-54.0f, -38.2f, 325.6f, 'G', false, true, -1, 1094, -47.60f, -47.60f, 11.35f, false}, // Back onto the corner stack
+	{-62.2f, -14.0f, 273.6f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false}, // Past the left toggle: the intake flips the LEFT TOGGLE red
+	{-59.9f, 17.9f, 122.4f, 'W', false, false, -1, 1396, -69.50f, 24.00f, 11.35f, false}, // Back onto the wall stack by the left short goal
+	{-57.8f, 18.9f, 244.5f, 'S', false, true, 3, 700, -47.60f, 23.80f, 11.35f, true}, // Back onto the LEFT SHORT GOAL: wall stack
+	{-60.1f, 17.8f, 244.5f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true}, // Ease off the goal (2.5 in)
+	{-59.9f, -17.9f, 57.7f, 'W', false, true, -1, 1501, -69.50f, -24.00f, 11.35f, false}, // Back onto the wall stack beside Red Goal 2
+	{-57.9f, -18.9f, 295.4f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true}, // Back onto Red Goal 2: wall stack
+	{-60.1f, -17.9f, 295.4f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true}, // Ease off the goal (2.5 in)
+	{-54.0f, -38.2f, 325.7f, 'G', false, true, -1, 1095, -47.60f, -47.60f, 11.35f, false}, // Back onto the corner stack
 	{-52.2f, -34.2f, 203.8f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true}, // Back onto Red Goal 2: corner stack
 	{-53.2f, -36.5f, 203.8f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true}, // Ease off the goal (2.5 in)
-	{-33.3f, -30.1f, 236.5f, 'G', false, true, -1, 1086, -23.80f, -23.80f, 11.35f, false}, // Back onto the middle stack
-	{15.0f, -54.8f, 230.9f, 'S', false, false, 4, 2017, 23.80f, -47.60f, 11.35f, false}, // Back onto the BOTTOM-RIGHT SHORT GOAL: middle stack
-	{8.5f, -63.5f, 180.0f, 'H', true, false, -1, 804, 0.00f, 0.00f, 0.00f, false}, // Intake runs: BOTTOM TOGGLE flips red
-	{8.5f, -55.0f, 180.0f, 'M', false, false, -1, 738, 0.00f, 0.00f, 0.00f, true}, // Back off the wall
+	{-33.3f, -30.0f, 236.9f, 'G', false, true, -1, 1085, -23.80f, -23.80f, 11.35f, false}, // Back onto the middle stack
+	{12.9f, -44.3f, 287.1f, 'S', false, true, 4, 1855, 23.80f, -47.60f, 11.35f, true}, // Back onto the BOTTOM-RIGHT SHORT GOAL: middle stack
+	{0.9f, -63.5f, 180.0f, 'H', true, false, -1, 1135, 0.00f, 0.00f, 0.00f, false}, // Intake runs: BOTTOM TOGGLE flips red
+	{0.9f, -55.0f, 180.0f, 'M', false, false, -1, 738, 0.00f, 0.00f, 0.00f, true}, // Back off the wall
 };
 
 const Step SKILLS_148[] = {
@@ -458,7 +459,7 @@ const AutoEntry AUTOS[] = {
 	{"T2: Turn test 90", turnTest, 0, 0, 0},
 	// S1-S3 (skills 128 / 138 / 148) are OUT of the picker: their routes drive through Goal 2, Goal 3 and
 	// the tall goal (the planner ignored the goal being scored on). Re-plan them before putting them back.
-	{"A1: Worlds AWP", awpWorlds, -60.0f, -14.0f, 308.6f},
+	{"A1: Worlds AWP", awpWorlds, -60.0f, -14.0f, 308.2f},
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 

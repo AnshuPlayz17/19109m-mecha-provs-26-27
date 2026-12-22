@@ -25,25 +25,25 @@ FRONT = 9.45  # robot center to where the intake takes a stack (body 7.25 + 2.2)
 
 # (x, y, heading, act, text, goal or stack). act None = drive through without stopping
 R = [
- (-60.0, -14.0, 308.6, 'start', 'Start beside the wall toggle, preload in the claw', None),
+ (-60.0, -14.0, 308.2, 'start', 'Start beside the wall toggle, preload in the claw', None),
  (-56.51, -16.77, 308.3, 'score', 'Back onto Red Goal 2: PRELOAD', 'G2'),
- (-61.9, -14.1, 271.5, 'stop', 'Past the left toggle: the intake flips the LEFT TOGGLE red', None),
- (-60.45, 17.15, 127.1, 'grab', 'Back onto the wall stack by the left short goal', 'A'),
- (-57.68, 18.58, 242.6, 'score', 'Back onto the LEFT SHORT GOAL: wall stack', 'LS'),
- (-59.9, 17.43, 242.6, 'stop', 'Ease off the goal (2.5 in)', None),
- (-59.87, -17.99, 58.0, 'grab', 'Back onto the wall stack beside Red Goal 2', 'C'),
- (-57.86, -18.95, 295.3, 'score', 'Back onto Red Goal 2: wall stack', 'G2'),
- (-60.12, -17.88, 295.3, 'stop', 'Ease off the goal (2.5 in)', None),
- (-54.01, -38.23, 325.6, 'grab', 'Back onto the corner stack', 'CS'),
+ (-62.2, -14.0, 273.6, 'stop', 'Past the left toggle: the intake flips the LEFT TOGGLE red', None),
+ (-59.92, 17.92, 122.4, 'grab', 'Back onto the wall stack by the left short goal', 'A'),
+ (-57.84, 18.91, 244.5, 'score', 'Back onto the LEFT SHORT GOAL: wall stack', 'LS'),
+ (-60.1, 17.84, 244.5, 'stop', 'Ease off the goal (2.5 in)', None),
+ (-59.91, -17.94, 57.7, 'grab', 'Back onto the wall stack beside Red Goal 2', 'C'),
+ (-57.85, -18.93, 295.4, 'score', 'Back onto Red Goal 2: wall stack', 'G2'),
+ (-60.11, -17.86, 295.4, 'stop', 'Ease off the goal (2.5 in)', None),
+ (-54.0, -38.22, 325.7, 'grab', 'Back onto the corner stack', 'CS'),
  (-52.18, -34.18, 203.8, 'score', 'Back onto Red Goal 2: corner stack', 'G2'),
  (-53.19, -36.47, 203.8, 'stop', 'Ease off the goal (2.5 in)', None),
- (-33.26, -30.06, 236.5, 'grab', 'Back onto the middle stack', 'FS'),
- (14.99, -54.76, 230.9, 'score', 'Back onto the BOTTOM-RIGHT SHORT GOAL: middle stack', 'BR'),
- (8.5, -63.5, 180.0, 'arm', 'Intake runs: BOTTOM TOGGLE flips red', None),
- (8.5, -55.0, 180.0, 'stop', 'Back off the wall', None),
+ (-33.31, -30.0, 236.9, 'grab', 'Back onto the middle stack', 'FS'),
+ (12.95, -44.26, 287.1, 'score', 'Back onto the BOTTOM-RIGHT SHORT GOAL: middle stack', 'BR'),
+ (0.9, -63.5, 180.0, 'arm', 'Intake runs: BOTTOM TOGGLE flips red', None),
+ (0.9, -55.0, 180.0, 'stop', 'Back off the wall', None),
 ]
 # (turn in place first, how rounded the curve is)
-MOVE = [(0, 0.5), (1, 0.12), (0, 0.33), (0, 0.31), (0, 0.58), (0, 0.5), (0, 0.24), (1, 0.2), (0, 0.5), (1, 0.17), (0, 0.38), (0, 0.5), (1, 0.22), (0, 0.24), (0, 0.31), (1, 0.35)]
+MOVE = [(0, 0.5), (1, 0.12), (0, 0.34), (0, 0.31), (0, 0.28), (0, 0.5), (0, 0.25), (1, 0.19), (0, 0.5), (1, 0.21), (1, 0.19), (0, 0.5), (1, 0.23), (1, 0.13), (0, 0.31), (1, 0.37)]
 ARM_STOP = 0.2  # s stopped at the bottom toggle
 # ---- planner: turn in place and/or curve; both use the same motor limits (outside wheel travel) ----
 VF, AC, BK, SETTLE, HT = 74.0, 190.0, 190.0, 0.02, 5.5  # top speed in/s, accel and braking in/s^2, settle s, half track in
