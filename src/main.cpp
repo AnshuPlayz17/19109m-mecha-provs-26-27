@@ -1,5 +1,6 @@
 #include "main.h"
 #include "autos.hpp"
+#include "blackbox.hpp"
 #include "config.hpp"
 #include "robot.hpp"
 #include "ui.hpp"
@@ -9,6 +10,7 @@
 void initialize() {
 	robotStart();
 	ui::start();
+	blackbox::setup();
 	calibrate(); // keep the robot still for ~3 s after the program starts
 }
 
@@ -21,6 +23,7 @@ void autonomous() {
 	std::uint32_t start = pros::millis();
 	ui::clearReport();
 	ui::report("%s  %s   build %d", AUTOS[selectedAuto].name, isRed ? "RED" : "BLUE", ui::BUILD);
+	blackbox::start(AUTOS[selectedAuto].name);
 	runSelectedAuto();
 	lemlib::Pose p = chassis.getPose();
 	ui::report("done in %.2f s", (pros::millis() - start) / 1000.0);
@@ -28,6 +31,7 @@ void autonomous() {
 	ui::report("IMUs differ %.1f deg, battery %d%%", std::abs(imu.rotationA() - imu.rotationB()),
 	           static_cast<int>(pros::battery::get_capacity()));
 	if (!std::isnan(cascadeInches())) ui::report("cascade %.1f in, claw %s", cascadeInches(), clawClosed() ? "closed" : "open");
+	blackbox::stop(); // saves the run to the SD card
 	ui::showReport(30000);
 }
 

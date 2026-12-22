@@ -20,7 +20,7 @@ constexpr std::uint32_t GREEN = 0x2ecc40, RED = 0xff4136, YELLOW = 0xffdc00, WHI
 
 // ---- the report (written by the auto, shown by the screen) ----
 pros::Mutex reportLock;
-std::string reportText;
+std::string reportLines;
 std::atomic<std::uint32_t> reportUntil {0};
 std::atomic<bool> reportShown {false};
 
@@ -230,9 +230,10 @@ void refresh(lv_timer_t*) {
 	std::uint32_t now = pros::millis();
 	bool showing = reportUntil > now;
 	if (showing) {
-		reportLock.take();
-		lv_label_set_text(reportLabel, reportText.c_str());
-		reportLock.give();
+		if (reportLock.take(20)) {
+			lv_label_set_text(reportLabel, reportLines.c_str());
+			reportLock.give();
+		}
 		std::snprintf(buf, sizeof buf, "%lu s  (tap to close)", static_cast<unsigned long>((reportUntil - now) / 1000 + 1));
 		lv_label_set_text(reportTimer, buf);
 	}
@@ -380,16 +381,24 @@ void report(const char* fmt, ...) {
 	va_start(args, fmt);
 	std::vsnprintf(line, sizeof line, fmt, args);
 	va_end(args);
-	reportLock.take();
-	reportText += line;
-	reportText += "\n";
+	// never waits for good: the field can stop the auto while it holds this lock, which would freeze the screens
+	if (!reportLock.take(50)) return;
+	reportLines += line;
+	reportLines += "\n";
 	reportLock.give();
 }
 
 void clearReport() {
-	reportLock.take();
-	reportText.clear();
+	if (!reportLock.take(50)) return;
+	reportLines.clear();
 	reportLock.give();
+}
+
+std::string reportText() {
+	if (!reportLock.take(50)) return "";
+	std::string copy = reportLines;
+	reportLock.give();
+	return copy;
 }
 
 void showReport(int ms) { reportUntil = pros::millis() + ms; }

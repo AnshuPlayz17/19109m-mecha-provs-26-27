@@ -6,6 +6,7 @@
 
 #include "geometry.hpp"
 #include "motion.hpp"
+#include "recorder.hpp"
 #include "sensors.hpp"
 #include "stackreader.hpp"
 #include "timing.hpp"

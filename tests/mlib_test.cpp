@@ -110,6 +110,27 @@ static void stack() {
 	check("claw opens but one is still in the intake: kept", reads("RYRYRY"));
 }
 
+static Recorder box; // big, so not on the stack
+static void recorder() {
+	char line[96];
+	box.clear();
+	box.onStep(3);
+	box.add(1500, -63.5f, -9.01f, 630, 12.34f, true);
+	box.line(0, line, sizeof line);
+	check("one line of the file", std::string(line) == "p,1500,-63.50,-9.01,-90.0,3,1,12.3\n");
+	box.add(1520, NAN, 1e9f, 0, NAN, false);
+	box.line(1, line, sizeof line);
+	check("crazy readings stay obviously wrong", std::string(line) == "p,1520,-327.67,327.67,0.0,3,0,-1.0\n");
+	box.arrived(3, 1500), box.finished(3, 1540), box.finished(99, 1), box.finished(-1, 1);
+	check("step 3 finished at 1.54 s, step 4 never", box.arrivedAt(3) == 1500 && box.finishedAt(3) == 1540 && box.finishedAt(4) == 0);
+	bool room = true;
+	int more = 0;
+	while (room && more < 10000) room = box.add(2000, 0, 0, 0, 0, false), more += room;
+	check("stops when full", box.count() == Recorder::MAX_SAMPLES && !room);
+	box.clear();
+	check("a new run starts empty", box.count() == 0 && box.finishedAt(3) == 0);
+}
+
 // The formulas from before mlib (build 46), to prove nothing changed when the code moved.
 static float oldGap(float x, float y, float deg, bool left) {
 	float h = deg * M_PI / 180, s = std::sin(h), c = std::cos(h), facing = left ? -s : -c;
@@ -169,7 +190,7 @@ static void sameAsBefore() {
 }
 
 int main() {
-	geometry(), motion(), sensors(), timing(), stack(), sameAsBefore();
+	geometry(), motion(), sensors(), timing(), stack(), recorder(), sameAsBefore();
 	printf("\n%d passed, %d failed\n", passed, failed);
 	return failed != 0;
 }

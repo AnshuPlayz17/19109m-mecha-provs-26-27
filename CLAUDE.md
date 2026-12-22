@@ -12,9 +12,10 @@ The old robot's code (with autos 7 and 8 locked at build 355) stays in `19109M-R
 - `src/robot.cpp`: devices, the two IMUs averaged (`DualImu`), LemLib, cascade (3 motors), intake (also runs the toggle arm), claw, wall resets.
 - `src/autos.cpp`: the auto list. Started from 0; the team adds autos one at a time.
 - `include/mlib/`: the team's own library (LemLib drives, mlib decides). Only math and logic, no PROS or LemLib inside; guide in its `README.md`. After changing it run `sh tests/run.sh`.
+- `src/blackbox.cpp`: records every auto to the SD card (`run_NNN.csv`); `tools/replay.html` replays them. The field can delete the auto task any time, so code the auto calls must never hold a lock for good.
 - `src/ui.cpp`: pre-auto check screen + auto picker, the 30 s report after every auto, the controller screen.
 
 ## Workflow
 - Bump `ui::BUILD` in `include/ui.hpp` with every change, and end every chat message with it (e.g. **Build 2**).
 - Run `make` to check it builds. Tell the team `git pull` + `pros mu`.
-- After every auto test, ask for a photo of the 30 s report on the brain.
+- After every auto test, ask for a photo of the 30 s report on the brain, or the run file from the SD card.
