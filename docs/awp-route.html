@@ -34,11 +34,11 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Autonomous (red side; turned 180° on blue)</span>
     <h1>Worlds AWP (auto A1)</h1>
-    <p class="lede">The path the team drew: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line and ends off the wall. Planned at full speed: about 14.9 s of the 15 s, so there is almost no time to spare. Not run on the robot yet (build 32).</p>
+    <p class="lede">The team's order, claw only: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line and ends off the wall. Planned at full speed: the last stack is on at about 13.8 s and the bottom toggle is flipped at about 14.8 s, so there is very little time to spare. Not run on the robot yet (build 33).</p>
     <div class="stats">
       <div class="stat"><b>7</b><span>halves</span></div>
       <div class="stat"><b>3</b><span>goals with 2+</span></div>
-      <div class="stat"><b>~14.9 s</b><span>of 15 s</span></div>
+      <div class="stat"><b>~14.8 s</b><span>of 15 s, all scored</span></div>
     </div>
   </header>
 
@@ -52,21 +52,21 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
         <tr><td class="n">1</td><td>Flip the left toggle red, back onto Red Goal 2: preload</td><td>Goal 2: 1</td></tr>
         <tr><td class="n">2</td><td>Wall stack by the left short goal, back onto that goal (it starts with a pin)</td><td>Left short: 2</td></tr>
         <tr><td class="n">3</td><td>Wall stack beside Goal 2, back onto Goal 2</td><td>Goal 2: 2</td></tr>
-        <tr><td class="n">4</td><td>Field stack near the middle, back onto Goal 2</td><td>Goal 2: 3</td></tr>
-        <tr><td class="n">5</td><td>Field stack near the loader, then under Goal 3 to flip the bottom toggle red</td><td>&mdash;</td></tr>
-        <tr><td class="n">6</td><td>Back onto the bottom-right short goal (it starts with a pin)</td><td>Right short: 2</td></tr>
+        <tr><td class="n">4</td><td>Corner stack near the loader, back onto Goal 2</td><td>Goal 2: 3</td></tr>
+        <tr><td class="n">5</td><td>Back into the middle stack, grab it, keep backing onto the bottom-right short goal (it starts with a pin)</td><td>Right short: 2</td></tr>
+        <tr><td class="n">6</td><td>Flip the bottom toggle red, back off the wall</td><td>&mdash;</td></tr>
       </tbody>
       <tfoot><tr><td></td><td>3 + 2 + 2 = 7 halves</td><td></td></tr></tfoot>
     </table></div>
-    <p class="note">If the last score is late, the run still has 6 halves with 2 goals at 2+ (Goal 2 and the left short goal) once the bottom toggle has flipped, which is the standard AWP. The extra wall stack under the bottom-right short goal is left out: with it the run takes about 16.5 to 17 s.</p>
+    <p class="note">The bottom toggle comes last, and the right short goal only counts once it flips. If the run is cut off before that, 5 halves count (Goal 2 and the left short goal).</p>
   </section>
 
   <section>
     <h2>Still to check</h2>
     <ul>
       <li>Toggle time: the plan allows 0.35 s of intake for each toggle. Measure it (TOGGLE_INTAKE_MS).</li>
-      <li>Start spot: (-60, -10), beside the lower half of the left toggle, turned to about 318°. Is that a legal start?</li>
-      <li>Times are estimates: 70 in/s top speed, 0.3 to 0.5 s per score, 0.15 s per claw grab.</li>
+      <li>Start spot: (-60, -9.9), beside the lower half of the left toggle, turned to about 318°. Is that a legal start?</li>
+      <li>Times are estimates: 70 in/s top speed, 0.3 to 0.5 s per score, 0.15 s per claw grab, 0.35 s per toggle.</li>
       <li>Fill in the MEASURE values in config.hpp first.</li>
     </ul>
   </section>
