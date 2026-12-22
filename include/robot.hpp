@@ -2,6 +2,7 @@
 
 #include "api.h"
 #include "lemlib/api.hpp"
+#include "stackreader.hpp"
 
 #include <atomic>
 
@@ -35,7 +36,7 @@ extern pros::Motor intakeMotor;
 extern DualImu imu;
 extern pros::Rotation verticalEnc, horizontalEnc, cascadeRot;
 extern pros::Distance distLeft, distRight, clawDist;
-extern pros::Optical optical1, optical2;
+extern pros::Optical optical1, optical2, intakeOptical;
 extern pros::Distance intakeDist;
 extern pros::adi::Pneumatics clawPiston, armFlipPiston, balancerPiston, balancerPiston2, intakeRaisePiston;
 extern lemlib::Chassis chassis;
@@ -97,6 +98,15 @@ bool clawClosed();
 bool clawHasPin();
 /** Whether the intake distance sensor sees a stack in the intake. */
 bool intakeHasStack();
+/** Whether the aligner's limit switch is pressed (touching the loader). */
+bool alignerTouching();
+
+// ---- what's in the robot (intake optical) ----
+/** The piece in front of the intake optical right now (this is what a color sort would use). */
+Piece intakePiece();
+/** The parts of the stack that went in through the intake, first one in first. Pieces the claw picks up
+ * from the back never pass the sensor, so they aren't in it. */
+StackReader robotStack();
 
 // ---- match loading ----
 /** Main way: cascade down, claw open, wait for a load dropped in from the back, close, lift a

@@ -42,6 +42,8 @@ constexpr int DEADBAND = 5;
  *   Scoring: hold R2 to lower the stack onto a goal. When it lands, the claw opens and the
  *   cascade goes to the bottom by itself (let go of R2).
  *   L1: claw open / close
+ *   Matchloading: claw open and down, back onto the loader. When the aligner switch is pressed and the claw
+ *   sees the load, the claw closes by itself (short buzz).
  *   L2 (hold): intake in    Down: intake out    Y: intake up / down (piston)
  *   Up: toggle hit (the intake runs the toggle arm)    X: arm flip piston
  *   Off the field only: B + Down together runs the picked auto (with the report).
@@ -91,6 +93,24 @@ void opcontrol() {
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L1)) {
 			if (clawClosed()) clawOpen(false);
 			else clawClose(false);
+		}
+
+		// matchloading: close by itself once the aligner touches AND the claw sensor sees the load.
+		// Only for a load that came in after the claw was empty, so it never grabs back what was just let go
+		static bool loadArmed = false;
+		static std::uint32_t loadSince = 0;
+		bool sees = clawHasPin();
+		if (clawClosed()) loadArmed = false;
+		else if (!sees) loadArmed = true;
+		if (loadArmed && sees && alignerTouching() && (cascadeAtBottom() || cascadeInches() < cfg::AUTO_CLOSE_BELOW_IN)) {
+			if (loadSince == 0) loadSince = pros::millis();
+			if (pros::millis() - loadSince >= static_cast<std::uint32_t>(cfg::LOAD_SETTLE_MS)) {
+				clawClose(false);
+				controller.rumble(".");
+				loadSince = 0;
+			}
+		} else {
+			loadSince = 0;
 		}
 
 		// intake

@@ -58,6 +58,7 @@ const Port PORTS[] = {
 	{OPTICAL_1, pros::DeviceType::optical, "Opt1"},
 	{OPTICAL_2, pros::DeviceType::optical, "Opt2"},
 	{INTAKE_DIST, pros::DeviceType::distance, "IntakeDist"},
+	{INTAKE_OPTICAL, pros::DeviceType::optical, "IntakeOpt"},
 };
 
 /** How many measurements in config.hpp are still placeholders. */
@@ -87,7 +88,7 @@ Check checkPorts() {
 	for (const Port& p : PORTS)
 		if (pros::Device::get_plugged_type(p.port) != p.type)
 			missing += std::string(missing.empty() ? "" : ", ") + std::to_string(p.port) + " " + p.name;
-	if (missing.empty()) return {"All 19 devices plugged in", GREEN};
+	if (missing.empty()) return {"All " + std::to_string(sizeof(PORTS) / sizeof(Port)) + " devices plugged in", GREEN};
 	return {"Unplugged: " + missing, RED};
 }
 
@@ -157,6 +158,9 @@ lv_obj_t* autoLabel;
 lv_obj_t* allianceButton;
 lv_obj_t* allianceLabel;
 lv_obj_t* poseLabel;
+lv_obj_t* intakeLabel;
+lv_obj_t* stackBox[StackReader::MAX];
+lv_obj_t* stackLetter[StackReader::MAX];
 lv_obj_t* reportBox;
 lv_obj_t* reportLabel;
 lv_obj_t* reportTimer;
@@ -183,6 +187,26 @@ lv_obj_t* button(lv_obj_t* parent, int x, int y, int w, int h, const char* text,
 	lv_obj_set_style_text_font(l, &lv_font_montserrat_20, 0);
 	lv_obj_center(l);
 	return b;
+}
+
+char pieceLetter(Piece p) {
+	switch (p) {
+		case Piece::RED: return 'R';
+		case Piece::BLUE: return 'B';
+		case Piece::YELLOW: return 'Y';
+		case Piece::CUP: return 'C';
+		default: return '-';
+	}
+}
+
+std::uint32_t pieceColor(Piece p) {
+	switch (p) {
+		case Piece::RED: return 0xc0392b;
+		case Piece::BLUE: return 0x2980b9;
+		case Piece::YELLOW: return 0xf1c40f;
+		case Piece::CUP: return 0x95a5a6;
+		default: return GREY;
+	}
 }
 
 bool canPick() { return pros::competition::is_disabled() || !pros::competition::is_connected(); }
@@ -234,6 +258,19 @@ void refresh(lv_timer_t*) {
 	lemlib::Pose p = chassis.getPose();
 	std::snprintf(buf, sizeof buf, "x %.1f  y %.1f  h %.1f", p.x, p.y, p.theta);
 	lv_label_set_text(poseLabel, buf);
+
+	// the intake optical, and the stack that went in (left = first in)
+	std::snprintf(buf, sizeof buf, "intake %c h%.0f s%.2f p%d\naligner %s", pieceLetter(intakePiece()), intakeOptical.get_hue(),
+	              intakeOptical.get_saturation(), static_cast<int>(intakeOptical.get_proximity()),
+	              alignerTouching() ? "TOUCHING" : "not touching");
+	lv_label_set_text(intakeLabel, buf);
+	StackReader stack = robotStack();
+	for (int i = 0; i < StackReader::MAX; i++) {
+		Piece part = stack.part(i);
+		char letter[2] = {part == Piece::NONE ? ' ' : pieceLetter(part), 0};
+		lv_obj_set_style_bg_color(stackBox[i], lv_color_hex(pieceColor(part)), 0);
+		lv_label_set_text(stackLetter[i], letter);
+	}
 }
 
 void build() {
@@ -259,8 +296,21 @@ void build() {
 	button(scr, 399, 60, 75, 50, ">", nextAuto);
 	allianceButton = button(scr, 316, 118, 158, 50, "", flipAlliance);
 	allianceLabel = lv_obj_get_child(allianceButton, 0);
-	poseLabel = label(scr, 316, 180, &lv_font_montserrat_12);
+	poseLabel = label(scr, 316, 170, &lv_font_montserrat_12);
 	lv_obj_set_width(poseLabel, 160);
+	intakeLabel = label(scr, 316, 184, &lv_font_montserrat_12);
+	lv_obj_set_width(intakeLabel, 164);
+	for (int i = 0; i < StackReader::MAX; i++) {
+		stackBox[i] = lv_obj_create(scr);
+		lv_obj_set_pos(stackBox[i], 316 + i * 27, 215);
+		lv_obj_set_size(stackBox[i], 24, 22);
+		lv_obj_set_style_border_width(stackBox[i], 0, 0);
+		lv_obj_set_style_pad_all(stackBox[i], 0, 0);
+		lv_obj_set_style_radius(stackBox[i], 4, 0);
+		lv_obj_remove_flag(stackBox[i], LV_OBJ_FLAG_SCROLLABLE);
+		stackLetter[i] = label(stackBox[i], 0, 0, &lv_font_montserrat_14, 0x000000);
+		lv_obj_center(stackLetter[i]);
+	}
 
 	// the report, full screen on top
 	reportBox = lv_obj_create(scr);
@@ -299,7 +349,13 @@ void controllerTask() {
 		else if (line == 1)
 			std::snprintf(text, sizeof text, "%-4s bat %3d%% B%-4d", isRed ? "RED" : "BLUE",
 			              static_cast<int>(pros::battery::get_capacity()), BUILD);
-		else std::snprintf(text, sizeof text, "%-19s", good ? "READY" : "NOT READY");
+		else {
+			// the stack that went in, first in first ("IN: Y R C"), or READY / NOT READY if there is none
+			StackReader stack = robotStack();
+			std::string parts = "IN:";
+			for (int i = 0; i < stack.count(); i++) parts += std::string(" ") + pieceLetter(stack.part(i));
+			std::snprintf(text, sizeof text, "%-19s", stack.count() > 0 ? parts.c_str() : good ? "READY" : "NOT READY");
+		}
 		controller.print(line, 0, "%s", text);
 		line = (line + 1) % 3;
 		pros::delay(60);

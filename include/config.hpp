@@ -12,7 +12,7 @@
 namespace cfg {
 
 // ============================================================================
-// Ports (all 21 used: 8 motors + radio + 12 sensors).
+// Ports (all 21 used: 8 motors + radio + 12 sensors). 3-wire: D is the only free one (kept for the slack switch).
 // Change these to match how the robot is wired. A minus sign reverses a motor or sensor.
 // ============================================================================
 
@@ -37,7 +37,7 @@ constexpr std::int8_t TRACK_VERTICAL = 12;   // rotation sensor, wheel rolls for
 constexpr std::int8_t TRACK_HORIZONTAL = 13; // rotation sensor, wheel rolls left/right
 constexpr std::uint8_t DIST_LEFT = 14;       // wall distance sensors
 constexpr std::uint8_t DIST_RIGHT = 15;
-// port 16: free (spare)
+constexpr std::uint8_t INTAKE_OPTICAL = 16; // optical in the intake: reads the colors of the stack going in
 constexpr std::uint8_t CLAW_DIST = 17;
 constexpr std::uint8_t OPTICAL_1 = 18;     // toggle optical 1, faces the front
 constexpr std::int8_t CASCADE_ROT = 19;
@@ -50,6 +50,7 @@ constexpr char ARM_FLIP_PISTON = 'B'; // double-acting
 constexpr char BALANCER_PISTON = 'C';  // balancers, solenoid 1 (2 pistons): out by themselves at the top of the cascade
 constexpr char INTAKE_RAISE_PISTON = 'F'; // raises / lowers the intake
 constexpr char CASCADE_BOTTOM_SWITCH = 'G'; // limit switch pressed when the cascade is all the way down: re-zeroes the height
+constexpr char MATCHLOAD_SWITCH = 'H'; // limit switch on the matchload aligner: pressed when it touches the loader
 constexpr bool INTAKE_OUT_IS_UP = true;    // PLANNED: piston out = intake up
 constexpr char BALANCER_PISTON_2 = 'E'; // balancers, solenoid 2 (1 piston): fires with solenoid 1 (D stays free for the slack switch)
 
@@ -132,6 +133,10 @@ constexpr int LOAD_SETTLE_MS = 100;          // after the sensor sees the load: 
 constexpr int LOAD_TIMEOUT_MS = 3000;        // give up waiting for a load after this
 constexpr double LOAD_LIFT = 2;              // inches to lift right after closing (clears the loader)
 
+// Driver matchloading: the claw closes by itself when the aligner switch is pressed AND the claw sensor sees
+// the load, both for LOAD_SETTLE_MS (needs CLAW_PIN_MM). Only with the claw this low:
+constexpr double AUTO_CLOSE_BELOW_IN = 1;    // PLANNED: inches above all the way down
+
 // Skills routes (S1: 128, S2: 138). Planned calm: about 74% speed, a pause to settle before each release.
 constexpr int SKILLS_SPEED = 95;              // PLANNED: drive speed for the calm skills routes (0-127)
 constexpr double SCORE_CLEAR_IN = 1.0;        // PLANNED: lift the held piece this far above the stack before backing on
@@ -176,6 +181,15 @@ constexpr double RED_HUE_MAX = 30;           // red: hue below this ...
 constexpr double RED_HUE_MIN = 330;          // ... or above this
 constexpr double BLUE_HUE_MIN = 190, BLUE_HUE_MAX = 250;
 constexpr int TOGGLE_MIN_PROXIMITY = 100;    // 0-255: closer than this counts as "sees a toggle"
+
+// ============================================================================
+// Intake optical: what color of piece is in front of it. Starting values: hold a red, blue and yellow pin and a
+// cup in the intake, read h / s / p on the check screen, and fix these if needed. Red and blue use the hues above.
+// ============================================================================
+
+constexpr int PIECE_MIN_PROXIMITY = 120;     // 0-255: closer than this counts as a piece
+constexpr double YELLOW_HUE_MIN = 40, YELLOW_HUE_MAX = 90;
+constexpr double CUP_SATURATION_MAX = 0.25;  // 0-1: less colorful than this = the gray half of a cup
 
 // ============================================================================
 // Toggle arm: no motor of its own. Running the intake turns it.

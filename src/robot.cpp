@@ -83,7 +83,7 @@ pros::Rotation verticalEnc(TRACK_VERTICAL);
 pros::Rotation horizontalEnc(TRACK_HORIZONTAL);
 pros::Rotation cascadeRot(CASCADE_ROT);
 pros::Distance distLeft(DIST_LEFT), distRight(DIST_RIGHT), clawDist(CLAW_DIST);
-pros::Optical optical1(OPTICAL_1), optical2(OPTICAL_2);
+pros::Optical optical1(OPTICAL_1), optical2(OPTICAL_2), intakeOptical(INTAKE_OPTICAL);
 pros::Distance intakeDist(INTAKE_DIST);
 
 pros::adi::Pneumatics clawPiston(CLAW_PISTON, false);
@@ -92,6 +92,7 @@ pros::adi::Pneumatics balancerPiston(BALANCER_PISTON, !BALANCER_OUT_IS_EXTENDED)
 pros::adi::Pneumatics balancerPiston2(BALANCER_PISTON_2, !BALANCER_OUT_IS_EXTENDED);
 pros::adi::Pneumatics intakeRaisePiston(INTAKE_RAISE_PISTON, false);
 pros::adi::DigitalIn cascadeBottom(CASCADE_BOTTOM_SWITCH);
+pros::adi::DigitalIn matchloadSwitch(MATCHLOAD_SWITCH);
 
 pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
@@ -306,7 +307,12 @@ void cascadeManual(int power) {
 	cascadeManualPower = power;
 }
 
+namespace {
+std::atomic<int> intakePower {0}; // the last power sent, for the stack reader
+}
+
 void intake(int power) {
+	intakePower = power;
 	if (power == 0) intakeMotor.brake();
 	else intakeMotor.move(power);
 }
@@ -346,6 +352,50 @@ bool intakeHasStack() {
 	if (INTAKE_STACK_MM <= 0) return false;
 	int mm = intakeDist.get_distance();
 	return mm > 0 && mm <= INTAKE_STACK_MM;
+}
+
+bool alignerTouching() { return matchloadSwitch.get_value() == 1; }
+
+// ============================================================================
+// What's in the robot (intake optical)
+// ============================================================================
+
+Piece intakePiece() {
+	int near = intakeOptical.get_proximity();
+	if (near == PROS_ERR || near < PIECE_MIN_PROXIMITY) return Piece::NONE;
+	double hue = intakeOptical.get_hue(), sat = intakeOptical.get_saturation();
+	if (!std::isfinite(hue) || !std::isfinite(sat)) return Piece::NONE;
+	if (sat <= CUP_SATURATION_MAX) return Piece::CUP;
+	if (hue <= RED_HUE_MAX || hue >= RED_HUE_MIN) return Piece::RED;
+	if (hue >= YELLOW_HUE_MIN && hue <= YELLOW_HUE_MAX) return Piece::YELLOW;
+	if (hue >= BLUE_HUE_MIN && hue <= BLUE_HUE_MAX) return Piece::BLUE;
+	return Piece::NONE;
+}
+
+namespace {
+StackReader stack;
+pros::Mutex stackLock;
+
+/** Reads the intake optical all the time. Its own task, so the field can't stop it. */
+void stackTask() {
+	bool wasClosed = clawClosed();
+	while (true) {
+		Piece seen = intakePiece();
+		bool inIntake = intakeHasStack(), closed = clawClosed();
+		stackLock.take();
+		stack.update(seen, intakePower, inIntake || clawHasPin(), wasClosed && !closed && !inIntake, 10);
+		stackLock.give();
+		wasClosed = closed;
+		pros::delay(10);
+	}
+}
+} // namespace
+
+StackReader robotStack() {
+	stackLock.take();
+	StackReader copy = stack;
+	stackLock.give();
+	return copy;
 }
 
 // ============================================================================
@@ -559,6 +609,8 @@ void robotStart() {
 	cascadeMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
 	intakeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 	cascadeRot.reset_position(); // the cascade starts all the way down
-	for (pros::Optical* o : {&optical1, &optical2}) o->set_led_pwm(100);
+	for (pros::Optical* o : {&optical1, &optical2, &intakeOptical}) o->set_led_pwm(100);
+	intakeOptical.set_integration_time(10); // fast, pieces go past quickly
 	pros::Task cascadeLoop(cascadeTask, "cascade");
+	pros::Task stackLoop(stackTask, "stack reader");
 }
