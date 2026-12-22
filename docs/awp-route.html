@@ -33,8 +33,8 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
 <div class="wrap">
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Autonomous (red side; turned 180° on blue)</span>
-    <h1>Worlds AWP (auto A1)</h1>
-    <p class="lede">The fastest order of all of them, claw only: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line and ends off the wall. It drives head-on into each toggle, and every score is a straight back-up. The last stack is on at about 12.9 s. Not run on the robot yet (build 40).</p>
+    <h1>Qualifier AWP (auto A1)</h1>
+    <p class="lede">For events that qualify to Worlds. Worlds itself may ask for more. Claw only, in the fastest order: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line, drives head-on into each toggle, scores every piece with a straight back-up, and clears the wall by about 2 in or more each time it backs off a goal. The last stack is on at about 12.9 s. Not run on the robot yet (build 41).</p>
     <div class="stats">
       <div class="stat"><b>7</b><span>halves</span></div>
       <div class="stat"><b>3</b><span>goals with 2+</span></div>
@@ -42,7 +42,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
     </div>
   </header>
 
-  <video src="awp-worlds-3d.mp4" controls muted playsinline preload="metadata"></video>
+  <video src="awp-qualifier-3d.mp4" controls muted playsinline preload="metadata"></video>
 
   <section>
     <h2>The run</h2>
@@ -55,7 +55,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
         <tr><td class="n">4</td><td>Corner stack near the loader, turn, straight back onto Goal 2</td><td>Goal 2: 2</td></tr>
         <tr><td class="n">5</td><td>Middle stack, turn, straight back onto Goal 2</td><td>Goal 2: 3</td></tr>
         <tr><td class="n">6</td><td>Drive head-on into the bottom toggle, the intake flips it red</td><td>&mdash;</td></tr>
-        <tr><td class="n">7</td><td>Wall stack under the right short goal, turn, straight back onto that goal (it starts with a pin)</td><td>Right short: 2</td></tr>
+        <tr><td class="n">7</td><td>Wall stack under the right short goal, turn, straight back onto that goal (it starts with a pin), then back off turning away from the wall</td><td>Right short: 2</td></tr>
       </tbody>
       <tfoot><tr><td></td><td>3 + 2 + 2 = 7 halves</td><td></td></tr></tfoot>
     </table></div>
@@ -68,7 +68,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <li>Times are estimates: a 17 to 18 lb robot with four 11 W motors, 0.2 s per score, 0.07 s per claw grab, 0.35 s beside each toggle.</li>
       <li>The cascade has to rise about 17" in under a second, while the robot turns onto the goal.</li>
       <li>The claw has to hold a stack while it is still closing as the robot drives off.</li>
-      <li>Start spot: (-60, -10.8), beside the lower half of the left toggle, turned to about 316°. Is that a legal start?</li>
+      <li>Start spot: (-60, -11.8), beside the lower half of the left toggle, turned to about 314°. Is that a legal start?</li>
       <li>Fill in the MEASURE values in config.hpp first, then run T3 (Tune drive) on the real robot and copy its numbers into config.hpp.</li>
     </ul>
   </section>

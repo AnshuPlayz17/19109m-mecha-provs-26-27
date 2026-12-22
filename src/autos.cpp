@@ -276,24 +276,26 @@ const Step SKILLS_138[] = {
 	{0.9f, -12.3f, 175.6f, 'T', false, false, 2, 2407, 0.00f, 0.00f, 12.35f}, // Up onto the TALL goal: load 7 (1st, bare), ends PARKED in the middle
 };
 
-// Worlds AWP (15 s auto), claw only: 7 halves on 3 goals with 2+ each (Goal 2: 3, left short: 2,
-// bottom-right short: 2; each short goal starts with a pin). The fastest order of all of them (the search
-// is docs/awp_order_search.cpp). The robot drives head-on into each toggle ('H'). Every score is a straight
-// back-up. Run by runFast. Never past the Autonomous Line, ends off the wall. Planned: all done at 12.9 s.
-const Step AWP_WORLDS[] = {
-	{-55.5f, -15.6f, 316.2f, 'S', false, false, 0, 700, -47.60f, -23.80f, 11.35f, true, 0.6f}, // Back onto Red Goal 2: PRELOAD
-	{-63.4f, -10.6f, 269.6f, 'H', true, false, -1, 762, 0.00f, 0.00f, 0.00f, false, 1.4f}, // Drive into it, intake runs: LEFT TOGGLE flips red
-	{-61.3f, 16.1f, 134.0f, 'W', false, false, -1, 1250, -69.50f, 24.00f, 11.35f, false, 2.6f}, // Back onto the wall stack by the left short goal
-	{-57.5f, 18.3f, 240.9f, 'S', false, true, 3, 700, -47.60f, 23.80f, 11.35f, true, 3.7f}, // Back onto the LEFT SHORT GOAL: wall stack
-	{-59.7f, 17.1f, 240.9f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true, 3.9f}, // Ease off the goal (2.5 in)
-	{-53.0f, -37.6f, 331.6f, 'G', false, true, -1, 2042, -47.60f, -47.60f, 11.35f, false, 5.9f}, // Back onto the corner stack
-	{-51.7f, -34.4f, 201.2f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 6.9f}, // Back onto Red Goal 2: corner stack
-	{-55.0f, -38.2f, 248.4f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false, 7.4f}, // Roll off the goal
-	{-33.9f, -29.0f, 242.9f, 'G', false, false, -1, 1144, -23.80f, -23.80f, 11.35f, true, 8.3f}, // Back onto the middle stack
-	{-37.0f, -27.8f, 110.7f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 9.4f}, // Back onto Red Goal 2: middle stack
-	{7.8f, -61.8f, 195.9f, 'H', true, false, -1, 2074, 0.00f, 0.00f, 0.00f, false, 11.0f}, // Drive into it, intake runs: BOTTOM TOGGLE flips red
-	{17.4f, -60.3f, 324.4f, 'W', false, false, -1, 771, 24.00f, -69.50f, 11.35f, false, 11.9f}, // Back onto the wall stack under the right short goal
-	{18.7f, -57.7f, 206.8f, 'S', false, true, 4, 700, 23.80f, -47.60f, 11.35f, true, 12.9f}, // Back onto the BOTTOM-RIGHT SHORT GOAL: wall stack
+// AWP for events that qualify to Worlds (15 s auto; Worlds itself may ask for more), claw only: 7 halves on
+// 3 goals with 2+ each (Goal 2: 3, left short: 2, bottom-right short: 2; each short goal starts with a pin).
+// The fastest order of all of them (the search is docs/awp_order_search.cpp). The robot drives head-on into
+// each toggle ('H'). Every score is a straight back-up, and it keeps 1.2 in off the walls everywhere else.
+// Run by runFast. Never past the Autonomous Line, ends off the wall. Planned: all scored at 12.9 s.
+const Step AWP_QUALIFIER[] = {
+	{-55.8f, -15.9f, 313.9f, 'S', false, false, 0, 700, -47.60f, -23.80f, 11.35f, true, 0.6f}, // Back onto Red Goal 2: PRELOAD
+	{-63.3f, -11.1f, 271.0f, 'H', true, false, -1, 750, 0.00f, 0.00f, 0.00f, false, 1.4f}, // Drive into it, intake runs: LEFT TOGGLE flips red
+	{-60.4f, 17.2f, 126.7f, 'W', false, false, -1, 1297, -69.50f, 24.00f, 11.35f, false, 2.6f}, // Back onto the wall stack by the left short goal
+	{-57.7f, 18.6f, 242.7f, 'S', false, true, 3, 700, -47.60f, 23.80f, 11.35f, true, 3.6f}, // Back onto the LEFT SHORT GOAL: wall stack
+	{-59.9f, 17.4f, 242.7f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true, 3.9f}, // Ease off the goal (2.5 in)
+	{-52.9f, -37.6f, 332.2f, 'G', false, true, -1, 2052, -47.60f, -47.60f, 11.35f, false, 5.8f}, // Back onto the corner stack
+	{-51.7f, -34.4f, 201.0f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 6.9f}, // Back onto Red Goal 2: corner stack
+	{-54.6f, -38.5f, 237.0f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false, 7.4f}, // Roll off the goal
+	{-33.6f, -29.5f, 240.0f, 'G', false, false, -1, 1139, -23.80f, -23.80f, 11.35f, false, 8.3f}, // Back onto the middle stack
+	{-37.1f, -28.1f, 112.1f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 9.3f}, // Back onto Red Goal 2: middle stack
+	{8.0f, -62.2f, 194.3f, 'H', true, false, -1, 2083, 0.00f, 0.00f, 0.00f, false, 11.0f}, // Drive into it, intake runs: BOTTOM TOGGLE flips red
+	{17.4f, -60.3f, 324.3f, 'W', false, false, -1, 768, 24.00f, -69.50f, 11.35f, false, 11.9f}, // Back onto the wall stack under the right short goal
+	{18.7f, -57.7f, 206.9f, 'S', false, true, 4, 700, 23.80f, -47.60f, 11.35f, true, 12.9f}, // Back onto the BOTTOM-RIGHT SHORT GOAL: wall stack
+	{14.9f, -60.5f, 259.4f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false, 13.4f}, // Back off the goal, turning away from the wall
 };
 
 const Step SKILLS_148[] = {
@@ -516,6 +518,8 @@ void runFast(const Step* steps, int count, int speed) {
 	int onGoal[5] = {0, 0, 0, 1, 1}; // the short goals start with a pin
 	const float goalHeight[5] = {field::ALLIANCE_GOAL_HEIGHT, field::ALLIANCE_GOAL_HEIGHT, field::TALL_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT};
 	bool held = true;
+	float scoreHeight = 0; // the claw height the next score needs
+	std::uint32_t closedAt = 0; // when the claw started closing
 	float end = 0; // when the plan has everything done
 	for (int i = 0; i < count; i++) if (steps[i].act == 'H' || (steps[i].act == 'S' && end < steps[i].planned)) end = steps[i].planned;
 	auto seconds = [&] { return (pros::millis() - start) / 1000.0f; };
@@ -532,7 +536,10 @@ void runFast(const Step* steps, int count, int speed) {
 	for (int i = 0; i < count; i++) {
 		const Step& s = steps[i];
 		bool score = s.act == 'S' || s.act == 'T', grab = s.act == 'G' || s.act == 'W';
-		if (score && held) clawHeightTo(field::stackTop(goalHeight[s.goal], onGoal[s.goal]) + SCORE_CLEAR_IN + HELD_PIECE_BELOW_CLAW_IN);
+		if (score && held) { // goes up while the robot turns and drives
+			scoreHeight = field::stackTop(goalHeight[s.goal], onGoal[s.goal]) + SCORE_CLEAR_IN + HELD_PIECE_BELOW_CLAW_IN;
+			clawHeightTo(scoreHeight);
+		}
 		if (grab) {
 			clawOpen(false);
 			clawHeightTo(s.act == 'W' ? WALL_STACK_GRAB_IN : CLAW_HEIGHT_DOWN);
@@ -553,7 +560,10 @@ void runFast(const Step* steps, int count, int speed) {
 			else chassis.moveToPose(x, y, mh(s.heading), s.timeout, {.forwards = s.forwards, .maxSpeed = static_cast<float>(speed), .minSpeed = through ? 40.0f : 0.0f});
 			rollTo(x, y, s.act == 'H' ? 0.3f : score || grab || s.straight ? FAST_TOUCH_IN : through ? 4 : FAST_PASS_IN, score || grab || s.act == 'H' ? FAST_END_SPEED : 999, [&](float d) {
 				// close as it rolls onto the stack: when the sensor sees it, or by distance until that's measured
-				if (grab && !clawClosed() && (clawHasPin() || d < (CLAW_PIN_MM > 0 ? FAST_TOUCH_IN + 0.3f : FAST_CLOSE_IN))) clawClose(false);
+				if (grab && !clawClosed() && (clawHasPin() || d < (CLAW_PIN_MM > 0 ? FAST_TOUCH_IN + 0.3f : FAST_CLOSE_IN))) {
+					clawClose(false);
+					closedAt = pros::millis();
+				}
 			});
 		}
 		// act
@@ -564,13 +574,18 @@ void runFast(const Step* steps, int count, int speed) {
 				chassis.waitUntilDone();
 				ui::report("step %d: aim %.1f in off, now %.1f", i, before, aimError(s));
 			}
-			cascadeWait(1000); // needed: lowering before it's above the stack would knock the stack over
+			// needed: lowering before it's above the stack would knock the stack over. No wait if it's already up
+			for (int ms = 0; ms < 1000 && clawHeight() < scoreHeight - FAST_CLEAR_OK_IN; ms += 10) pros::delay(10);
 			if (scoreFast(FAST_DROP_MS, FAST_RELEASE_MS)) pointReset(mx(s.tx), my(s.ty), s.reach);
 			onGoal[s.goal]++;
 			held = false;
 		} else if (grab) {
-			clawClose(false);
-			pros::delay(FAST_GRAB_MS);
+			if (!clawClosed()) {
+				clawClose(false);
+				closedAt = pros::millis();
+			}
+			// needed: driving off with the claw still open leaves the stack. Closing while rolling in counts
+			while (pros::millis() - closedAt < static_cast<std::uint32_t>(FAST_GRAB_MS)) pros::delay(5);
 			for (int ms = 0; CLAW_PIN_MM > 0 && !clawHasPin() && ms < 100; ms += 10) pros::delay(10); // only if it doesn't see it yet
 			held = CLAW_PIN_MM == 0 || clawHasPin();
 			if (!held && s.planned > 0 && seconds() + RETRY_S + end - s.planned < RETRY_LATEST_S) {
@@ -604,7 +619,7 @@ void runFast(const Step* steps, int count, int speed) {
 [[maybe_unused]] void skills128() { runRoute(SKILLS_128, sizeof(SKILLS_128) / sizeof(Step)); }
 [[maybe_unused]] void skills138() { runRoute(SKILLS_138, sizeof(SKILLS_138) / sizeof(Step)); }
 [[maybe_unused]] void skills148() { runRoute(SKILLS_148, sizeof(SKILLS_148) / sizeof(Step)); }
-void awpWorlds() { runFast(AWP_WORLDS, sizeof(AWP_WORLDS) / sizeof(Step), AWP_SPEED); }
+void awpQualifier() { runFast(AWP_QUALIFIER, sizeof(AWP_QUALIFIER) / sizeof(Step), AWP_SPEED); }
 
 } // namespace
 
@@ -615,7 +630,7 @@ const AutoEntry AUTOS[] = {
 	{"T3: Tune drive", tuneTest, 0, 0, 0},
 	// S1-S3 (skills 128 / 138 / 148) are OUT of the picker: their routes drive through Goal 2, Goal 3 and
 	// the tall goal (the planner ignored the goal being scored on). Re-plan them before putting them back.
-	{"A1: Worlds AWP", awpWorlds, -60.0f, -10.8f, 316.2f},
+	{"A1: Qualifier AWP", awpQualifier, -60.0f, -11.8f, 314.3f},
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 

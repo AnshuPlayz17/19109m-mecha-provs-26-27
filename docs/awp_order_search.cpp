@@ -1,4 +1,4 @@
-// Ranks every order of the worlds AWP (which stacks, which goals, which toggle when).
+// Ranks every order of the Worlds-qualifier AWP (which stacks, which goals, which toggle when).
 // g++ -O3 -march=native -ffast-math -std=c++17 -pthread -mcmodel=large awp_order_search.cpp -o ord && ./ord 20
 #include <bits/stdc++.h>
 #include <thread>

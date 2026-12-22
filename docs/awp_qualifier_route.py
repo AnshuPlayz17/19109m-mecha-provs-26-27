@@ -1,4 +1,4 @@
-"""Worlds AWP route (auto A1). python3 awp_worlds_route.py check"""
+"""AWP route for events that qualify to Worlds (auto A1). python3 awp_qualifier_route.py check"""
 import bisect, math, sys
 TILE = 23.8
 T = TILE
@@ -25,23 +25,24 @@ FRONT = 9.45  # robot center to where the intake takes a stack (body 7.25 + 2.2)
 
 # (x, y, heading, act, text, goal or stack). act None = drive through without stopping
 R = [
- (-60.0, -10.8, 316.2, 'start', 'Start beside the wall toggle, preload in the claw', None),
- (-55.46, -15.61, 316.2, 'score', 'Back onto Red Goal 2: PRELOAD', 'G2'),
- (-63.4, -10.6, 269.6, 'arm', 'Drive into it, intake runs: LEFT TOGGLE flips red', None),
- (-61.34, 16.12, 134.0, 'grab', 'Back onto the wall stack by the left short goal', 'A'),
- (-57.52, 18.28, 240.9, 'score', 'Back onto the LEFT SHORT GOAL: wall stack', 'LS'),
- (-59.7, 17.06, 240.9, 'stop', 'Ease off the goal (2.5 in)', None),
- (-53.0, -37.62, 331.6, 'grab', 'Back onto the corner stack', 'CS'),
- (-51.7, -34.38, 201.2, 'score', 'Back onto Red Goal 2: corner stack', 'G2'),
- (-55.0, -38.2, 248.4, 'stop', 'Roll off the goal', None),
- (-33.9, -28.97, 242.9, 'grab', 'Back onto the middle stack', 'FS'),
- (-36.98, -27.81, 110.7, 'score', 'Back onto Red Goal 2: middle stack', 'G2'),
- (7.8, -61.8, 195.9, 'arm', 'Drive into it, intake runs: BOTTOM TOGGLE flips red', None),
- (17.39, -60.27, 324.4, 'grab', 'Back onto the wall stack under the right short goal', 'D'),
- (18.68, -57.73, 206.8, 'score', 'Back onto the BOTTOM-RIGHT SHORT GOAL: wall stack', 'BR'),
+ (-60.0, -11.8, 314.3, 'start', 'Start beside the wall toggle, preload in the claw', None),
+ (-55.78, -15.93, 313.9, 'score', 'Back onto Red Goal 2: PRELOAD', 'G2'),
+ (-63.3, -11.1, 271.0, 'arm', 'Drive into it, intake runs: LEFT TOGGLE flips red', None),
+ (-60.4, 17.22, 126.7, 'grab', 'Back onto the wall stack by the left short goal', 'A'),
+ (-57.69, 18.59, 242.7, 'score', 'Back onto the LEFT SHORT GOAL: wall stack', 'LS'),
+ (-59.91, 17.45, 242.7, 'stop', 'Ease off the goal (2.5 in)', None),
+ (-52.89, -37.56, 332.2, 'grab', 'Back onto the corner stack', 'CS'),
+ (-51.67, -34.4, 201.0, 'score', 'Back onto Red Goal 2: corner stack', 'G2'),
+ (-54.6, -38.5, 237.0, 'stop', 'Roll off the goal', None),
+ (-33.63, -29.47, 240.0, 'grab', 'Back onto the middle stack', 'FS'),
+ (-37.08, -28.07, 112.1, 'score', 'Back onto Red Goal 2: middle stack', 'G2'),
+ (8.0, -62.2, 194.3, 'arm', 'Drive into it, intake runs: BOTTOM TOGGLE flips red', None),
+ (17.38, -60.28, 324.3, 'grab', 'Back onto the wall stack under the right short goal', 'D'),
+ (18.66, -57.72, 206.9, 'score', 'Back onto the BOTTOM-RIGHT SHORT GOAL: wall stack', 'BR'),
+ (14.9, -60.5, 259.4, 'stop', 'Back off the goal, turning away from the wall', None),
 ]
 # (turn in place first, how rounded the curve is)
-MOVE = [(0, 0.5), (1, 0.31), (0, 0.32), (0, 0.34), (0, 0.31), (0, 0.5), (1, 0.48), (1, 0.55), (0, 0.37), (0, 0.62), (1, 0.36), (0, 0.2), (0, 0.46), (0, 0.33)]
+MOVE = [(0, 0.5), (0, 0.54), (0, 0.32), (0, 0.31), (0, 0.21), (0, 0.5), (1, 0.53), (1, 0.43), (0, 0.42), (0, 0.12), (1, 0.17), (0, 0.21), (0, 0.45), (1, 0.59), (0, 0.33)]
 ARM_STOP = 0.18  # s stopped at each toggle
 # ---- planner: turn in place and/or curve; both use the same motor limits (outside wheel travel) ----
 VF, AC, BK, SETTLE, HT = 74.0, 190.0, 190.0, 0.02, 5.5  # top speed in/s, accel and braking in/s^2, settle s, half track in
