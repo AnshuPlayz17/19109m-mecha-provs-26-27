@@ -113,9 +113,12 @@ function steady(r) {
     T.append(row([s.i + 1, ACT[s.act], [d.toFixed(1), d > 1 ? 'bad' : 'good'], sec(dt), [q.length + ' of ' + same.length, q.length < same.length ? 'bad' : '']])); });
   const all = same.filter(q => q.steps.every(s => s.ok)).length; $('steadyText').textContent = `${all} of ${same.length} runs finished every step.` + (worst ? ` Least steady spot: step ${label(worst.s)}, ${worst.d.toFixed(1)} in apart.` : '');
 }
+function add(text, file) { const parts = text.split(/^(?=run,)/m).filter(t => /^p,/m.test(t)); let n = 0; for (const t of parts) { const r = parse(t, file); if (!runs.some(q => q.key === r.key)) { runs.push(r); n++; } } return [parts.length, n]; }
+// On the robot's Pi (tools/air) the page gets the runs by itself; one that is still coming in waits for its last line.
+let seen = ''; async function live() { try { const text = await (await fetch('runs.csv', {cache: 'no-store'})).text(), done = text.slice(0, text.lastIndexOf('\nend,') + 1); const whole = done && done + text.slice(done.length).split('\n')[0] + '\n'; $('msg').textContent = 'Connected to the robot'; if (text.indexOf('\n', done.length) >= 0 && whole !== seen) { seen = whole; if (add(whole, 'robot')[1]) { sel = runs.length - 1; time = 0; show(); } } } catch (e) { $('msg').textContent = 'Lost the robot, trying again'; } setTimeout(live, 2000); }
+if (location.protocol.startsWith('http')) live();
 async function open(files) { const bad = []; for (const f of files) try {
-  const parts = (await f.text()).split(/^(?=run,)/m).filter(t => /^p,/m.test(t)); if (!parts.length) throw 0;
-  for (const t of parts) { const r = parse(t, f.name); if (!runs.some(q => q.key === r.key)) runs.push(r); }
+  if (!add(await f.text(), f.name)[0]) throw 0;
 } catch (e) { bad.push(f.name); } $('msg').textContent = bad.length ? 'Not a run file: ' + bad.join(', ') : ''; sel = Math.max(0, runs.length - 1); time = 0; show(); }
 $('file').onchange = e => { open([...e.target.files]); e.target.value = ''; };
 $('demo').onclick = () => { runs = EXAMPLE.map((t, n) => parse(t, 'example ' + (n + 1))); sel = time = 0; $('msg').textContent = 'These runs are made up, to show how the page works.'; show(); };

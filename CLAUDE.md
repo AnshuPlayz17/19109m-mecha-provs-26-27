@@ -13,6 +13,7 @@ The old robot's code (with autos 7 and 8 locked at build 355) stays in `19109M-R
 - `src/autos.cpp`: the auto list. Started from 0; the team adds autos one at a time.
 - `include/mlib/`: the team's own library (LemLib drives, mlib decides). Only math and logic, no PROS or LemLib inside; guide in its `README.md`. After changing it run `sh tests/run.sh`.
 - `src/blackbox.cpp`: records every auto and sends it to the laptop through the controller (`pros terminal --output runs.csv`; SEND on the brain sends the last one again), and to the SD card if there is one; `tools/replay.html` replays them. The field can delete the auto task any time, so code the auto calls must never hold a lock for good.
+- `tools/air/`: a Raspberry Pi on the brain's micro USB (practice only, off for matches): uploads over Wi-Fi (`sh tools/air/upload.sh`) and shows the runs live at `http://robot.local:8000`. Guide in its `README.md`.
 - `src/ui.cpp`: pre-auto check screen + auto picker, the 30 s report after every auto, the controller screen.
 
 ## Workflow
