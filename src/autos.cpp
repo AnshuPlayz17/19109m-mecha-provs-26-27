@@ -173,7 +173,7 @@ const Step SKILLS_138[] = {
 // left short: 2, bottom-right short: 2; each short goal starts with a pin). The left toggle flips while
 // driving past it, the bottom one last (straight into it, then out). Every score is a straight back-up.
 // Run by runFast (no waits). Never past the Autonomous Line, ends off the wall. Planned at
-// full speed: all scored and toggled at about 13.4 s.
+// full speed: all scored and toggled at about 13.1 s.
 const Step AWP_WORLDS[] = {
 	{-56.5f, -16.8f, 308.3f, 'S', false, false, 0, 700, -47.60f, -23.80f, 11.35f, true}, // Back onto Red Goal 2: PRELOAD
 	{-62.2f, -14.0f, 273.6f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false}, // Past the left toggle: the intake flips the LEFT TOGGLE red
@@ -346,27 +346,36 @@ void toggleBeside(bool leftToggle) {
 }
 
 /** Waits until the robot is within `within` inches of (x, y), or it is pushing against something right
- * there, then ends the move so the next one starts at once (no settling). `near` runs every 10 ms. */
-template <typename Near> void rollTo(float x, float y, float within, Near near) {
+ * there, then ends the move so the next one starts at once (no settling). It also has to be slower than
+ * `maxSpeed` (in/s), so it can't slide on past. `near` runs every 10 ms. */
+template <typename Near> void rollTo(float x, float y, float within, float maxSpeed, Near near) {
 	lemlib::Pose last = chassis.getPose();
 	int still = 0;
+	float speed = 999; // smoothed, starts high so it can't end before it's known
 	while (chassis.isInMotion()) {
 		pros::delay(10);
 		lemlib::Pose p = chassis.getPose();
 		float d = std::hypot(x - p.x, y - p.y);
 		near(d);
-		still = std::hypot(p.x - last.x, p.y - last.y) < 0.02f ? still + 1 : 0;
+		float moved = std::hypot(p.x - last.x, p.y - last.y);
+		speed = speed > 900 ? moved * 100 : 0.5f * speed + 0.5f * moved * 100;
+		still = moved < 0.02f ? still + 1 : 0;
 		last = p;
-		if (d <= within || (d < 3 && still >= 6)) break;
+		if ((d <= within && speed <= maxSpeed) || (d < 3 && still >= 6)) break;
 	}
 	chassis.cancelMotion();
 }
 
-/** Waits until a turn is within FAST_TURN_DEG of `heading`, then ends it. */
-void turnedTo(float heading) {
+/** Waits until a turn is nearly at `heading` and slow enough, then ends it. Before a long drive that's
+ * earlier, because the drive straightens itself out. */
+void turnedTo(float heading, bool beforeLongDrive = false) {
+	float within = beforeLongDrive ? FAST_TURN_ROLL_DEG : FAST_TURN_DEG, maxSpeed = beforeLongDrive ? FAST_TURN_ROLL_SPEED : FAST_TURN_END_SPEED;
+	float last = chassis.getPose().theta;
 	while (chassis.isInMotion()) {
 		pros::delay(10);
-		if (std::abs(std::remainder(heading - chassis.getPose().theta, 360.0)) <= FAST_TURN_DEG) break;
+		float theta = chassis.getPose().theta, speed = std::abs(theta - last) * 100;
+		last = theta;
+		if (std::abs(std::remainder(heading - theta, 360.0)) <= within && speed <= maxSpeed) break;
 	}
 	chassis.cancelMotion();
 }
@@ -405,12 +414,12 @@ void runFast(const Step* steps, int count, int speed) {
 		} else {
 			if (s.turnFirst) {
 				chassis.turnToPoint(x, y, 1000, {.forwards = s.forwards, .maxSpeed = speed});
-				turnedTo(std::atan2(x - p.x, y - p.y) * 180 / M_PI + (s.forwards ? 0 : 180));
+				turnedTo(std::atan2(x - p.x, y - p.y) * 180 / M_PI + (s.forwards ? 0 : 180), std::hypot(x - p.x, y - p.y) > FAST_LONG_IN);
 			}
 			bool through = s.act == 'C';
 			if (s.straight) chassis.moveToPoint(x, y, s.timeout, {.forwards = s.forwards, .maxSpeed = static_cast<float>(speed)});
 			else chassis.moveToPose(x, y, mh(s.heading), s.timeout, {.forwards = s.forwards, .maxSpeed = static_cast<float>(speed), .minSpeed = through ? 40.0f : 0.0f});
-			rollTo(x, y, s.act == 'H' ? 0.3f : score || grab || s.straight ? FAST_TOUCH_IN : through ? 4 : FAST_PASS_IN, [&](float d) {
+			rollTo(x, y, s.act == 'H' ? 0.3f : score || grab || s.straight ? FAST_TOUCH_IN : through ? 4 : FAST_PASS_IN, score || grab || s.act == 'H' ? FAST_END_SPEED : 999, [&](float d) {
 				// close as it rolls onto the stack: when the sensor sees it, or by distance until that's measured
 				if (grab && !clawClosed() && (clawHasPin() || d < (CLAW_PIN_MM > 0 ? FAST_TOUCH_IN + 0.3f : FAST_CLOSE_IN))) clawClose(false);
 			});

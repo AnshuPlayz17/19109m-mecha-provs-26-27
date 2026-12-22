@@ -142,7 +142,12 @@ constexpr int AWP_SPEED = 127;                // PLANNED: drive speed for the 15
 // How close (in) counts as "there" for the fast runner: it moves on right away instead of settling
 constexpr float FAST_PASS_IN = 1.0;           // PLANNED: waypoints and backing off
 constexpr float FAST_TOUCH_IN = 0.7;          // PLANNED: goals and stacks
-constexpr float FAST_TURN_DEG = 4;            // PLANNED: turns
+constexpr float FAST_TURN_DEG = 4;            // PLANNED: turns before a short move
+constexpr float FAST_TURN_ROLL_DEG = 8;       // PLANNED: turns before a long drive (it straightens itself out on the way)
+constexpr float FAST_LONG_IN = 10;            // that's a long drive
+constexpr float FAST_END_SPEED = 15;          // PLANNED, in/s: goals, stacks and the toggle only count as reached once it's this slow
+constexpr float FAST_TURN_END_SPEED = 90;     // PLANNED, deg/s: same for turns before a short move
+constexpr float FAST_TURN_ROLL_SPEED = 200;   // PLANNED, deg/s: same for turns before a long drive
 constexpr float FAST_CLOSE_IN = 2;            // PLANNED: start closing the claw this far before the stack (until CLAW_PIN_MM is measured)
 constexpr int FAST_GRAB_MS = 50;              // PLANNED: after reaching the stack, before driving off
 constexpr int FAST_DROP_MS = 200;             // PLANNED: lower for at most this long, then open the claw even if no landing was felt

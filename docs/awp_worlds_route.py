@@ -122,6 +122,23 @@ for i in range(1, len(R)):
     if act is not None or i == len(R) - 1:
         flush()
         if act_time(i) > 0: segs.append((act_time(i), lambda u, x=x, y=y, h=h: (x, y, h), i, "act"))
+# Turn into a long drive: the drive starts 0.06 s before the turn ends (the code does this in runFast)
+ROLL, LONG = 0.06, 10.0
+def _blend():
+    out = []; carry = None  # carry: the last bit of the turn, still finishing while the drive starts
+    for j, (d, fn, k, ph) in enumerate(segs):
+        nxt = segs[j + 1] if j + 1 < len(segs) else None; cut = 0.0
+        if ph == "turn" and nxt and nxt[3] == "drive":
+            a, b = nxt[1](0), nxt[1](1)
+            if math.hypot(b[0] - a[0], b[1] - a[1]) > LONG: cut = ROLL
+        D = d - cut
+        def f(u, d=d, D=D, fn=fn, c=carry):
+            t = u * D; x, y, h = fn(t / d)
+            if c and t < ROLL: x, y, h = x, y, h + wrap(c[0]((c[1] + t) / c[2])[2] - c[0](1)[2])
+            return x, y, h
+        out.append((D, f, k, ph)); carry = (fn, D, d) if cut else None
+    segs[:] = out
+_blend()
 TOTAL = sum(s[0] for s in segs)
 if len(sys.argv) > 1 and sys.argv[1] == "check": print("total", round(TOTAL, 2), "s")
 # ---- crash check ----
