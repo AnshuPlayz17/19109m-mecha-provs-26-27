@@ -12,8 +12,8 @@ The old robot's code (with autos 7 and 8 locked at build 355) stays in `19109M-R
 - `src/robot.cpp`: devices, the two IMUs averaged (`DualImu`), LemLib, cascade (3 motors), intake (also runs the toggle arm), claw, wall resets.
 - `src/autos.cpp`: the auto list. Started from 0; the team adds autos one at a time.
 - `include/mlib/`: the team's own library (LemLib drives, mlib decides). Only math and logic, no PROS or LemLib inside; guide in its `README.md`. After changing it run `sh tests/run.sh`.
-- `src/blackbox.cpp`: records every auto and sends it to the laptop through the controller (`pros terminal --output runs.csv`; SEND on the brain sends the last one again), and to the SD card if there is one; `tools/replay.html` replays them. The field can delete the auto task any time, so code the auto calls must never hold a lock for good.
-- `tools/air/`: a Raspberry Pi on the brain's micro USB (practice only, off for matches): uploads over Wi-Fi (`sh tools/air/upload.sh`) and shows the runs live at `http://robot.local:8000`. Guide in its `README.md`.
+- `src/blackbox.cpp`: records every auto and sends it to the laptop (`tools/wireless.py` over Bluetooth, or `pros terminal --output runs.csv` with the controller plugged in; SEND on the brain sends the last one again), and to the SD card if there is one; `tools/replay.html` replays them. The field can delete the auto task any time, so code the auto calls must never hold a lock for good.
+- `tools/wireless.py`: uploads and collects the runs over the brain's own Bluetooth, no cables (`python3 tools/wireless.py`). The brain's Radio Type must be Bluetooth for it and **back on VEXnet for matches**: remind the team before events.
 - `src/ui.cpp`: pre-auto check screen + auto picker, the 30 s report after every auto, the controller screen.
 
 ## Workflow

@@ -15,3 +15,7 @@ temp.log
 temp.errors
 *.ini
 .d/
+# tools/wireless.py
+runs/
+tools/.venv/
+__pycache__/

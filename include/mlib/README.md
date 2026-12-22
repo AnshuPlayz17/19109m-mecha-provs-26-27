@@ -41,7 +41,7 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 
 ### `recorder.hpp`: what really happened?
 - **`Recorder`**: the black box. 50 times a second it notes where the robot is, and when each step arrived and finished.
-- Used in: `src/blackbox.cpp`, which sends every auto to the laptop (controller plugged in, `pros terminal --output runs.csv`),
+- Used in: `src/blackbox.cpp`, which sends every auto to the laptop (`python3 tools/wireless.py`, over Bluetooth),
   and saves it to the SD card if there is one.
 - Open the file in `tools/replay.html`: the path, where time was lost, and how steady several runs are.
 

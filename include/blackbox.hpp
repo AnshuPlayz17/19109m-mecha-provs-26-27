@@ -1,6 +1,6 @@
 #pragma once
 
-// Records every auto and sends it to the laptop, no SD card needed: plug the controller into the laptop and run
+// Records every auto and sends it to the laptop, no SD card needed: `python3 tools/wireless.py` (Bluetooth), or plug the controller in and run
 // `pros terminal --output runs.csv`. With an SD card in the brain it's also saved there (run_001.csv, ...).
 // Open them in tools/replay.html to see where the robot lost time or missed.
 namespace blackbox {

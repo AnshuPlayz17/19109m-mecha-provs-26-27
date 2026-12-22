@@ -16,7 +16,7 @@ th{color:var(--soft);font-weight:600}td:nth-child(2),th:nth-child(2){text-align:
 ul{margin:0;padding-left:20px}li{margin:6px 0}.runs{display:flex;flex-wrap:wrap;gap:8px}.runs button{border-left-width:6px}.runs button[aria-pressed=true]{background:var(--field);font-weight:600}
 input[type=range]{flex:1;min-width:140px}pre{white-space:pre-wrap;margin:0;font-size:.85rem;color:var(--soft)}[hidden]{display:none!important}body.drop{outline:4px dashed var(--accent);outline-offset:-10px}
 </style></head><body><main>
-<h1>Run replay</h1><p>Plug the controller into the laptop, run <b>pros terminal --output runs.csv</b>, run the autos, press Ctrl+C, then open <b>runs.csv</b> here. Files from an SD card work too. With several runs of the same auto you also see how steady it is. Files stay on this computer.</p>
+<h1>Run replay</h1><p>Run <b>python3 tools/wireless.py</b> and every auto shows up here by itself, over Bluetooth. You can also open saved files from the <b>runs</b> folder. With several runs of the same auto you also see how steady it is. Files stay on this computer.</p>
 <div class="bar"><label class="pick">Open runs<input id="file" type="file" accept=".csv,text/csv" multiple></label><button id="demo">Try an example</button><button id="clear" hidden>Clear</button><span id="msg" role="status"></span></div>
 <div id="app" hidden>
 <div class="runs" id="runs" style="margin-bottom:16px"></div>
@@ -114,8 +114,8 @@ function steady(r) {
   const all = same.filter(q => q.steps.every(s => s.ok)).length; $('steadyText').textContent = `${all} of ${same.length} runs finished every step.` + (worst ? ` Least steady spot: step ${label(worst.s)}, ${worst.d.toFixed(1)} in apart.` : '');
 }
 function add(text, file) { const parts = text.split(/^(?=run,)/m).filter(t => /^p,/m.test(t)); let n = 0; for (const t of parts) { const r = parse(t, file); if (!runs.some(q => q.key === r.key)) { runs.push(r); n++; } } return [parts.length, n]; }
-// On the robot's Pi (tools/air) the page gets the runs by itself; one that is still coming in waits for its last line.
-let seen = ''; async function live() { try { const text = await (await fetch('runs.csv', {cache: 'no-store'})).text(), done = text.slice(0, text.lastIndexOf('\nend,') + 1); const whole = done && done + text.slice(done.length).split('\n')[0] + '\n'; $('msg').textContent = 'Connected to the robot'; if (text.indexOf('\n', done.length) >= 0 && whole !== seen) { seen = whole; if (add(whole, 'robot')[1]) { sel = runs.length - 1; time = 0; show(); } } } catch (e) { $('msg').textContent = 'Lost the robot, trying again'; } setTimeout(live, 2000); }
+// With tools/wireless.py the page gets the runs by itself; one that is still coming in waits for its last line.
+let seen = ''; async function live() { try { const text = await (await fetch('runs.csv', {cache: 'no-store'})).text(), done = text.slice(0, text.lastIndexOf('\nend,') + 1); const whole = done && done + text.slice(done.length).split('\n')[0] + '\n'; $('msg').textContent = 'New runs show up here by themselves'; if (text.indexOf('\n', done.length) >= 0 && whole !== seen) { seen = whole; if (add(whole, 'robot')[1]) { sel = runs.length - 1; time = 0; show(); } } } catch (e) { $('msg').textContent = 'tools/wireless.py is not running any more'; } setTimeout(live, 2000); }
 if (location.protocol.startsWith('http')) live();
 async function open(files) { const bad = []; for (const f of files) try {
   if (!add(await f.text(), f.name)[0]) throw 0;
