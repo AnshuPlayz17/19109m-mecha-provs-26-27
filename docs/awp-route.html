@@ -1,75 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="19109M Override qualifier AWP auto A1: route, legal start, partner robot start and parking spot, simulation">
 <title>19109M AWP Route</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Outfit:wght@500;600&display=swap">
 <style>
-/* Layout: the video first, then the score breakdown and the open questions, one column. */
-:root {
-  --bg: #f2f4f6; --card: #ffffff; --fg: #191d23; --muted: #5b6471; --line: #d5dae0; --accent: #c8282f; --yellow: #d9a406;
-  --display: "Space Grotesk", system-ui, sans-serif; --body: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
-}
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #13161b; --card: #1c2027; --fg: #e9ecf0; --muted: #9aa3af; --line: #2e343e; --accent: #ef5a60; --yellow: #f0bb1f; color-scheme: dark; } }
-:root[data-theme="dark"] { --bg: #13161b; --card: #1c2027; --fg: #e9ecf0; --muted: #9aa3af; --line: #2e343e; --accent: #ef5a60; --yellow: #f0bb1f; color-scheme: dark; }
-body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.5; }
-.wrap { max-width: 980px; margin: 0 auto; padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 18px; }
-.eyebrow { font: 600 .72rem var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
-h1 { font-family: var(--display); font-size: 2rem; margin: 4px 0 0; text-wrap: balance; }
-h2 { font-family: var(--display); font-size: 1.1rem; margin: 0; }
-.lede { color: var(--muted); margin: 6px 0 0; max-width: 70ch; }
-.stats { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 10px; }
-.stat b { display: block; font: 700 1.6rem var(--display); }
-.stat span { color: var(--muted); font-size: .82rem; }
-video { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #000; display: block; }
-section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 10px; min-width: 0; }
-.tbl { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-tfoot td { font-weight: 700; border-bottom: 0; }
-td.n { font-family: var(--mono); white-space: nowrap; }
-ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
-.note { color: var(--muted); font-size: .86rem; }
+:root { --bg: #f6f4f0; --card: #fff; --fg: #1d1b19; --muted: #6a645d; --line: #e4dfd7; --red: #c4262e; --partner: #1f5fbf; --field: #e9e5dd; --tile: #dcd7cd; --tape: #fff; --pin: #c98f00; --goal: #4a4540;
+  --display: "Outfit", system-ui, sans-serif; --body: "Figtree", system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #171614; --card: #211f1d; --fg: #f1ede7; --muted: #a8a198; --line: #37332f; --red: #ef5d63; --partner: #6fa5f5; --field: #2a2825; --tile: #37342f; --tape: #8d867c; --pin: #f0bb1f; --goal: #b9b2a8; color-scheme: dark; } }
+:root[data-theme="dark"] { --bg: #171614; --card: #211f1d; --fg: #f1ede7; --muted: #a8a198; --line: #37332f; --red: #ef5d63; --partner: #6fa5f5; --field: #2a2825; --tile: #37342f; --tape: #8d867c; --pin: #f0bb1f; --goal: #b9b2a8; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 1rem/1.55 var(--body); }
+main { max-width: 1080px; margin: 0 auto; padding: 36px max(18px, env(safe-area-inset-right)) 64px max(18px, env(safe-area-inset-left)); display: grid; gap: 40px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.2rem; } h2 { font-size: 1.4rem; } h3 { font-size: 1.05rem; }
+p { margin: 0; } .muted { color: var(--muted); max-width: 68ch; }
+header, section { display: grid; gap: 12px; min-width: 0; }
+.sim { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+svg { width: 100%; height: auto; display: block; border-radius: 14px; background: var(--field); }
+.side { display: grid; gap: 20px; }
+.now { min-height: 4.6em; display: grid; gap: 4px; align-content: start; }
+.now b { font: 600 1.1rem/1.35 var(--display); }
+.nums { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nums div { border-top: 1px solid var(--line); padding-top: 8px; }
+.nums b { display: block; font: 600 1.7rem/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.nums span, .key { color: var(--muted); font-size: .9rem; }
+.play { display: flex; gap: 14px; align-items: center; }
+button { font: 600 1rem var(--display); color: #fff; background: #c4262e; border: 0; border-radius: 10px; min-height: 44px; min-width: 92px; padding: 0 18px; cursor: pointer; }
+button:hover { background: #a81e25; } button:focus-visible, input:focus-visible { outline: 3px solid var(--partner); outline-offset: 3px; }
+input[type=range] { flex: 1; min-width: 0; accent-color: #c4262e; height: 44px; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; } .key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; display: grid; gap: 10px; align-content: start; }
+ul, ol { margin: 0; padding-left: 1.25em; display: grid; gap: 6px; max-width: 72ch; }
+.tbl { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; } th { color: var(--muted); font-weight: 500; font-size: .9rem; } td:first-child, td:last-child, th { white-space: nowrap; }
+video { width: 100%; height: auto; border-radius: 14px; background: #000; display: block; }
+@media (max-width: 800px) { .sim, .two { grid-template-columns: minmax(0, 1fr); } main { padding-top: 24px; gap: 32px; } h1 { font-size: 1.8rem; } }
 </style>
-
-<div class="wrap">
+</head>
+<body>
+<main>
   <header>
-    <span class="eyebrow">19109M · Override 2026–27 · Autonomous (red side; turned 180° on blue)</span>
-    <h1>Qualifier AWP (auto A1)</h1>
-    <p class="lede">For events that qualify to Worlds. Worlds itself may ask for more. Claw only: both toggles, 7 halves on 3 goals with 2 each or more. The robot comes off the right short goal through the gap between it and Goal 3, toward the middle, and ends in the open about 20 in from any wall. It never crosses the Autonomous Line, has its front square to the wall at both toggles so the front opticals can see them, and scores every piece with a straight back-up. The last stack is on at about 13.1 s. Not run on the robot yet (build 46).</p>
-    <div class="stats">
-      <div class="stat"><b>7</b><span>halves</span></div>
-      <div class="stat"><b>3</b><span>goals with 2+</span></div>
-      <div class="stat"><b>~13.1 s</b><span>of 15 s, all scored</span></div>
-    </div>
+    <h1>Qualifier AWP, with a partner</h1>
+    <p class="muted">Auto A1 for events that qualify to Worlds: both toggles and 7 halves on 3 goals. Our partner only has to get off the wall and stay out of the way. Shown for red. On blue everything is turned 180°.</p>
   </header>
 
-  <video src="awp-qualifier-3d.mp4" controls muted playsinline preload="metadata"></video>
-
-  <section>
-    <h2>The run</h2>
-    <div class="tbl"><table>
-      <thead><tr><th>#</th><th>Step</th><th>Goal</th></tr></thead>
-      <tbody>
-        <tr><td class="n">1</td><td>Start square against the left toggle: the intake flips it red</td><td>&mdash;</td></tr>
-        <tr><td class="n">2</td><td>Back off, straight back onto Red Goal 2: preload</td><td>Goal 2: 1</td></tr>
-        <tr><td class="n">3</td><td>Wall stack beside Goal 2, turn, straight back onto Goal 2</td><td>Goal 2: 2</td></tr>
-        <tr><td class="n">4</td><td>Corner stack near the loader, turn, straight back onto Goal 2</td><td>Goal 2: 3</td></tr>
-        <tr><td class="n">5</td><td>Wall stack under Goal 3, turn, straight back onto the right short goal (it starts with a pin)</td><td>Right short: 2</td></tr>
-        <tr><td class="n">6</td><td>Come off toward the middle, then square into the bottom toggle, the intake flips it red</td><td>&mdash;</td></tr>
-        <tr><td class="n">7</td><td>Middle stack, straight back onto the left short goal (it starts with a pin), then back off in the open</td><td>Left short: 2</td></tr>
-      </tbody>
-      <tfoot><tr><td></td><td>3 + 2 + 2 = 7 halves</td><td></td></tr></tfoot>
-    </table></div>
-    <p class="note">The last stack is what makes it 7 halves on 3 goals. If the run is cut off before it, only 5 halves count, so there is no AWP. It is planned a bit under 2 s before the end.</p>
+  <section class="sim" aria-label="Simulation">
+    <svg id="f" viewBox="-73 -73 146 146" role="img" aria-label="Field from above with our robot and the partner robot"></svg>
+    <div class="side">
+      <div class="now"><span class="muted" id="t">0.0 s</span><b id="s"></b></div>
+      <div class="play"><button id="p">Play</button><input id="r" type="range" min="0" step="1" value="0" aria-label="Time"></div>
+      <div class="nums">
+        <div><b id="g"></b><span>between the robots now</span></div>
+        <div><b id="m"></b><span>closest they ever get</span></div>
+      </div>
+      <div class="key"><span><i style="background:var(--red)"></i>19109M</span><span><i style="background:var(--partner)"></i>Partner (18 × 18 in)</span><span><i style="background:var(--pin)"></i>Pins and stacks</span></div>
+    </div>
   </section>
 
   <section>
-    <h2>Still to check</h2>
+    <h2>Where both robots start</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Partner</h3>
+        <ul>
+          <li>Back flat on the bottom wall, facing away from it, 27 to 45 in right of the middle of the wall (center at 36). That is just right of the wall stack.</li>
+          <li>Drive straight forward 2 in, then stop. Aim for 1.5 to 2 in, never more than 3.</li>
+          <li>It can go at any time in the 15 s, but go right away so it isn't forgotten.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>19109M</h3>
+        <ul>
+          <li>One front corner on the left wall, between the toggle and the wall stack. Center at (-61.9, -16.8), heading 299.4°.</li>
+          <li>The old start had its front about 0.65 in off the wall. The rules want every robot touching the wall, so that was not legal.</li>
+          <li>Cut a small jig for this angle, so it is the same every time.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="muted">Start rule SG1: fit in 18 × 18 × 18 in, touch the wall on our side, touch no toggle, goal, stack or loader, and be in a different quadrant from your partner. For the AWP, neither robot may touch the wall at the end.</p>
+  </section>
+
+  <section>
+    <h2>Why there</h2>
     <ul>
-      <li>Times are estimates: a 17 to 18 lb robot with four 11 W motors, 0.2 s per score, 0.07 s per claw grab, 0.35 s beside each toggle. The real robot stays at a toggle until the front opticals see our color, up to about 0.8 s each if they don't.</li>
-      <li>The cascade has to rise about 17" in under a second, while the robot turns onto the goal.</li>
-      <li>The claw has to hold a stack while it is still closing as the robot drives off.</li>
-      <li>Start spot: (-63.5, -9), front square to the left wall (heading 270°), about 0.7 in from it. Is that a legal start?</li>
-      <li>Fill in the MEASURE values in config.hpp first, then run T3 (Tune drive) on the real robot and copy its numbers into config.hpp.</li>
+      <li>We drive along the bottom wall from about 7 s and use the goal at the bottom right at about 9 s. A robot left of the bottom toggle would be in our way.</li>
+      <li>From the left part of that wall, the only way out is about 18.6 in wide, right where we are working. Too tight for an 18 in robot.</li>
+      <li>In this corner it never meets us, even if it moves late or not at all. If it doesn't move, we only lose the AWP.</li>
+      <li>It stays 4.5 in on our side of the Autonomous Line.</li>
     </ul>
   </section>
-</div>
+
+  <section>
+    <h2>Video</h2>
+    <video src="awp-qualifier-3d.mp4" controls muted playsinline preload="metadata"></video>
+  </section>
+
+  <section>
+    <h2>Our run</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Done at</th><th>Step</th><th>Halves</th></tr></thead>
+      <tbody>
+        <tr><td>1.1 s</td><td>Claw up, straight back onto Goal 2: preload</td><td>Goal 2: 1</td></tr>
+        <tr><td>3.1 s</td><td>Wall stack beside Goal 2, back onto Goal 2</td><td>Goal 2: 2</td></tr>
+        <tr><td>4.1 s</td><td>Square into the left toggle, the intake flips it red</td><td></td></tr>
+        <tr><td>6.2 s</td><td>Corner stack, back onto Goal 2</td><td>Goal 2: 3</td></tr>
+        <tr><td>9.6 s</td><td>Wall stack under Goal 3, back onto the bottom right short goal (starts with a pin)</td><td>Right short: 2</td></tr>
+        <tr><td>10.6 s</td><td>Square into the bottom toggle, the intake flips it red</td><td></td></tr>
+        <tr><td>13.2 s</td><td>Middle stack, back onto the left short goal (starts with a pin)</td><td>Left short: 2</td></tr>
+        <tr><td>13.6 s</td><td>Back off into the open, about 21 in from any wall</td><td>7 total</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted">The last stack makes it 7 halves on 3 goals. Without it there is no AWP.</p>
+  </section>
+
+  <section>
+    <h2>Check on the real robots</h2>
+    <ul>
+      <li>Our start needs about 0.7 in of room to the toggle. That assumes our planned 13 × 14.5 in body and a toggle sticking out 2.5 in. Measure both.</li>
+      <li>The claw has to start folded in. Out behind the robot it makes us longer than 18 in, and it would be right at Goal 2, which nobody may touch at the start.</li>
+      <li>The claw then has 0.5 s to come out and get up before the first goal. The robot waits up to 1 s if it isn't up yet.</li>
+      <li>All times are planned, not driven yet. A toggle can take up to about 0.8 s longer if the opticals don't see our color.</li>
+      <li>The tightest spot is about 2 in, between our claw and the partner at the bottom right goal. A smaller partner leaves more room.</li>
+      <li>The partner has 1.4 in to the wall stack on its left, and its right side ends 2.6 in before the corner tile with the loader zone. Place it carefully.</li>
+    </ul>
+  </section>
+</main>
+<script>
+const D = /*DATA*/{"fps":20,"x":[-61.9,-61.9,-61.9,-61.9,-61.9,-61.9,-61.9,-61.9,-61.9,-61.9,-61.9,-61.7,-61.1,-60.3,-59.3,-58.5,-58.0,-57.9,-57.9,-57.9,-57.9,-57.9,-57.9,-58.1,-58.3,-58.6,-59.1,-59.6,-59.8,-59.9,-59.8,-59.7,-59.7,-59.6,-59.6,-59.8,-60.3,-60.9,-61.2,-61.2,-61.2,-61.2,-61.2,-61.2,-61.2,-61.2,-61.2,-61.2,-61.2,-61.2,-61.2,-61.2,-60.8,-60.1,-59.1,-58.2,-57.6,-57.5,-57.5,-57.5,-57.5,-57.5,-57.6,-57.8,-58.1,-58.6,-59.0,-59.4,-59.8,-60.1,-60.4,-60.8,-61.2,-61.8,-62.3,-62.9,-63.3,-63.5,-63.5,-63.5,-63.5,-63.5,-63.5,-63.2,-62.8,-62.3,-61.8,-61.2,-60.6,-60.1,-59.6,-59.2,-58.9,-58.8,-58.8,-58.9,-58.9,-58.9,-58.7,-58.2,-57.7,-57.2,-56.7,-56.3,-56.1,-56.0,-56.0,-56.0,-56.0,-56.0,-55.9,-55.9,-55.9,-55.7,-55.4,-54.5,-53.6,-52.9,-52.5,-52.3,-52.2,-52.2,-52.2,-52.2,-52.2,-52.3,-52.5,-52.8,-53.1,-53.6,-54.0,-54.3,-54.5,-54.5,-54.3,-54.0,-53.5,-52.8,-52.0,-51.1,-50.0,-48.7,-47.3,-45.8,-44.1,-42.5,-40.8,-39.1,-37.5,-35.8,-34.3,-33.1,-32.1,-31.4,-30.9,-30.7,-30.6,-30.6,-30.6,-30.6,-30.6,-30.6,-30.6,-30.6,-30.6,-30.5,-29.9,-29.0,-27.7,-26.2,-24.4,-22.4,-20.2,-17.9,-15.3,-12.7,-9.9,-7.1,-4.1,-1.1,2.0,4.9,7.4,9.4,10.9,12.0,12.6,12.8,12.8,12.8,12.8,12.8,12.7,12.4,11.8,10.9,9.8,8.5,7.1,5.6,4.1,2.6,1.3,0.2,-0.4,-0.7,-0.8,-0.8,-0.8,-0.8,-0.8,-0.8,-0.8,-0.8,-0.8,-0.9,-1.0,-1.3,-1.8,-2.6,-3.5,-4.6,-5.9,-7.4,-8.9,-10.5,-12.3,-14.0,-15.6,-16.8,-17.6,-18.2,-18.5,-18.6,-18.6,-18.6,-18.7,-19.0,-19.5,-20.1,-20.8,-21.7,-22.6,-23.7,-24.8,-26.0,-27.2,-28.5,-29.8,-31.1,-32.5,-33.9,-35.4,-36.8,-38.3,-39.5,-40.5,-41.3,-41.9,-42.3,-42.5,-42.5,-42.5,-42.5,-42.5,-42.5,-42.4,-42.1,-41.6,-41.1,-40.8,-40.7],"y":[-16.8,-16.8,-16.8,-16.8,-16.8,-16.8,-16.8,-16.8,-16.8,-16.8,-16.8,-16.9,-17.2,-17.7,-18.2,-18.6,-18.9,-18.9,-18.9,-18.9,-18.9,-18.9,-18.9,-18.8,-18.6,-18.3,-17.7,-16.9,-16.1,-15.4,-15.1,-14.9,-14.8,-14.7,-14.7,-14.9,-15.3,-15.9,-16.2,-16.2,-16.2,-16.2,-16.2,-16.2,-16.2,-16.2,-16.2,-16.2,-16.2,-16.2,-16.2,-16.2,-16.4,-16.8,-17.3,-17.8,-18.1,-18.2,-18.2,-18.2,-18.2,-18.2,-18.2,-18.0,-17.8,-17.4,-16.9,-16.1,-15.1,-13.6,-11.6,-10.5,-9.8,-9.4,-9.1,-9.0,-9.0,-9.0,-9.0,-9.0,-9.0,-9.0,-9.0,-9.0,-9.0,-9.2,-9.4,-9.7,-10.3,-11.1,-12.4,-14.1,-16.3,-18.8,-21.5,-24.5,-27.5,-30.4,-33.2,-35.6,-37.3,-38.4,-39.2,-39.6,-39.8,-39.9,-39.9,-39.9,-39.9,-39.9,-39.9,-39.9,-39.9,-39.9,-39.5,-38.4,-36.8,-35.6,-34.7,-34.2,-34.2,-34.2,-34.2,-34.2,-34.2,-34.3,-34.7,-35.3,-35.9,-36.5,-36.9,-37.2,-37.3,-37.3,-37.2,-37.0,-36.7,-36.5,-36.4,-36.4,-36.6,-37.1,-37.9,-39.2,-40.8,-42.7,-44.8,-47.2,-49.7,-52.3,-54.7,-56.6,-58.1,-59.2,-59.9,-60.3,-60.3,-60.3,-60.3,-60.3,-60.3,-60.3,-60.3,-60.3,-60.3,-60.3,-60.1,-59.9,-59.6,-59.3,-58.9,-58.4,-58.0,-57.4,-56.9,-56.3,-55.7,-55.1,-54.4,-53.7,-53.0,-52.3,-51.7,-51.2,-50.9,-50.6,-50.4,-50.4,-50.4,-50.4,-50.4,-50.4,-50.4,-50.5,-50.7,-51.0,-51.5,-52.2,-53.1,-54.2,-55.4,-56.9,-58.5,-60.1,-61.5,-62.5,-63.2,-63.6,-63.8,-63.8,-63.8,-63.8,-63.8,-63.7,-63.5,-63.0,-62.3,-61.3,-60.0,-58.4,-56.7,-54.7,-52.7,-50.5,-48.2,-45.9,-43.4,-40.9,-38.7,-37.0,-35.6,-34.7,-34.1,-33.9,-33.9,-33.9,-33.7,-33.1,-32.2,-31.0,-29.6,-27.9,-26.1,-24.1,-21.9,-19.5,-17.1,-14.6,-12.0,-9.2,-6.4,-3.6,-0.7,2.3,5.2,7.6,9.7,11.3,12.5,13.3,13.6,13.7,13.7,13.7,13.7,13.6,13.4,12.7,11.7,10.7,10.1,9.9],"h":[299.4,299.4,299.4,299.4,299.4,299.4,299.4,299.4,299.4,299.4,299.4,-60.6,-60.6,-61.2,-63.1,-64.3,-64.6,-64.7,295.3,295.3,295.3,295.3,-63.2,-58.4,-51.1,-42.7,-33.9,-24.3,-12.1,4.3,20.4,33.1,41.7,46.1,46.7,46.8,47.0,46.8,46.7,46.7,46.7,45.1,39.1,29.3,15.9,-0.5,-19.5,-37.5,-50.4,-58.5,-61.6,-61.6,-61.8,-62.1,-61.8,-61.0,-60.5,-60.3,299.7,299.7,299.7,299.7,-59.6,-56.7,-51.6,-44.5,-35.5,-25.5,-15.6,-8.3,-11.3,-25.2,-44.2,-61.4,-74.3,-82.8,-87.7,-89.8,270.0,270.0,270.0,270.0,-89.5,-86.8,-81.7,-74.2,-64.5,-52.9,-40.3,-27.9,-17.3,-9.3,-3.9,-0.7,0.9,1.2,0.1,-2.4,-7.0,-13.7,-21.7,-30.1,-37.6,-43.2,-46.6,-47.6,312.4,-47.8,-51.6,-59.4,-70.8,-85.4,-102.5,-121.4,-138.8,-147.7,-150.8,-152.3,-153.5,-155.0,-155.9,204.1,204.1,204.1,204.1,-155.8,-154.9,-152.1,-146.5,-138.3,-130.9,-126.3,-124.3,-124.1,-122.3,-118.5,-112.7,-104.9,-95.5,-85.0,-74.1,-63.9,-55.1,-48.2,-43.1,-39.2,-36.4,-34.4,-33.0,-32.2,-32.0,-32.4,-33.2,-34.2,-35.2,-35.7,324.2,324.2,322.9,317.2,307.6,294.5,278.9,266.7,259.4,-102.8,-102.8,-102.8,-102.7,-102.6,-102.5,-102.5,-102.4,-102.4,-102.4,-102.4,-102.5,-102.6,-102.7,-102.9,-103.1,-103.3,-103.6,-103.8,-104.0,-104.1,-104.2,-104.2,255.8,255.8,255.8,255.8,-104.6,-106.4,-109.2,-112.6,-116.2,-119.9,-123.7,-127.7,-132.1,-137.3,-143.8,-151.8,-160.1,-167.7,-173.9,-178.1,-179.9,180.0,180.0,180.0,180.0,179.2,176.1,171.3,165.9,160.8,156.5,153.2,150.7,148.8,147.4,146.3,145.5,145.0,144.7,144.8,145.3,146.3,147.9,149.9,151.8,152.9,152.9,152.9,152.9,152.9,152.9,152.9,152.9,152.9,153.0,153.0,153.0,153.1,153.2,153.3,153.5,153.6,153.7,153.7,153.6,153.5,153.5,153.5,153.4,153.4,153.4,153.4,153.4,153.4,153.4,153.4,153.4,153.5,154.0,154.2,154.2,154.1,153.9,153.3],"carry":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0],"step":[0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,8,8,8,8,8,8,8,8,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,11,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,12,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,13,14,14,14,14,14,14,14],"py":[-62.4,-62.4,-62.4,-62.4,-62.4,-62.4,-62.4,-62.4,-62.3,-62.2,-62.1,-61.9,-61.8,-61.6,-61.4,-61.2,-61.0,-60.9,-60.7,-60.6,-60.5,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4,-60.4],"px":36,"gap":[81.9,81.9,81.9,81.9,81.9,81.9,81.9,81.9,81.9,81.9,81.8,81.5,80.8,79.8,78.7,77.7,77.1,76.9,76.9,76.8,76.8,76.8,76.8,76.9,77.3,78.2,79.8,81.7,84.3,85.8,87.6,86.6,85.7,85.3,85.3,85.4,85.6,85.9,86.1,86.1,86.1,86.2,86.7,87.8,88.0,86.3,84.3,81.8,80.9,80.7,80.8,80.7,80.3,79.5,78.4,77.3,76.7,76.6,76.6,76.6,76.6,76.6,76.6,76.9,77.4,78.3,79.7,81.7,84.0,85.7,86.4,84.8,83.6,84.1,84.6,85.3,85.9,86.3,86.3,86.3,86.3,86.3,86.2,85.8,85.2,84.6,84.2,83.4,83.1,83.5,84.3,84.5,83.9,83.2,82.6,81.9,81.2,80.3,79.2,77.9,76.6,75.0,73.2,72.0,71.3,71.1,71.1,71.1,70.6,70.0,69.5,69.6,69.7,71.5,73.9,73.8,73.6,73.4,73.3,73.4,73.5,73.5,73.5,73.5,73.5,73.5,73.4,73.3,73.0,72.7,72.2,71.6,71.4,71.3,70.9,70.1,68.9,67.6,66.3,65.4,64.3,62.9,61.8,60.8,59.8,58.7,57.5,56.2,54.8,53.2,51.8,50.5,49.3,48.4,47.8,47.5,47.4,47.4,47.2,46.3,45.0,43.9,43.4,43.5,43.4,43.3,42.7,41.8,40.5,39.0,37.2,35.2,33.0,30.6,28.1,25.5,22.7,19.8,16.9,13.9,10.8,7.9,5.5,3.6,2.4,2.0,2.0,2.0,2.0,2.0,2.0,2.0,2.1,2.5,3.2,4.1,5.2,6.5,7.9,9.6,11.4,13.4,15.7,17.6,18.8,19.8,20.5,21.1,21.3,21.3,21.3,21.3,21.3,21.2,20.9,20.3,19.9,19.8,20.0,20.5,21.3,22.3,23.5,24.9,26.4,28.2,30.3,32.6,34.7,36.4,37.6,38.5,39.0,39.1,39.1,39.1,39.3,39.8,40.5,41.6,42.8,44.3,46.0,47.9,50.0,52.2,54.6,57.1,59.7,62.4,65.2,68.2,71.2,74.2,77.2,79.8,82.0,83.7,85.0,85.8,86.2,86.2,86.2,86.2,86.2,86.2,85.9,85.2,84.1,83.1,82.4,82.3],"steps":["Start: a front corner on the left wall, between the toggle and the wall stack","Straight back onto Red Goal 2: PRELOAD","Roll off the goal","Back onto the wall stack beside Goal 2","Back onto Red Goal 2: wall stack","Forward, square into the toggle, intake runs: LEFT TOGGLE flips red","Back onto the corner stack","Back onto Red Goal 2: corner stack","Roll off the goal","Back onto the wall stack under Goal 3","Back onto the BOTTOM-RIGHT SHORT GOAL: wall stack","Off the goal toward the middle, square into the toggle, intake runs: BOTTOM TOGGLE flips red","Back onto the middle stack","Back onto the LEFT SHORT GOAL: middle stack","Back off the goal toward the middle"],"events":[{"t":0.995,"type":"score","goal":"G2","piece":1},{"t":1.969,"type":"pickup","target":"C"},{"t":3.003,"type":"score","goal":"G2","piece":2},{"t":4.069,"type":"toggle","which":"L"},{"t":5.294,"type":"pickup","target":"CS"},{"t":6.152,"type":"score","goal":"G2","piece":2},{"t":7.823,"type":"pickup","target":"B"},{"t":9.504,"type":"score","goal":"BR","piece":2},{"t":10.613,"type":"toggle","which":"B"},{"t":11.711,"type":"pickup","target":"FS"},{"t":13.176,"type":"score","goal":"LS","piece":2}]}/*END*/;
+const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('f'), $ = i => document.getElementById(i);
+const el = (n, a, p = svg) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
+const line = (x1, y1, x2, y2, w, c) => el('line', { x1, y1: -y1, x2, y2: -y2, stroke: c, 'stroke-width': w, 'stroke-linecap': 'round' });
+const W = 71.4, T = 23.8;
+for (let i = -2; i <= 2; i++) { line(i * T, -W, i * T, W, .4, 'var(--tile)'); line(-W, i * T, W, i * T, .4, 'var(--tile)'); }
+line(-W, W, -T, 0 + T, 1.2, 'var(--tape)'); line(T, -T, W, -W, 1.2, 'var(--tape)'); line(-W, -W, -T / 2, -T / 2, .7, 'var(--tape)'); line(T / 2, T / 2, W, W, .7, 'var(--tape)');
+el('path', { d: `M0 ${-T}L${T} 0L0 ${T}L${-T} 0Z`, fill: 'none', stroke: 'var(--tape)', 'stroke-width': 1 });
+line(-T, T, -T / 2, T / 2, 1.2, 'var(--tape)'); line(T / 2, -T / 2, T, -T, 1.2, 'var(--tape)');
+el('rect', { x: -W, y: -W, width: 2 * W, height: 2 * W, fill: 'none', stroke: 'var(--goal)', 'stroke-width': 1.6 });
+const tog = {}; for (const [k, x, y, w, h] of [['L', -W, -13, 2.5, 26], ['R', W - 2.5, -13, 2.5, 26], ['T', -13, -W, 26, 2.5], ['B', -13, W - 2.5, 26, 2.5]]) tog[k] = el('rect', { x, y, width: w, height: h, rx: .8, fill: 'var(--pin)' });
+const text = (x, y, s, o = {}, p = svg) => { const e = el('text', { x, y: -y, 'text-anchor': 'middle', 'font-size': 3.6, 'font-family': 'Figtree, sans-serif', 'font-weight': 600, fill: 'var(--fg)', ...o }, p); e.textContent = s; return e; };
+for (const [k, x, y, r, c, n] of [['G2', -47.6, -T, 3.5, 'var(--red)', 'Goal 2'], ['G3', -T, -47.6, 3.5, 'var(--red)', 'Goal 3'], ['LS', -47.6, T, 3.5, 'var(--goal)', 'Short'], ['BR', T, -47.6, 3.5, 'var(--goal)', 'Short'], ['TS', -T, 47.6, 3.5, 'var(--goal)'], ['RS', 47.6, -T, 3.5, 'var(--goal)'], ['TALL', 0, 0, 4.5, 'var(--goal)', 'Tall'], ['b1', T, 47.6, 3.5, 'var(--partner)'], ['b2', 47.6, T, 3.5, 'var(--partner)']]) {
+  el('circle', { cx: x, cy: -y, r, fill: 'none', stroke: c, 'stroke-width': 1.6 }); if (n) text(x, y + r + 2, n, { fill: 'var(--muted)', 'font-weight': 500 }); }
+const piece = {}, S = { FS: [-T, -T], CS: [-47.6, -47.6], A: [-69.5, 24], D: [24, -69.5], B: [-24, -69.5], C: [-69.5, -24], FS2: [T, T], CS2: [47.6, 47.6], T: [-24, 69.5], T2: [24, 69.5], R2: [69.5, 24], X0: [69.5, -24] };
+for (const k in S) piece[k] = el('circle', { cx: S[k][0], cy: -S[k][1], r: 1.7, fill: 'var(--pin)' });
+for (const [x, y] of [[-T, T], [T, -T], [-47.6, 47.6], [47.6, -47.6]]) for (const [a, b] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) el('circle', { cx: x + a, cy: -y - b, r: 1, fill: 'var(--pin)' });
+const trail = el('polyline', { fill: 'none', stroke: 'var(--red)', 'stroke-width': .8, 'stroke-opacity': .55, 'stroke-linejoin': 'round' });
+el('rect', { x: D.px - 9, y: 62.4 - 9, width: 18, height: 18, rx: 1, fill: 'none', stroke: 'var(--partner)', 'stroke-width': .6, 'stroke-dasharray': '2 1.5' });
+const pr = el('g', {}); el('rect', { x: -9, y: -9, width: 18, height: 18, rx: 1.4, fill: 'var(--partner)', 'fill-opacity': .88 }, pr); text(0, -1.2, 'Partner', { fill: 'var(--card)' }, pr); el('path', { d: 'M-2.4 -5.4L0 -7.6L2.4 -5.4Z', fill: 'var(--card)' }, pr);
+const us = el('g', {}); el('rect', { x: -2.5, y: 7, width: 5, height: 6.4, rx: .8, fill: 'var(--goal)' }, us); const held = el('circle', { cx: 0, cy: 11.35, r: 1.7, fill: 'var(--pin)' }, us);
+el('rect', { x: -6.5, y: -7.25, width: 13, height: 14.5, rx: 1.4, fill: 'var(--red)', 'fill-opacity': .92 }, us); el('path', { d: 'M-2.4 -3.4L0 -5.8L2.4 -3.4Z', fill: 'var(--card)' }, us); text(0, -1.6, '19109M', { fill: 'var(--card)', 'font-size': 3 }, us);
+const N = D.x.length; $('r').max = N - 1; $('m').textContent = Math.min(...D.gap).toFixed(1) + ' in';
+function show(i) {
+  const t = i / D.fps; us.setAttribute('transform', `translate(${D.x[i]} ${-D.y[i]}) rotate(${D.h[i]})`); pr.setAttribute('transform', `translate(${D.px} ${-D.py[i]})`);
+  held.setAttribute('visibility', D.carry[i] ? 'visible' : 'hidden'); trail.setAttribute('points', D.x.slice(0, i + 1).map((x, j) => x + ',' + -D.y[j]).join(' '));
+  for (const k in tog) tog[k].setAttribute('fill', 'var(--pin)'); for (const k in piece) piece[k].setAttribute('visibility', 'visible');
+  for (const e of D.events) if (e.t <= t) { if (e.type === 'toggle') tog[e.which].setAttribute('fill', 'var(--red)'); if (e.type === 'pickup') piece[e.target].setAttribute('visibility', 'hidden'); }
+  $('t').textContent = t.toFixed(1) + ' s'; $('s').textContent = D.steps[D.step[i]]; $('g').textContent = D.gap[i].toFixed(1) + ' in'; $('r').value = i;
+}
+let at = 0, last = 0, on = false;
+function tick(now) { if (!on) return; at += Math.max(0, now - last) / 1000 * D.fps; last = now; if (at >= N - 1) { at = N - 1; stop(); } show(Math.floor(at)); requestAnimationFrame(tick); }
+function stop() { on = false; $('p').textContent = at >= N - 1 ? 'Again' : 'Play'; }
+$('p').onclick = () => { if (on) return stop(); if (at >= N - 1) at = 0; on = true; $('p').textContent = 'Pause'; last = performance.now(); requestAnimationFrame(tick); };
+$('r').oninput = e => { at = +e.target.value; stop(); show(at); };
+show(0);
+</script>
+</body>
+</html>

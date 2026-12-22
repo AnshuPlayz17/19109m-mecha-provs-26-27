@@ -48,6 +48,7 @@ SYSTEM_IN, SYSTEM_OUT = uuid("1306"), uuid("13f5")  # answers from the brain / c
 PROGRAM_IN = uuid("1316")                           # what our program prints
 NOT_PAIRED = b"\xde\xad\xfa\xce"
 PIECE = 228                                         # bytes of a file per message (a message fits 244)
+PORT = 19109                                        # the page: http://localhost:19109 (always the same, to bookmark)
 IN_FLIGHT = 8                                       # messages sent before the first answer has to be back
 
 
@@ -327,11 +328,12 @@ def serve(robot):
             self.wfile.write(data)
 
         def ours(self):  # other websites must not be able to press the buttons
-            return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+            return self.headers.get("Host") in (f"localhost:{PORT}", f"127.0.0.1:{PORT}")
 
         def do_GET(self):
             if not self.ours(): return self.send_error(403)
             if self.path == "/": self.send((ROOT / "tools" / "replay.html").read_bytes(), "text/html")
+            elif self.path in ("/fonts/outfit.woff2", "/fonts/figtree.woff2"): self.send((ROOT / "tools" / self.path[1:]).read_bytes(), "font/woff2")
             elif self.path == "/runs.csv": self.send(robot.printed.path.read_bytes(), "text/csv")
             elif self.path == "/status": self.send(json.dumps(robot.status()).encode())
             else: self.send_error(404)
@@ -347,16 +349,19 @@ def serve(robot):
 
         def log_message(self, *a): pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Page)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return f"http://127.0.0.1:{server.server_port}/"
+    return f"http://localhost:{PORT}/"
 
 
 def main():
     robot = Robot()
+    try: address = serve(robot)
+    except OSError:
+        webbrowser.open(f"http://localhost:{PORT}/")
+        return print("It's already running in another window, so I just opened the page.")
     for job in (robot.work, robot.look_for_new_code): threading.Thread(target=job, daemon=True).start()
-    address = serve(robot)
-    print("Everything is on this page:", address, "\nLeave this window open. Ctrl+C stops it.")
+    print("Everything is on this page, bookmark it:", address, "\nLeave this window open. Ctrl+C stops it.")
     webbrowser.open(address)
     try:
         while True: time.sleep(1)

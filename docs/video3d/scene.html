@@ -198,6 +198,14 @@ function setup() {
     `<line id="ph" x1="0" x2="0" y1="0" y2="120" stroke="#f2f4f7" stroke-width="2"/>` +
     (LIM <= 15 ? [0, 5, 10, 15] : [0, 15, 30, 45, 60]).map(s => `<text x="${X(s) + 4}" y="116" fill="#59606b" font-size="11">${s}s</text>`).join('');
 }
+// the alliance partner: a plain box robot, only in routes that have one (D.partner)
+const partner = new THREE.Group(); partner.visible = false; scene.add(partner);
+{
+  const PM = M(0xd98a1f, { roughness: .55, metalness: .1 });
+  const b = new THREE.Mesh(new THREE.BoxGeometry(18, 4, 18), PM); b.position.y = 3; b.castShadow = true; partner.add(b);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(12, 7, 9), DARK); top.position.set(0, 8.5, 2.5); top.castShadow = true; partner.add(top);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(12, 1.4, .6), M(0xffffff)); nose.position.set(0, 4, -9.1); partner.add(nose);
+}
 // ---- per-frame ----
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
 let camTarget = null;
@@ -207,6 +215,7 @@ function render(t, mode) { // t = seconds into the run (can be < 0 for the intro
   const f = Math.min(D.frames.x.length - 1, Math.round(tt * D.fps));
   const x = D.frames.x[f], y = D.frames.y[f], h = D.frames.h[f], lift = D.frames.lift[f], carry = D.frames.carry[f];
   robot.position.copy(V(x, y, 0)); robot.rotation.y = -h * Math.PI / 180;
+  if (D.partner) { partner.visible = true; partner.position.copy(V(D.partner.x, D.partner.y[f], 0)); }
   // cascade: the stages share the lift, the carriage sits at the held piece's height
   const rise = Math.max(0, lift - 1.5);
   stages[1].position.y = 4.2 + rise * 0.33; stages[2].position.y = 4.2 + rise * 0.66;

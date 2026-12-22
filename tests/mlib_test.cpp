@@ -23,7 +23,7 @@ static void geometry() {
 	check("claw on Goal 2 facing away: robot is 11.35 in front of it", near(s.x, -47.6) && near(s.y, -12.45));
 	check("standing exactly there misses by 0", near(missBy(s, 11.35f, -47.6f, -23.8f), 0));
 	check("1 in to the side misses by 1", near(missBy({s.x + 1, s.y, 0}, 11.35f, -47.6f, -23.8f), 1));
-	check("A1 start: front 0.65 in from the left toggle", near(gapToBar({-63.5f, -9, 270}, 270, WALL, HALF, BAR), 0.65));
+	check("A1 at the left toggle: front 0.65 in from it", near(gapToBar({-63.5f, -9, 270}, 270, WALL, HALF, BAR), 0.65));
 	check("A1 bottom toggle: front 0.35 in from it", near(gapToBar({-0.8f, -63.8f, 180}, 180, WALL, HALF, BAR), 0.35));
 	check("facing away from the toggle = 99", gapToBar({-63.5f, -9, 90}, 270, WALL, HALF, BAR) == 99);
 	check("sideways to the toggle = 99", gapToBar({-63.5f, 0, 180}, 270, WALL, HALF, BAR) == 99);
