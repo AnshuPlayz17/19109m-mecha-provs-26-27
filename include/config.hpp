@@ -137,6 +137,7 @@ constexpr int SKILLS_SPEED = 95;              // PLANNED: drive speed for the ca
 constexpr double SCORE_CLEAR_IN = 1.0;        // PLANNED: lift the held piece this far above the stack before backing on
 constexpr double HELD_PIECE_BELOW_CLAW_IN = 0; // MEASURE: how far the bottom of a held piece hangs below the bottom of the claw, in
 constexpr double WALL_STACK_GRAB_IN = 0;      // MEASURE: claw height (bottom of the claw above the floor) that grabs the top cup + pin of a wall stack, in
+constexpr float ROBOT_HALF_WIDTH = 6.5, ROBOT_HALF_LENGTH = 7.25; // PLANNED: 26 x 29 holes
 constexpr int AWP_SPEED = 120;                // PLANNED: drive speed for the 15 s autos (0-127)
 constexpr int AWP_SETTLE_MS = 0;              // PLANNED: no pause before lowering in the 15 s autos
 constexpr int AWP_INTAKE_MS = 900;            // PLANNED: give up on an intake pickup after this in the 15 s autos
@@ -157,6 +158,7 @@ constexpr int TOGGLE_MIN_PROXIMITY = 100;    // 0-255: closer than this counts a
 // ============================================================================
 
 constexpr int TOGGLE_INTAKE_MS = 0;          // MEASURE: how long the intake runs to flip a toggle (ms)
+constexpr float TOGGLE_REACH_IN = 3.5;       // PLANNED: how close the robot's edge must be to a toggle for the intake to flip it
 constexpr int TOGGLE_INTAKE_POWER = 127;     // -127..127: make it negative if the toggle needs the intake run backwards
 
 // ============================================================================

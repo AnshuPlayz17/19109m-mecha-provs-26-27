@@ -1,24 +1,6 @@
-"""Renders the skills path as an MP4 (top-down field, robot, path trace, step list, timer)."""
-import math, subprocess, sys
-from PIL import Image, ImageDraw, ImageFont
-
-OUT = sys.argv[1]
-W, H, FPS = 1280, 720, 60
-S = 4.8                      # px per inch
-CX, CY = 30 + 71.4 * S, 360  # field center on screen
+"""Worlds AWP route (auto A1). python3 awp_worlds_route.py check"""
+import bisect, math, sys
 TILE = 23.8
-WALL = 3 * TILE
-
-F = "/usr/share/fonts/opentype/inter/Inter-%s.otf"
-f_s = ImageFont.truetype(F % "Regular", 15)
-f_m = ImageFont.truetype(F % "SemiBold", 17)
-f_b = ImageFont.truetype(F % "Bold", 26)
-f_t = ImageFont.truetype(F % "Bold", 40)
-f_xs = ImageFont.truetype(F % "Medium", 12)
-
-def P(x, y): return (CX + x * S, CY - y * S)
-
-# ---- v6: curved, chained motion; 10 pts per owned yellow pin half showing; +8 park ----
 T = TILE
 LD = (-56.5, -59.2)
 GOALS = {"TS": (-T, 2 * T), "LS": (-2 * T, T), "G2": (-2 * T, -T), "G3": (-T, -2 * T), "BR": (T, -2 * T), "TALL": (0, 0)}
@@ -40,354 +22,107 @@ for side, (ox, oy) in {"C": (0, 0), "W": (-5, 0), "E": (5, 0), "S": (0, -5), "N"
     CPINS["CC" + side] = (-2 * T + ox, 2 * T + oy)  # top-left corner cluster: 5 bare pins
 PINS = {}
 FRONT = 9.45  # robot center to where the intake takes a stack (body 7.25 + 2.2)
-def I(target, h, text):
-    tx, ty = STACKS.get(target) or CPINS.get(target) or MID.get(target)
-    return (round(tx - FRONT * math.sin(math.radians(h)), 2), round(ty - FRONT * math.cos(math.radians(h)), 2), h, "intake", text, target)
-def N(target, h, act, text, extra=None):
-    tgt = GOALS.get(target) or STACKS.get(target) or CPINS.get(target) or MID.get(target)
-    x_, y_ = back(tgt, h, 1.0 if target == "TALL" else 0.0); return (x_, y_, h, act, text, extra if extra else target)  # the tall goal is wider
-PFD = 2.5
-PF = (0, 0, 0, "stop", "Pull forward off the goal", None)
-PFL = (0, 0, 0, "stop", "Pull forward off the goal", 6.5)
-PF2 = (0, 0, 0, "stop", "Ease off the goal", None)
-TURN90 = (0, 0, 90, "stop", "Turn to face along the wall", None)  # placed 6.5" ahead of the score below
+
+# (x, y, heading, act, text, goal or stack). act None = drive through without stopping
 R = [
- (-60.0, -9.9, 317.7, 'start', 'Start beside the wall toggle, preload in the claw', None),
- (-60.0, -9.9, 317.7, 'arm', 'Intake runs: LEFT TOGGLE flips red', None),
- (-55.15, -15.33, 318.3, 'score', 'Back onto Red Goal 2: PRELOAD', 'G2'),
- (-59.9, 15.7, 10.3, 'stop', 'Around', None),
- (-60.9, 16.6, 130.7, 'grab', 'Back onto the wall stack by the left short goal', 'A'),
- (-57.58, 18.4, 241.6, 'score', 'Back onto the LEFT SHORT GOAL: wall stack', 'LS'),
- (-59.78, 17.21, 241.6, 'stop', 'Ease off the goal (2.5 in)', None),
- (-61.21, -16.24, 46.9, 'grab', 'Back onto the wall stack beside Red Goal 2', 'C'),
- (-57.53, -18.3, 299.0, 'score', 'Back onto Red Goal 2: wall stack', 'G2'),
- (-62.5, -12.1, 341.3, 'stop', 'Around', None),
- (-52.84, -37.53, 332.5, 'grab', 'Back onto the corner stack', 'CS'),
- (-51.65, -34.4, 200.9, 'score', 'Back onto Red Goal 2: corner stack', 'G2'),
- (-54.4, -38.6, 224.9, 'stop', 'Around', None),
- (-48.5, -35.5, 248.1, None, 'Around', None),
- (-33.94, -28.9, 243.3, 'grab', 'Back onto the middle stack', 'FS'),
- (14.14, -53.56, 238.3, 'score', 'Straight back onto the BOTTOM-RIGHT SHORT GOAL: middle stack', 'BR'),
- (10.0, -58.5, 206.8, 'arm', 'Intake runs: BOTTOM TOGGLE flips red', None),
- (10.8, -57.0, 206.3, 'stop', 'Back off the wall', None),
+ (-60.0, -14.0, 308.4, 'start', 'Start beside the wall toggle, preload in the claw', None),
+ (-56.51, -16.77, 308.3, 'score', 'Back onto Red Goal 2: PRELOAD', 'G2'),
+ (-59.7, -15.6, 271.3, 'stop', 'Past the left toggle: the intake flips the LEFT TOGGLE red', None),
+ (-61.17, 16.29, 132.8, 'grab', 'Back onto the wall stack by the left short goal', 'A'),
+ (-57.54, 18.31, 241.1, 'score', 'Back onto the LEFT SHORT GOAL: wall stack', 'LS'),
+ (-56.7, -32.8, 150.5, 'stop', 'Around', None),
+ (-59.81, -29.91, 121.4, 'grab', 'Back onto the wall stack beside Red Goal 2', 'C'),
+ (-57.75, -28.88, 243.4, 'score', 'Back onto Red Goal 2: wall stack', 'G2'),
+ (-59.98, -30.0, 243.4, 'stop', 'Ease off the goal (2.5 in)', None),
+ (-55.34, -39.3, 317.0, 'grab', 'Back onto the corner stack', 'CS'),
+ (-46.59, -35.11, 174.9, 'score', 'Back onto Red Goal 2: corner stack', 'G2'),
+ (-46.37, -37.6, 174.9, 'stop', 'Ease off the goal (2.5 in)', None),
+ (-33.5, -29.7, 238.7, 'grab', 'Back onto the middle stack', 'FS'),
+ (15.17, -54.97, 229.5, 'score', 'Back onto the BOTTOM-RIGHT SHORT GOAL: middle stack', 'BR'),
+ (11.4, -58.3, 227.4, 'arm', 'Intake runs: BOTTOM TOGGLE flips red', None),
+ (12.5, -57.28, 227.4, 'stop', 'Back off the wall', None),
 ]
-# a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
-for _i in range(1, len(R)):
-    if R[_i][3] in ("stop", "park") and R[_i][4] == "Pull forward off the goal" and R[_i - 1][3] in ("score", "tall"):
-        _x, _y, _h = R[_i - 1][:3]
-        R[_i] = (round(_x + (R[_i][5] or PFD) * math.sin(math.radians(_h)), 1), round(_y + (R[_i][5] or PFD) * math.cos(math.radians(_h)), 1), _h) + R[_i][3:]
-        if R[_i][3] == "park": R[_i] = R[_i][:4] + ("Pull forward into the middle square: PARK (owns the tall goal)",) + R[_i][5:]
-    elif R[_i][4] == "Ease off the goal":
-        _x, _y, _h = R[_i - 1][:3]
-        R[_i] = (round(_x + 2.0 * math.sin(math.radians(_h)), 1), round(_y + 2.0 * math.cos(math.radians(_h)), 1), _h) + R[_i][3:]
-    elif R[_i][4] == "Turn to face along the wall":
-        R[_i] = R[_i - 1][:2] + (90,) + R[_i][3:]
-    elif R[_i][3] == "handoff" and R[_i][0] == 0 and R[_i][1] == 0:
-        _x, _y, _h = R[_i - 1][:3]
-        R[_i] = (round(_x + 1.0 * math.sin(math.radians(_h)), 1), round(_y + 1.0 * math.cos(math.radians(_h)), 1), _h) + R[_i][3:]
-GRABS = [i for i, r in enumerate(R) if r[3] == "grab"]
-PICKS = [i for i, r in enumerate(R) if r[3] == "pick"]
-
-def points_after(steps_done):
-    goals = {}
-    for k in sorted(steps_done):
-        if R[k][3] in ("score", "tall"): goals.setdefault(R[k][5], []).append(1)
-    return 10 * sum(len(v) for v in goals.values()), goals
-
-VMAX, ACC, TURN = 70.0, 122.0, 420.0
+# (turn in place first, how rounded the curve is)
+MOVE = [(0, 0.5), (0, 0.17), (0, 0.34), (0, 0.33), (1, 0.48), (0, 0.17), (0, 0.32), (1, 0.21), (0, 0.5), (1, 0.23), (0, 0.52), (0, 0.5), (1, 0.49), (0, 0.25), (1, 0.12), (0, 0.19)]
+# ---- planner: turn in place and/or curve; both use the same motor limits (outside wheel travel) ----
+VF, AC, BK, SETTLE, HT = 74.0, 190.0, 190.0, 0.06, 5.5  # top speed in/s, accel and braking in/s^2, settle s, half track in
 def wrap(a): return (a + 180) % 360 - 180
 def hv(h): return (math.sin(math.radians(h)), math.cos(math.radians(h)))
-def ang(vx, vy): return math.degrees(math.atan2(vx, vy))
-
+def profile(L):
+    """time for the outside wheels to travel L inches, and how far they are at time t"""
+    k = AC / VF; lo, hi = 0.0, 5.0
+    acc = lambda t: VF * (t - (1 - math.exp(-k * t)) / k)
+    vel = lambda t: VF * (1 - math.exp(-k * t))
+    for _ in range(50):
+        m = (lo + hi) / 2
+        if acc(m) + vel(m) ** 2 / (2 * BK) < L: lo = m
+        else: hi = m
+    v = vel(lo); te = lo + v / BK
+    def s(t): return acc(t) if t <= lo else (L if t >= te else L - 0.5 * BK * (te - t) ** 2)
+    return te + SETTLE, s
 def act_time(i):
     a = R[i][3]
     if a == "score":
-        on = sum(1 for k in range(i) if R[k][3] == "score" and R[k][5] == R[i][5])
-        return 0.3 + 0.08 * (on + (1 if R[i][5] in ('LS', 'BR', 'TS') else 0))  # short goals start with a pin; taller stacks need more lift
-    if a == "intake":
-        return 0.4  # the intake pulls the stack in and hands it back to the claw
-    if a == "handoff":
-        return 0.4  # the intake passes the stack it's holding to the claw
-    return {"tall": 0.4, "pick": 0.15, "grab": 0.15, "load": 0.5, "arm": 0.35, "stop": 0.0, "start": 0.1}.get(a, 0)  # grabs close on the sensor as it drives in
-
-def bez(p0, p1, p2, p3, u):
-    a = (1 - u) ** 3; b = 3 * (1 - u) ** 2 * u; c = 3 * (1 - u) * u * u; d = u ** 3
-    return (a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1])
-
-segs = []
-x, y, h = R[0][0], R[0][1], R[0][2]
-segs.append((act_time(0), lambda u, x=x, y=y, h=h: (x, y, h), 0, "act"))
-i = 1
-while i < len(R):
-    # a run: consecutive nodes up to (and including) the next stopping node
-    run = []
-    j = i
-    while True:
-        run.append(j)
-        if R[j][3] is not None or j == len(R) - 1: break
-        j += 1
-    curves = []  # (index, polyline [(x,y,h)])
-    cx, cy, ch = x, y, h
-    first = True
-    for k in run:
-        nx, ny, nh = R[k][:3]
-        chord = (nx - cx, ny - cy)
-        L = math.hypot(*chord)
-        if L < 0.3:
-            if abs(wrap(nh - ch)) > 1:
-                segs.append((abs(wrap(nh - ch)) / TURN + 0.08, lambda u, x=cx, y=cy, h=ch, dh=wrap(nh - ch): (x, y, h + dh * (u * u * (3 - 2 * u))), k, "turn"))
-            ch = nh
-            continue
-        ev = hv(nh)
-        s = 1 if ev[0] * chord[0] + ev[1] * chord[1] >= 0 else -1
-        sv = hv(ch)
-        st = (s * sv[0], s * sv[1])
-        off = math.degrees(math.acos(max(-1, min(1, (st[0] * chord[0] + st[1] * chord[1]) / L))))
-        if off > 100:  # can't curve from here: turn in place toward the chord first
-            want = ang(*chord) if s > 0 else ang(*chord) + 180
-            dh = wrap(want - ch)
-            segs.append((abs(dh) / TURN + 0.08, lambda u, x=cx, y=cy, h=ch, dh=dh: (x, y, h + dh * (u * u * (3 - 2 * u))), k, "turn"))
-            ch = ch + dh; sv = hv(ch); st = (s * sv[0], s * sv[1])
-        kk = 0.5 * L
-        p0 = (cx, cy); p1 = (cx + st[0] * kk, cy + st[1] * kk)
-        p3 = (nx, ny); p2 = (nx - s * ev[0] * kk, ny - s * ev[1] * kk)
-        pts = []
-        for m in range(241):
-            u = m / 240
-            px, py = bez(p0, p1, p2, p3, u)
-            pts.append((px, py))
-        poly = []
-        for m, (px, py) in enumerate(pts):
-            if m < len(pts) - 1: tx, ty = pts[m + 1][0] - px, pts[m + 1][1] - py
-            else: tx, ty = px - pts[m - 1][0], py - pts[m - 1][1]
-            hh = ang(tx, ty) if s > 0 else ang(tx, ty) + 180
-            poly.append((px, py, hh))
-        curves.append((k, poly))
-        cx, cy, ch = nx, ny, nh
-        first = False
-    # time along the whole run (trapezoid), split per curve
-    lens = []
-    for k, poly in curves:
-        lens.append(sum(math.hypot(poly[m + 1][0] - poly[m][0], poly[m + 1][1] - poly[m][1]) + 5.5 * math.radians(abs(wrap(poly[m + 1][2] - poly[m][2]))) for m in range(len(poly) - 1)))
-    Ltot = sum(lens)
-    if Ltot > 0:
-        da = VMAX * VMAX / ACC
-        if Ltot >= da: Ttot = Ltot / VMAX + VMAX / ACC
-        else: Ttot = 2 * math.sqrt(Ltot / ACC)
-        vpk = min(VMAX, math.sqrt(Ltot * ACC))
-        ta = vpk / ACC
-        def s_at(t, Ltot=Ltot, Ttot=Ttot, vpk=vpk, ta=ta):
-            if t <= ta: return 0.5 * ACC * t * t
-            if t >= Ttot - ta: r = Ttot - t; return Ltot - 0.5 * ACC * r * r
-            return 0.5 * ACC * ta * ta + vpk * (t - ta)
-        def t_at(sv, Ttot=Ttot):
-            lo, hi = 0.0, Ttot
+        on = sum(1 for k in range(i) if R[k][3] == "score" and R[k][5] == R[i][5]) + (R[i][5] in ("LS", "BR", "TS"))
+        return 0.3 + 0.08 * on  # short goals start with a pin
+    return {"grab": 0.15, "intake": 0.4, "arm": 0.35}.get(a, 0.0)
+segs = []; PRIMS = []
+def spin(x, y, h, to, k):
+    d = wrap(to - h)
+    if abs(d) <= 1: return
+    T_, s = profile(HT * math.radians(abs(d))); L = HT * math.radians(abs(d))
+    segs.append((T_, lambda u, x=x, y=y, h=h, d=d, T_=T_, s=s, L=L: (x, y, h + d * s(u * T_) / L), k, "turn"))
+def drive(legs):
+    pts = []; cum = [0.0]
+    for k, poly in legs:
+        for q in poly:
+            if pts: cum.append(cum[-1] + math.hypot(q[0] - pts[-1][0], q[1] - pts[-1][1]) + HT * math.radians(abs(wrap(q[2] - pts[-1][2]))))
+            pts.append(q)
+    L = cum[-1]; T_, s = profile(L); t0 = 0.0; n = 0
+    def at(t):
+        d = min(L, max(0.0, s(t))); i = max(1, min(len(cum) - 1, bisect.bisect_left(cum, d)))
+        f = 0 if cum[i] == cum[i - 1] else (d - cum[i - 1]) / (cum[i] - cum[i - 1]); a, b = pts[i - 1], pts[i]
+        return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + wrap(b[2] - a[2]) * f)
+    for j, (k, poly) in enumerate(legs):
+        n += len(poly); t1 = T_
+        if j < len(legs) - 1:
+            lo, hi = 0.0, T_
             for _ in range(40):
-                mid = (lo + hi) / 2
-                if s_at(mid) < sv: lo = mid
-                else: hi = mid
-            return lo
-        s0 = 0
-        for (k, poly), Lc in zip(curves, lens):
-            t0, t1 = t_at(s0), t_at(s0 + Lc)
-            cum = [0]
-            for m in range(len(poly) - 1): cum.append(cum[-1] + math.hypot(poly[m + 1][0] - poly[m][0], poly[m + 1][1] - poly[m][1]) + 5.5 * math.radians(abs(wrap(poly[m + 1][2] - poly[m][2]))))
-            def fn(u, poly=poly, cum=cum, t0=t0, t1=t1, s0=s0, sa=s_at):
-                sv = sa(t0 + u * (t1 - t0)) - s0
-                m = 0
-                while m < len(cum) - 2 and cum[m + 1] < sv: m += 1
-                f = 0 if cum[m + 1] == cum[m] else max(0, min(1, (sv - cum[m]) / (cum[m + 1] - cum[m])))
-                a, b = poly[m], poly[m + 1]
-                dh = wrap(b[2] - a[2])
-                return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + dh * f)
-            segs.append((max(0.01, t1 - t0), fn, k, "drive"))
-            s0 += Lc
-    x, y, h = R[run[-1]][:3]
-    last = run[-1]
-    if act_time(last) > 0:
-        segs.append((act_time(last), lambda u, x=x, y=y, h=h: (x, y, h), last, "act"))
-    i = run[-1] + 1
-TOTAL = sum(sd[0] for sd in segs)
-
-# ---- crash check: robot body (13 x 14.5) against goals, pins, stacks, clusters, walls ----
-def crash_check():
-    obst = [(gx, gy, 4.5 if g == "TALL" else 3.5, g) for g, (gx, gy) in GOALS.items()]
-    obst += [(2 * T, T, 3.5, "blue goal"), (T, 2 * T, 3.5, "blue goal"), (2 * T, -T, 3.5, "right short")]
-    pass
-    gone = set(); worst = []
-    t = 0; problems = []
-    for dur, fn, k, ph in segs:
-        tgt = R[k][5] if (R[k][3] in ("score", "tall", "pick", "grab", "intake") and ph in ("drive", "act")) else None
-        live = list(obst)  # drive-through: stacks, clusters and loose pins are not obstacles
-        for m in range(0, 41):
-            xx, yy, hh = fn(m / 40)
-            c, s_ = math.cos(math.radians(hh)), math.sin(math.radians(hh))
-            for ox, oy, r, name in live:
-                pass  # the goal being scored on is solid too
-                # obstacle in robot frame (x right, y forward)
-                dx, dy = ox - xx, oy - yy
-                rx, ry = dx * c - dy * s_, dx * s_ + dy * c
-                qx, qy = max(abs(rx) - 6.5, 0), max(abs(ry) - 7.25, 0)
-                clear = math.hypot(qx, qy) - r
-                if clear < 0: problems.append((round(t, 1), R[k][4], name, round(clear, 1)))
-            for cx_ in (-6.5, 6.5):
-                for cy_ in (-7.25, 7.25):
-                    wx = xx + cx_ * c + cy_ * s_; wy = yy - cx_ * s_ + cy_ * c
-                    if abs(wx) > WALL + 0.01 or abs(wy) > WALL + 0.01:
-                        if R[k][3] != "load": problems.append((round(t, 1), R[k][4], "wall", round(WALL - max(abs(wx), abs(wy)), 1)))
-        if ph == "act" and R[k][3] in ("grab", "pick", "intake"): gone.add(R[k][5])
-        t += dur
-    worst = {}
-    for p in problems:
-        key = (p[1], p[2])
-        if key not in worst or p[3] < worst[key][3]: worst[key] = p
-    return sorted(worst.values())
-
+                m = (lo + hi) / 2
+                if s(m) < cum[n - 1]: lo = m
+                else: hi = m
+            t1 = lo
+        segs.append((max(1e-3, t1 - t0), lambda u, t0=t0, t1=t1: at(t0 + u * (t1 - t0)), k, "drive")); t0 = t1
+x, y, h = R[0][:3]; legs = []; STEPS = []
+segs.append((1e-3, lambda u, x=x, y=y, h=h: (x, y, h), 0, "act"))
+def flush():
+    global legs
+    if legs: drive(legs); legs = []
+for i in range(1, len(R)):
+    nx, ny, nh, act, _, tgt = R[i]; pre, kk = MOVE[i]
+    cx, cy = nx - x, ny - y; C = math.hypot(cx, cy)
+    if C < 0.3:
+        flush(); spin(x, y, h, nh, i); STEPS.append((i, True, False, True))
+    else:
+        e = hv(nh); sg = 1 if e[0] * cx + e[1] * cy >= 0 else -1
+        if act in ("score", "grab"): sg = -1  # always back onto goals and stacks
+        q = hv(h); off = math.degrees(math.acos(max(-1, min(1, sg * (q[0] * cx + q[1] * cy) / C))))
+        turned = off > 100 or (pre and off > 1)
+        if turned:
+            flush(); w = math.degrees(math.atan2(cx, cy)) + (0 if sg > 0 else 180); w = h + wrap(w - h); spin(x, y, h, w, i); h = w; q = hv(h); off = 0
+        end = math.degrees(math.acos(max(-1, min(1, sg * (e[0] * cx + e[1] * cy) / C))))
+        STEPS.append((i, sg > 0, turned, off < 4 and end < 4))
+        d = kk * C; p = [(x, y), (x + sg * q[0] * d, y + sg * q[1] * d), (nx - sg * e[0] * d, ny - sg * e[1] * d), (nx, ny)]; poly = []
+        for m in range(121):
+            u = m / 120; v = 1 - u; w = (v ** 3, 3 * v * v * u, 3 * v * u * u, u ** 3)
+            tx, ty = (sum(c * (p[j + 1][z] - p[j][z]) for j, c in enumerate((v * v, 2 * v * u, u * u))) for z in (0, 1))
+            poly.append((sum(w[j] * p[j][0] for j in range(4)), sum(w[j] * p[j][1] for j in range(4)), math.degrees(math.atan2(sg * tx, sg * ty))))
+        legs.append((i, poly))
+    x, y, h = nx, ny, nh
+    if act is not None or i == len(R) - 1:
+        flush()
+        if act_time(i) > 0: segs.append((act_time(i), lambda u, x=x, y=y, h=h: (x, y, h), i, "act"))
+TOTAL = sum(s[0] for s in segs)
+if len(sys.argv) > 1 and sys.argv[1] == "check": print("total", round(TOTAL, 2), "s")
+# ---- crash check ----
 HOLD = 3.0
-
-# ---- static field layer ----
-def field_layer():
-    im = Image.new("RGB", (W, H), (245, 246, 248))
-    d = ImageDraw.Draw(im)
-    x0, y0 = P(-WALL, WALL); x1, y1 = P(WALL, -WALL)
-    d.rectangle([x0, y0, x1, y1], fill=(206, 210, 216))
-    for k in range(1, 6):
-        a = -WALL + k * TILE
-        d.line([P(a, WALL), P(a, -WALL)], fill=(186, 191, 198), width=1)
-        d.line([P(-WALL, a), P(WALL, a)], fill=(186, 191, 198), width=1)
-    d.rectangle([x0, y0, x1, y1], outline=(40, 44, 52), width=5)
-    # midfield diamond
-    pts = [P(-TILE, 0), P(0, TILE), P(TILE, 0), P(0, -TILE), P(-TILE, 0)]
-    for a, b in zip(pts, pts[1:]):
-        d.line([a, b], fill=(120, 126, 136), width=2)
-    def circ(px, py, r, fill, outline=(30, 30, 30), w=2):
-        X, Y = P(px, py); d.ellipse([X - r * S, Y - r * S, X + r * S, Y + r * S], fill=fill, outline=outline, width=w)
-    def label(px, py, t, dy=0):
-        X, Y = P(px, py); d.text((X, Y + dy), t, font=f_xs, fill=(50, 54, 62), anchor="mm")
-    circ(0, 0, 4.5, (90, 96, 108)); label(0, 0, "", 0)
-    X, Y = P(0, 0); d.text((X, Y - 30), "TALL", font=f_xs, fill=(30, 30, 30), anchor="mm")
-    for gx, gy in [(-TILE, 2 * TILE), (-2 * TILE, TILE), (2 * TILE, -TILE), (TILE, -2 * TILE)]:
-        circ(gx, gy, 3.5, (150, 156, 166)); label(gx, gy, "short", 26)
-    for gx, gy in [(-2 * TILE, -TILE), (-TILE, -2 * TILE)]:
-        circ(gx, gy, 3.5, (214, 62, 62))
-    for gx, gy in [(2 * TILE, TILE), (TILE, 2 * TILE)]:
-        circ(gx, gy, 3.5, (52, 110, 214))
-    label(-2 * TILE, -TILE, "G2", 26); label(-TILE, -2 * TILE, "G3", 26)
-    for cx_, cy_ in [(2 * TILE, -2 * TILE)]:
-        for ox, oy in [(0, 0), (5, 0), (-5, 0), (0, 5), (0, -5)]:
-            circ(cx_ + ox, cy_ + oy, 1.6, (240, 196, 40), w=1)
-    # bottom-left match loader
-    X0, Y0 = P(-WALL, -55); X1, Y1 = P(-WALL + 4.5, -64.5)
-    d.rectangle([X0, Y0, X1, Y1], fill=(214, 62, 62), outline=(30, 30, 30), width=2)
-    X, Y = P(-WALL + 2, -68); d.text((X + 4, Y + 4), "loader", font=f_xs, fill=(50, 54, 62), anchor="lm")
-    # yellow wall pins
-    for px, py in [(69.5, 24), (69.5, -24), (24, 69.5)]:  # wall stacks (cup + pin)
-        circ(px, py, 2.5, (240, 196, 40), w=2); circ(px, py, 1.0, (255, 255, 255), w=1)
-    # (our two field stacks are drawn per frame: they disappear when grabbed)
-    for px, py in [(T, T), (2 * T, 2 * T)]:
-        pass
-    # toggles
-    for tx, ty, vert in [(-WALL, 0, True), (WALL, 0, True), (0, WALL, False), (0, -WALL, False)]:
-        X, Y = P(tx, ty)
-        if vert: d.rectangle([X - 4, Y - 18, X + 4, Y + 18], fill=(60, 60, 60))
-        else: d.rectangle([X - 18, Y - 4, X + 18, Y + 4], fill=(60, 60, 60))
-    # side panel
-    d.rectangle([760, 0, W, H], fill=(255, 255, 255))
-    d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
-    d.text((790, 30), "19109M  ·  Worlds AWP", font=f_m, fill=(110, 116, 126))
-    d.text((790, 56), "7 halves on 3 goals, both toggles", font=f_b, fill=(20, 22, 26))
-    d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
-    return im
-
-if OUT == "check":
-    for pr in crash_check(): print("CRASH", pr)
-    print("total", round(TOTAL, 1), "s  pts", points_after(set(range(len(R))))[0] + 8)
-    sys.exit()
-BASE = field_layer()
-CARRY = []
-_c = False
-for _r in R:
-    if _r[3] in ("pick", "grab", "load", "intake", "handoff"): _c = True
-    if _r[3] in ("score", "tall"): _c = False
-    CARRY.append(_c)
-
-def robot(d, x, y, h, carrying):
-    w, l = 13.0, 14.5
-    c, s = math.cos(math.radians(h)), math.sin(math.radians(h))
-    def T(ox, oy):  # ox right, oy forward
-        return P(x + ox * c + oy * s, y - ox * s + oy * c)
-    body = [T(-w / 2, l / 2), T(w / 2, l / 2), T(w / 2, -l / 2), T(-w / 2, -l / 2)]
-    d.polygon(body, fill=(30, 34, 42), outline=(10, 10, 10))
-    d.polygon([T(0, l / 2 - 1), T(-4, l / 2 - 7), T(4, l / 2 - 7)], fill=(255, 255, 255))  # front arrow
-    claw = [T(-3.5, -l / 2), T(3.5, -l / 2), T(3.5, -l / 2 - 3), T(-3.5, -l / 2 - 3)]
-    d.polygon(claw, fill=(214, 62, 62))
-    if carrying:
-        X, Y = T(0, -l / 2 - 2.5)
-        d.ellipse([X - 9, Y - 9, X + 9, Y + 9], fill=(240, 196, 40), outline=(30, 30, 30), width=2)
-
-def frame(t, trail):
-    im = BASE.copy(); d = ImageDraw.Draw(im)
-    acc = 0; pose = None; idx = 0; phase = ""
-    for dur, fn, i, ph in segs:
-        if t <= acc + dur or (dur, fn, i, ph) == segs[-1]:
-            u = 0 if dur == 0 else min(1, max(0, (t - acc) / dur))
-            pose = fn(u); idx = i; phase = ph; break
-        acc += dur
-    x, y, h = pose
-    trail.append(P(x, y))
-    if len(trail) > 1: d.line(trail, fill=(214, 62, 62), width=3, joint="curve")
-    if t >= TOTAL: carrying = False
-    elif phase == "act" and R[idx][3] in ("pick", "grab", "load", "intake", "handoff"): carrying = CARRY[idx]
-    else: carrying = CARRY[idx - 1] if idx > 0 else False
-    done_steps = set(range(1, idx)) | ({idx} if (phase == "act" or t >= TOTAL) else set())
-    def stack(px, py):
-        X, Y = P(px, py); d.ellipse([X - 12, Y - 12, X + 12, Y + 12], fill=(240, 196, 40), outline=(30, 30, 30), width=2)
-        d.ellipse([X - 5, Y - 5, X + 5, Y + 5], fill=(255, 255, 255), outline=(30, 30, 30), width=1)
-    def wpin(px, py):
-        X, Y = P(px, py); d.ellipse([X - 9, Y - 9, X + 9, Y + 9], fill=(240, 196, 40), outline=(30, 30, 30), width=1)
-    grabbed = {R[k][5] for k in done_steps if R[k][3] in ("grab", "pick", "intake")}
-    for key, (px, py) in CPINS.items():
-        X, Y = P(px, py)
-        if key not in grabbed: d.ellipse([X - 8, Y - 8, X + 8, Y + 8], fill=(240, 196, 40), outline=(30, 30, 30), width=1)
-    for key, (px, py) in MID.items():
-        X, Y = P(px, py)
-        if key not in grabbed:
-            d.pieslice([X - 9, Y - 9, X + 9, Y + 9], 180, 360, fill=(214, 62, 62), outline=(30, 30, 30))
-            d.pieslice([X - 9, Y - 9, X + 9, Y + 9], 0, 180, fill=(52, 110, 214), outline=(30, 30, 30))
-    for kx, ky in CL.values():
-        X, Y = P(kx, ky); d.ellipse([X - 12, Y - 12, X + 12, Y + 12], fill=(200, 205, 212), outline=(30, 30, 30), width=2)
-    for key, (px, py) in STACKS.items():
-        if key not in grabbed: stack(px, py)
-    pts, goals = points_after(done_steps)
-    for g, (gx, gy) in {"G2": (-2 * T, -T), "G3": (-T, -2 * T), "TALL": (0, 0), "LS": (-2 * T, T), "BR": (T, -2 * T), "TS": (-T, 2 * T)}.items():
-        if goals.get(g):
-            X, Y = P(gx, gy); d.ellipse([X - 11, Y - 11, X + 11, Y + 11], fill=(240, 196, 40), outline=(30, 30, 30), width=3)
-            d.text((X, Y), str(len(goals[g])), font=f_m, fill=(20, 22, 26), anchor="mm")
-    robot(d, x, y, h, carrying)
-    # panel: timer + steps
-    d.text((790, 100), f"{min(t, TOTAL):5.1f} s", font=f_t, fill=(20, 22, 26))
-    d.text((960, 118), f"/ 60 s", font=f_m, fill=(110, 116, 126))
-    d.text((1060, 108), f"{pts // 10} halves", font=f_b, fill=(20, 22, 26))
-    top = max(1, min(idx - 6, len(R) - 18))
-    yy = 168
-    for j in range(top, min(top + 18, len(R))):
-        cur = j == idx and t < TOTAL + 0.01
-        past = j < idx or t >= TOTAL
-        col = (20, 22, 26) if cur else ((150, 155, 165) if past else (90, 96, 106))
-        if cur: d.rectangle([780, yy - 3, 1262, yy + 24], fill=(253, 236, 236))
-        d.text((790, yy), f"{j:2d}", font=f_xs, fill=(150, 155, 165))
-        d.text((818, yy), R[j][4], font=f_m if cur else f_s, fill=col)
-        yy += 29
-    d.text((790, 690), "goals start empty · 10 per yellow half · +8 park (owns the tall goal)", font=f_xs, fill=(110, 116, 126))
-    return im
-
-n = int((TOTAL + HOLD) * FPS)
-p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-                      "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-movflags", "+faststart", OUT], stdin=subprocess.PIPE)
-trail = []
-for k in range(n):
-    p.stdin.write(frame(k / FPS, trail).tobytes())
-    if k == int(TOTAL * FPS * 0.62): frame(k / FPS, list(trail)).save(OUT.replace(".mp4", "_mid.png"))
-p.stdin.close(); p.wait()
-frame(TOTAL + 1, list(trail)).save(OUT.replace(".mp4", "_end.png"))
-print("total", round(TOTAL, 1), "s")

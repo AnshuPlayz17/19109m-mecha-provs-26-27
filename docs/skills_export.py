@@ -49,7 +49,7 @@ for i, r in enumerate(R):
         else: kind = 2 if tgt in G['STACKS'] else (3 if tgt in G['MID'] else 1)
         events.append({"t": td - 0.1, "type": "pickup", "target": tgt, "kind": kind, "act": act})
         carry_keys.append((td - 0.1, kind))
-    if r[3] in (None, "arm") and "toggle flips" in r[4].lower():
+    if r[3] in (None, "arm", "stop") and ("toggle flips" in r[4].lower() or "left toggle red" in r[4].lower()):
         w = "B" if "bottom" in r[4].lower() else ("L" if "left" in r[4].lower() else "T")
         events.append({"t": td if r[3] == "arm" else t1, "type": "toggle", "which": w})
 import os
