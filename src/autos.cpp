@@ -1,5 +1,6 @@
 #include "autos.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include "robot.hpp"
@@ -63,6 +64,111 @@ void turnTest() {
 	ui::report("turn to 0: %.2f", chassis.getPose().theta);
 }
 
+bool tuneStop = false; // A was pressed
+
+struct TrialResult {
+		float time = 9, past = 99, off = 99; // s until it's there and slow, how far it went past, how far off it stopped
+};
+
+/** One tuning move, ended the way the fast autos end theirs. A 90 degree turn, or 24" straight; `out` = there, else back. */
+TrialResult tuneTrial(bool turn, bool out) {
+	if (tuneStop) return {};
+	const float size = turn ? 90 : 24;
+	auto at = [&] { return turn ? chassis.getPose().theta : chassis.getPose().y; };
+	float goal = out ? size : 0, dir = out ? 1 : -1, within = turn ? FAST_TURN_DEG : FAST_TOUCH_IN;
+	TrialResult r;
+	r.past = 0;
+	std::uint32_t start = pros::millis();
+	if (turn) chassis.turnToHeading(goal, 1500);
+	else chassis.moveToPoint(0, goal, 2000, {.forwards = out});
+	float last = at(), speed = 999;
+	while (chassis.isInMotion()) {
+		pros::delay(10);
+		if (!pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_A)) {
+			tuneStop = true;
+			chassis.cancelMotion();
+			return {};
+		}
+		float now = at();
+		speed = speed > 900 ? std::abs(now - last) * 100 : 0.5f * speed + 0.5f * std::abs(now - last) * 100;
+		last = now;
+		r.past = std::max(r.past, dir * (now - goal));
+		if (std::abs(goal - now) <= within && speed <= (turn ? FAST_TURN_END_SPEED : FAST_END_SPEED)) {
+			r.time = (pros::millis() - start) / 1000.0f;
+			break;
+		}
+	}
+	chassis.cancelMotion();
+	for (int ms = 0; ms < 250; ms += 10) { // let it stop: what it slides now counts too
+		pros::delay(10);
+		r.past = std::max(r.past, dir * (at() - goal));
+	}
+	r.off = std::abs(at() - goal);
+	return r;
+}
+
+/** Tries drive settings on the real robot: more and more damping (kD) for each strength (kP), and keeps the
+ * fastest that never goes past the target by more than a little, both ways. Then checks it 3 times. */
+void tuneOne(bool turn) {
+	const float okPast = turn ? TUNE_PAST_DEG : TUNE_PAST_IN, okOff = turn ? FAST_TURN_DEG : 1.0f;
+	auto use = [&](float p, float d) { turn ? setTurnGains(p, d) : setDriveGains(p, d); };
+	auto both = [&] { // there and back, the worse of the two
+		TrialResult a = tuneTrial(turn, true), b = tuneTrial(turn, false);
+		return TrialResult {(a.time + b.time) / 2, std::max(a.past, b.past), std::max(a.off, b.off)};
+	};
+	const float startP = turn ? ANGULAR_KP : LATERAL_KP, startD = turn ? ANGULAR_KD : LATERAL_KD;
+	const float turnP[] = {2, 3, 4}, driveP[] = {8, 11, 14}, ratio[] = {3, 5, 7, 10, 14};
+	float bestP = startP, bestD = startD, bestTime = 9;
+	for (int k = 0; k < 3; k++) {
+		float p = turn ? turnP[k] : driveP[k];
+		for (float q : ratio) {
+			use(p, p * q);
+			TrialResult r = both();
+			if (r.past > okPast || r.off > okOff || r.time > 5) continue; // needs more damping
+			if (r.time < bestTime) bestTime = r.time, bestP = p, bestD = p * q;
+			break; // more damping would only be slower
+		}
+	}
+	const char* name = turn ? "turn" : "drive";
+	if (tuneStop) {
+		use(startP, startD);
+		ui::report("%s: stopped, kept kP %.1f kD %.0f", name, startP, startD);
+		return;
+	}
+	if (bestTime > 5) {
+		use(startP, startD);
+		ui::report("%s: nothing was good enough, kept kP %.1f kD %.0f", name, startP, startD);
+		return;
+	}
+	use(bestP, bestD);
+	TrialResult worst {0, 0, 0};
+	for (int i = 0; i < 3; i++) {
+		TrialResult r = both();
+		if (tuneStop) break;
+		worst = {std::max(worst.time, r.time), std::max(worst.past, r.past), std::max(worst.off, r.off)};
+	}
+	if (tuneStop) {
+		use(startP, startD);
+		ui::report("%s: stopped, kept kP %.1f kD %.0f", name, startP, startD);
+		return;
+	}
+	ui::report("%s: kP %.1f kD %.0f, %.2f s, past %.1f, off %.1f %s", name, bestP, bestD, worst.time, worst.past, worst.off,
+	           worst.past > okPast * 1.5f || worst.off > okOff ? "NOT STEADY, run again" : "steady");
+}
+
+/** T3: finds the drive settings. Needs 3 ft free in front and room to spin. In use until the robot is
+ * switched off; send the report so they can go into config.hpp. Press A to stop. */
+void tuneTest() {
+	tuneStop = false;
+	chassis.setPose(0, 0, 0);
+	tuneOne(true);
+	if (tuneStop) return;
+	chassis.turnToHeading(0, 1000);
+	chassis.waitUntilDone();
+	chassis.setPose(0, 0, chassis.getPose().theta);
+	tuneOne(false);
+}
+
 // ============================================================================
 // Skills routes, made by the path planner (docs/skills_128_route.py, _138_, _148_).
 // Red-side field inches; the robot's heading at the end of each move. Each step:
@@ -85,6 +191,7 @@ struct Step {
 		int timeout;     // ms
 		float tx, ty, reach; // the goal / stack it touches, and how far it is from the robot's center (+ behind, - in front)
 		bool straight = false; // drive a straight line instead of a curve
+		float planned = 0; // s into the auto when this step should be done (0 = not planned)
 };
 
 const Step SKILLS_128[] = {
@@ -175,21 +282,21 @@ const Step SKILLS_138[] = {
 // Run by runFast (no waits). Never past the Autonomous Line, ends off the wall. Planned at
 // full speed: all scored and toggled at about 13.1 s.
 const Step AWP_WORLDS[] = {
-	{-56.5f, -16.8f, 308.3f, 'S', false, false, 0, 700, -47.60f, -23.80f, 11.35f, true}, // Back onto Red Goal 2: PRELOAD
-	{-62.2f, -14.0f, 273.6f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false}, // Past the left toggle: the intake flips the LEFT TOGGLE red
-	{-59.9f, 17.9f, 122.4f, 'W', false, false, -1, 1396, -69.50f, 24.00f, 11.35f, false}, // Back onto the wall stack by the left short goal
-	{-57.8f, 18.9f, 244.5f, 'S', false, true, 3, 700, -47.60f, 23.80f, 11.35f, true}, // Back onto the LEFT SHORT GOAL: wall stack
-	{-60.1f, 17.8f, 244.5f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true}, // Ease off the goal (2.5 in)
-	{-59.9f, -17.9f, 57.7f, 'W', false, true, -1, 1501, -69.50f, -24.00f, 11.35f, false}, // Back onto the wall stack beside Red Goal 2
-	{-57.9f, -18.9f, 295.4f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true}, // Back onto Red Goal 2: wall stack
-	{-60.1f, -17.9f, 295.4f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true}, // Ease off the goal (2.5 in)
-	{-54.0f, -38.2f, 325.7f, 'G', false, true, -1, 1095, -47.60f, -47.60f, 11.35f, false}, // Back onto the corner stack
-	{-52.2f, -34.2f, 203.8f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true}, // Back onto Red Goal 2: corner stack
-	{-53.2f, -36.5f, 203.8f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true}, // Ease off the goal (2.5 in)
-	{-33.3f, -30.0f, 236.9f, 'G', false, true, -1, 1085, -23.80f, -23.80f, 11.35f, false}, // Back onto the middle stack
-	{12.9f, -44.3f, 287.1f, 'S', false, true, 4, 1855, 23.80f, -47.60f, 11.35f, true}, // Back onto the BOTTOM-RIGHT SHORT GOAL: middle stack
-	{0.9f, -63.5f, 180.0f, 'H', true, false, -1, 1135, 0.00f, 0.00f, 0.00f, false}, // Intake runs: BOTTOM TOGGLE flips red
-	{0.9f, -55.0f, 180.0f, 'M', false, false, -1, 738, 0.00f, 0.00f, 0.00f, true}, // Back off the wall
+	{-56.5f, -16.8f, 308.3f, 'S', false, false, 0, 700, -47.60f, -23.80f, 11.35f, true, 0.5f}, // Back onto Red Goal 2: PRELOAD
+	{-62.2f, -14.0f, 273.6f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false, 1.0f}, // Past the left toggle: the intake flips the LEFT TOGGLE red
+	{-59.9f, 17.9f, 122.4f, 'W', false, false, -1, 1396, -69.50f, 24.00f, 11.35f, false, 2.4f}, // Back onto the wall stack by the left short goal
+	{-57.8f, 18.9f, 244.5f, 'S', false, true, 3, 700, -47.60f, 23.80f, 11.35f, true, 3.4f}, // Back onto the LEFT SHORT GOAL: wall stack
+	{-60.1f, 17.8f, 244.5f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true, 3.6f}, // Ease off the goal (2.5 in)
+	{-59.9f, -17.9f, 57.7f, 'W', false, true, -1, 1501, -69.50f, -24.00f, 11.35f, false, 5.3f}, // Back onto the wall stack beside Red Goal 2
+	{-57.9f, -18.9f, 295.4f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 6.3f}, // Back onto Red Goal 2: wall stack
+	{-60.1f, -17.9f, 295.4f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true, 6.6f}, // Ease off the goal (2.5 in)
+	{-54.0f, -38.2f, 325.7f, 'G', false, true, -1, 1095, -47.60f, -47.60f, 11.35f, false, 7.7f}, // Back onto the corner stack
+	{-52.2f, -34.2f, 203.8f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 8.8f}, // Back onto Red Goal 2: corner stack
+	{-53.2f, -36.5f, 203.8f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true, 9.1f}, // Ease off the goal (2.5 in)
+	{-33.3f, -30.0f, 236.9f, 'G', false, true, -1, 1085, -23.80f, -23.80f, 11.35f, false, 10.2f}, // Back onto the middle stack
+	{12.9f, -44.3f, 287.1f, 'S', false, true, 4, 1855, 23.80f, -47.60f, 11.35f, true, 11.9f}, // Back onto the BOTTOM-RIGHT SHORT GOAL: middle stack
+	{0.9f, -63.5f, 180.0f, 'H', true, false, -1, 1135, 0.00f, 0.00f, 0.00f, false, 13.1f}, // Intake runs: BOTTOM TOGGLE flips red
+	{0.9f, -55.0f, 180.0f, 'M', false, false, -1, 738, 0.00f, 0.00f, 0.00f, true, 13.6f}, // Back off the wall
 };
 
 const Step SKILLS_148[] = {
@@ -380,6 +487,28 @@ void turnedTo(float heading, bool beforeLongDrive = false) {
 	chassis.cancelMotion();
 }
 
+/** The claw missed: opens, pulls forward a little and backs in again, slightly deeper. True if it has it now. */
+bool grabAgain(const Step& s, int speed) {
+	float h = mh(s.heading) * M_PI / 180, x = mx(s.x), y = my(s.y);
+	clawOpen(false);
+	x += RETRY_OUT_IN * std::sin(h), y += RETRY_OUT_IN * std::cos(h);
+	clawHeightTo(s.act == 'W' ? WALL_STACK_GRAB_IN : CLAW_HEIGHT_DOWN);
+	chassis.moveToPoint(x, y, 600, {.forwards = true, .maxSpeed = static_cast<float>(speed)});
+	rollTo(x, y, FAST_TOUCH_IN, FAST_END_SPEED, [](float) {});
+	x -= (RETRY_OUT_IN + RETRY_DEEPER_IN) * std::sin(h), y -= (RETRY_OUT_IN + RETRY_DEEPER_IN) * std::cos(h);
+	chassis.moveToPoint(x, y, 700, {.forwards = false, .maxSpeed = static_cast<float>(speed)});
+	rollTo(x, y, FAST_TOUCH_IN, FAST_END_SPEED, [](float) {});
+	clawClose(true);
+	return clawHasPin();
+}
+
+/** How far (in) the held piece is from the middle of the goal, going by the odometry. */
+float aimError(const Step& s) {
+	lemlib::Pose p = chassis.getPose();
+	float h = p.theta * M_PI / 180;
+	return std::hypot(p.x - s.reach * std::sin(h) - mx(s.tx), p.y - s.reach * std::cos(h) - my(s.ty));
+}
+
 /** Fast runner for the 15 s autos: nothing settles and nothing waits unless the next move needs it. The
  * step timeouts are only a safety net for a robot that got stuck. Claw only (no 'I' or 'L' steps). */
 void runFast(const Step* steps, int count, int speed) {
@@ -387,6 +516,9 @@ void runFast(const Step* steps, int count, int speed) {
 	int onGoal[5] = {0, 0, 0, 1, 1}; // the short goals start with a pin
 	const float goalHeight[5] = {field::ALLIANCE_GOAL_HEIGHT, field::ALLIANCE_GOAL_HEIGHT, field::TALL_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT};
 	bool held = true;
+	float end = 0; // when the plan has everything done
+	for (int i = 0; i < count; i++) if (steps[i].act == 'H' || (steps[i].act == 'S' && end < steps[i].planned)) end = steps[i].planned;
+	auto seconds = [&] { return (pros::millis() - start) / 1000.0f; };
 	char times[64] = ""; // when each piece went on, for the report
 	int timesLen = 0;
 	clearResetStats();
@@ -426,14 +558,25 @@ void runFast(const Step* steps, int count, int speed) {
 		}
 		// act
 		if (score && held) {
-			cascadeWait(400); // needed: lowering before it's above the stack would knock the stack over
+			if (aimError(s) > AIM_OK_IN) { // off to the side: point the claw at the goal before letting go
+				float before = aimError(s);
+				chassis.turnToPoint(mx(s.tx), my(s.ty), 300, {.forwards = false, .maxSpeed = speed});
+				chassis.waitUntilDone();
+				ui::report("step %d: aim %.1f in off, now %.1f", i, before, aimError(s));
+			}
+			cascadeWait(1000); // needed: lowering before it's above the stack would knock the stack over
 			if (scoreFast(FAST_DROP_MS, FAST_RELEASE_MS)) pointReset(mx(s.tx), my(s.ty), s.reach);
 			onGoal[s.goal]++;
 			held = false;
 		} else if (grab) {
 			clawClose(false);
 			pros::delay(FAST_GRAB_MS);
+			for (int ms = 0; CLAW_PIN_MM > 0 && !clawHasPin() && ms < 100; ms += 10) pros::delay(10); // only if it doesn't see it yet
 			held = CLAW_PIN_MM == 0 || clawHasPin();
+			if (!held && s.planned > 0 && seconds() + RETRY_S + end - s.planned < RETRY_LATEST_S) {
+				held = grabAgain(s, speed);
+				ui::report("step %d: missed, second try %s at %.1f s", i, held ? "worked" : "missed too", seconds());
+			}
 			cascadeTo(LOAD_LIFT);
 			if (held) pointReset(mx(s.tx), my(s.ty), s.reach);
 			else ui::report("step %d: grab missed", i);
@@ -466,6 +609,7 @@ const AutoEntry AUTOS[] = {
 	{"0: Do nothing", doNothing, 0, 0, 0},
 	{"T1: Drive test 24\"", driveTest, 0, 0, 0},
 	{"T2: Turn test 90", turnTest, 0, 0, 0},
+	{"T3: Tune drive", tuneTest, 0, 0, 0},
 	// S1-S3 (skills 128 / 138 / 148) are OUT of the picker: their routes drive through Goal 2, Goal 3 and
 	// the tall goal (the planner ignored the goal being scored on). Re-plan them before putting them back.
 	{"A1: Worlds AWP", awpWorlds, -60.0f, -14.0f, 308.2f},

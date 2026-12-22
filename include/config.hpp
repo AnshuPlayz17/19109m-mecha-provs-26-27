@@ -139,6 +139,18 @@ constexpr double HELD_PIECE_BELOW_CLAW_IN = 0; // MEASURE: how far the bottom of
 constexpr double WALL_STACK_GRAB_IN = 0;      // MEASURE: claw height (bottom of the claw above the floor) that grabs the top cup + pin of a wall stack, in
 constexpr float ROBOT_HALF_WIDTH = 6.5, ROBOT_HALF_LENGTH = 7.25; // PLANNED: 26 x 29 holes
 constexpr int AWP_SPEED = 127;                // PLANNED: drive speed for the 15 s autos (0-127)
+// Drive settings (PID). Starting numbers: run T3 on the real robot and put its report's numbers here
+constexpr float LATERAL_KP = 10, LATERAL_KD = 30; // driving
+constexpr float ANGULAR_KP = 2, ANGULAR_KD = 10;  // turning
+constexpr float TUNE_PAST_IN = 0.5, TUNE_PAST_DEG = 2; // T3 only accepts settings that go past the target less than this
+
+// Not missing: second try at a grab (needs CLAW_PIN_MM), and the aim check before letting go
+constexpr float RETRY_OUT_IN = 3.5;           // PLANNED: pull forward this far, then back in
+constexpr float RETRY_DEEPER_IN = 0.8;        // PLANNED: and this much deeper than the first time
+constexpr float RETRY_S = 1.1;                // PLANNED: how long a second try takes
+constexpr float RETRY_LATEST_S = 14.7;        // only if everything still fits before this
+constexpr float AIM_OK_IN = 1.0;              // PLANNED: closer to the goal's middle than this = just score
+
 // How close (in) counts as "there" for the fast runner: it moves on right away instead of settling
 constexpr float FAST_PASS_IN = 1.0;           // PLANNED: waypoints and backing off
 constexpr float FAST_TOUCH_IN = 0.7;          // PLANNED: goals and stacks

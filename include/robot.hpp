@@ -71,6 +71,10 @@ int cascadeCurrent();
  * bottom (returns right away after opening). Gives up after `timeout` ms. Returns true if it landed. */
 bool scoreByFeel(int timeout = 2000);
 
+/** Change the drive / turn settings (kP, kD) while running, for the T3 tuning. Only while nothing is moving. */
+void setDriveGains(float kP, float kD);
+void setTurnGains(float kP, float kD);
+
 /** Fast version for the 15 s autos: lower until it lands (or `dropMs`), open the claw, and return after
  * `releaseMs` with the cascade on its way down. Always lets go. Returns true if it felt the landing. */
 bool scoreFast(int dropMs, int releaseMs);

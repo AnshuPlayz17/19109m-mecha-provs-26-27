@@ -1,5 +1,7 @@
 #include <atomic>
 #include "robot.hpp"
+
+#include <new>
 #include "config.hpp"
 #include "field.hpp"
 
@@ -104,18 +106,18 @@ lemlib::TrackingWheel horizontalWheel(&horizontalEnc, TRACK_WHEEL_DIAMETER, HORI
 lemlib::OdomSensors sensors(&verticalWheel, nullptr, &horizontalWheel, nullptr, &imu);
 
 // Starting numbers. Tune at the robot (drive 24", turn 90°, watch the overshoot).
-lemlib::ControllerSettings lateralPid(10, // kP
+lemlib::ControllerSettings lateralPid(LATERAL_KP, // kP
                                       0, // kI
-                                      30, // kD
+                                      LATERAL_KD, // kD
                                       3, // anti-windup range, in
                                       0.5, // small error range, in
                                       100, // small error timeout, ms
                                       1.5, // large error range, in
                                       400, // large error timeout, ms
                                       20); // slew
-lemlib::ControllerSettings angularPid(2, // kP
+lemlib::ControllerSettings angularPid(ANGULAR_KP, // kP
                                       0, // kI
-                                      10, // kD
+                                      ANGULAR_KD, // kD
                                       3, // anti-windup range, deg
                                       1, // small error range, deg
                                       100, // small error timeout, ms
@@ -124,6 +126,17 @@ lemlib::ControllerSettings angularPid(2, // kP
                                       0); // slew
 
 lemlib::Chassis chassis(drivetrain, lateralPid, angularPid, sensors);
+
+// LemLib's gains can't be changed, so the whole PID is rebuilt in place. Only while nothing is moving.
+void setDriveGains(float kP, float kD) {
+	chassis.lateralPID.~PID();
+	new (&chassis.lateralPID) lemlib::PID(kP, 0, kD, lateralPid.windupRange, true);
+}
+
+void setTurnGains(float kP, float kD) {
+	chassis.angularPID.~PID();
+	new (&chassis.angularPID) lemlib::PID(kP, 0, kD, angularPid.windupRange, true);
+}
 
 void calibrate() {
 	imu.reset(true);
