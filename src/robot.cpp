@@ -610,6 +610,8 @@ void robotStart() {
 	intakeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 	cascadeRot.reset_position(); // the cascade starts all the way down
 	for (pros::Optical* o : {&optical1, &optical2, &intakeOptical}) o->set_led_pwm(100);
+	optical1.set_integration_time(20); // fast, so the auto stops at a toggle right when it turns our color
+	optical2.set_integration_time(20);
 	intakeOptical.set_integration_time(10); // fast, pieces go past quickly
 	pros::Task cascadeLoop(cascadeTask, "cascade");
 	pros::Task stackLoop(stackTask, "stack reader");

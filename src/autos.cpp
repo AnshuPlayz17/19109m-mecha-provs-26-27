@@ -436,22 +436,33 @@ float toggleGap(bool leftToggle) {
 	return std::abs(along) < 13 ? ahead - ROBOT_HALF_LENGTH : 99;
 }
 
-std::atomic<int> toggleMsLeft {0}; // how much longer the intake still has to run beside the toggle
+std::atomic<bool> toggleDone {false}; // the opticals saw our color on the toggle
 std::atomic<int> toggleRun {0}; // counts up to end the toggle task that's running
 
-/** Flips a toggle without stopping: in the background, runs the intake only while the robot is beside it
- * with its front to it (within TOGGLE_REACH_IN), until that adds up to TOGGLE_INTAKE_MS. */
+/** Whether the toggle in front shows our color: at least one optical sees it and neither sees the other alliance's. */
+bool toggleShowsOurs() {
+	ToggleColor theirs = isRed ? ToggleColor::BLUE : ToggleColor::RED;
+	return (toggleIsOurs(Side::ONE) || toggleIsOurs(Side::TWO)) && toggleColor(Side::ONE) != theirs && toggleColor(Side::TWO) != theirs;
+}
+
+/** Flips a toggle in the background: runs the intake while the robot's front is at it (within TOGGLE_REACH_IN)
+ * until the opticals see our color on it for TOGGLE_SEEN_MS. Only looks while at the toggle, so nothing else
+ * in our color can end it early. */
 void toggleBeside(bool leftToggle) {
 	int run = ++toggleRun;
-	toggleMsLeft = TOGGLE_INTAKE_MS;
+	toggleDone = false;
 	pros::Task([run, leftToggle] {
-		while (toggleMsLeft > 0 && run == toggleRun) {
+		int seen = 0;
+		while (seen < TOGGLE_SEEN_MS && run == toggleRun) {
 			bool near = toggleGap(leftToggle) <= TOGGLE_REACH_IN;
 			intake(near ? TOGGLE_INTAKE_POWER : 0);
-			if (near) toggleMsLeft -= 10;
+			seen = near && toggleShowsOurs() ? seen + 10 : 0;
 			pros::delay(10);
 		}
-		if (run == toggleRun) intake(0);
+		if (run == toggleRun) {
+			toggleDone = true;
+			intake(0);
+		}
 	}, "toggle");
 }
 
@@ -589,7 +600,7 @@ void runFast(const Step* steps, int count, int speed) {
 			while (pros::millis() - closedAt < static_cast<std::uint32_t>(FAST_GRAB_MS)) pros::delay(5);
 			for (int ms = 0; CLAW_PIN_MM > 0 && !clawHasPin() && ms < 100; ms += 10) pros::delay(10); // only if it doesn't see it yet
 			held = CLAW_PIN_MM == 0 || clawHasPin();
-			if (!held && s.planned > 0 && seconds() + RETRY_S + end - s.planned < RETRY_LATEST_S) {
+			if (!held && s.planned > 0 && seconds() + RETRY_S + end - s.planned < AUTO_LATEST_S) {
 				held = grabAgain(s, speed);
 				ui::report("step %d: missed, second try %s at %.1f s", i, held ? "worked" : "missed too", seconds());
 			}
@@ -599,12 +610,18 @@ void runFast(const Step* steps, int count, int speed) {
 		} else if (s.act == 'H') {
 			std::uint32_t t = pros::millis();
 			chassis.tank(25, 25); // keep a light push into the toggle
-			while (toggleMsLeft > 0 && pros::millis() - t < 600) pros::delay(10); // needed: until it has flipped
+			// needed: until the opticals see our color. If they never do, it gives up in time to still finish the
+			// rest (the spare time is shared between the toggles that are left)
+			int toggles = 0;
+			for (int k = i; k < count; k++) toggles += steps[k].act == 'H';
+			float spare = (AUTO_LATEST_S - (end - s.planned) - seconds()) / toggles;
+			std::uint32_t most = static_cast<std::uint32_t>(std::max(TOGGLE_MIN_WAIT_S, spare) * 1000);
+			while (!toggleDone && pros::millis() - t < most) pros::delay(10);
 			chassis.tank(0, 0);
 			const char* which = s.x < s.y ? "left" : "bottom";
-			if (TOGGLE_INTAKE_MS <= 0) ui::report("%s toggle: TOGGLE_INTAKE_MS not set, intake did not run", which);
-			else if (toggleMsLeft > 0) ui::report("%s toggle: %d ms short", which, toggleMsLeft.load());
-			else ui::report("%s toggle done at %.2f s", which, seconds());
+			if (toggleDone) ui::report("%s toggle ours at %.2f s", which, seconds());
+			else ui::report("%s toggle: color NOT seen in %.1f s, hue %.0f / %.0f, near %d / %d", which, most / 1000.0, toggleHue(Side::ONE),
+			                toggleHue(Side::TWO), static_cast<int>(optical1.get_proximity()), static_cast<int>(optical2.get_proximity()));
 			nextToggle(i + 1);
 		}
 		if (score && timesLen < static_cast<int>(sizeof times) - 8) timesLen += std::snprintf(times + timesLen, sizeof times - timesLen, " %.1f", (pros::millis() - start) / 1000.0);

@@ -153,7 +153,7 @@ constexpr float TUNE_PAST_IN = 0.5, TUNE_PAST_DEG = 2; // T3 only accepts settin
 constexpr float RETRY_OUT_IN = 3.5;           // PLANNED: pull forward this far, then back in
 constexpr float RETRY_DEEPER_IN = 0.4;        // PLANNED: and this much deeper than the first time
 constexpr float RETRY_S = 1.1;                // PLANNED: how long a second try takes
-constexpr float RETRY_LATEST_S = 14.7;        // only if everything still fits before this
+constexpr float AUTO_LATEST_S = 14.7;         // second tries and waiting at a toggle only go on if everything still fits before this
 constexpr float AIM_OK_IN = 1.0;              // PLANNED: closer to the goal's middle than this = just score
 
 // How close (in) counts as "there" for the fast runner: it moves on right away instead of settling
@@ -196,7 +196,9 @@ constexpr double CUP_SATURATION_MAX = 0.25;  // 0-1: less colorful than this = t
 // Toggle arm: no motor of its own. Running the intake turns it.
 // ============================================================================
 
-constexpr int TOGGLE_INTAKE_MS = 0;          // MEASURE: how long the intake runs to flip a toggle (ms)
+constexpr int TOGGLE_INTAKE_MS = 0;          // MEASURE: how long the intake runs to flip a toggle (ms). Only for the Up button; the auto goes by the opticals
+constexpr int TOGGLE_SEEN_MS = 50;           // PLANNED: auto: the opticals have to see our color this long before the intake stops
+constexpr float TOGGLE_MIN_WAIT_S = 0.3;     // PLANNED: auto: wait at least this long for it, even when running late
 constexpr float TOGGLE_REACH_IN = 3.5;       // PLANNED: how close the robot's front must be to a toggle for the intake to flip it
 constexpr int TOGGLE_INTAKE_POWER = 127;     // -127..127: make it negative if the toggle needs the intake run backwards
 
