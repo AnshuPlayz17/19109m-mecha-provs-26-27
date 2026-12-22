@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:1180px;margin:auto;padding:20px 16px 48px}h1{font-size:1.5rem;margin:0}h2{font-size:1.05rem;margin:0 0 10px}
 p{margin:6px 0;color:var(--soft)}button,.pick{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;display:inline-block}
-button:hover,.pick:hover{border-color:var(--accent)}button:focus-visible,.pick:focus-within,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}a.pick{text-decoration:none}.main:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--card);font-weight:600}#code{font:inherit;width:6em;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}button:hover,.pick:hover{border-color:var(--accent)}button:focus-visible,.pick:focus-within,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pick input{position:absolute;opacity:0;width:1px;height:1px}.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0;margin-bottom:16px}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}canvas{width:100%;aspect-ratio:1;display:block;border-radius:8px}
@@ -16,6 +16,11 @@ th{color:var(--soft);font-weight:600}td:nth-child(2),th:nth-child(2){text-align:
 ul{margin:0;padding-left:20px}li{margin:6px 0}.runs{display:flex;flex-wrap:wrap;gap:8px}.runs button{border-left-width:6px}.runs button[aria-pressed=true]{background:var(--field);font-weight:600}
 input[type=range]{flex:1;min-width:140px}pre{white-space:pre-wrap;margin:0;font-size:.85rem;color:var(--soft)}[hidden]{display:none!important}body.drop{outline:4px dashed var(--accent);outline-offset:-10px}
 </style></head><body><main>
+<section class="card" id="robot" hidden>
+<p id="vexnet" class="bad" style="margin-top:0">Before a match: set the brain back to VEXnet (Settings, Radio Type).</p>
+<div class="bar" style="margin:10px 0"><button id="connect">Connect robot</button><button id="update" class="main">Get new code and upload</button><button id="cable">Upload with cable</button><a class="pick" href="https://claude.ai/code/session_01VkagLAUy8JP6b4VGhGojnH" target="_blank" rel="noopener">Open the chat</a></div>
+<p id="builds"></p><form class="bar" id="ask" hidden style="margin:10px 0"><label for="code" id="askText"></label><input id="code" autocomplete="off" inputmode="numeric" maxlength="4"><button>OK</button></form>
+<p id="say" role="status" style="color:var(--ink)"></p><progress id="part" max="1" hidden style="width:100%"></progress><pre id="log" hidden></pre></section>
 <h1>Run replay</h1><p>Run <b>python3 tools/wireless.py</b> and every auto shows up here by itself, over Bluetooth. You can also open saved files from the <b>runs</b> folder. With several runs of the same auto you also see how steady it is. Files stay on this computer.</p>
 <div class="bar"><label class="pick">Open runs<input id="file" type="file" accept=".csv,text/csv" multiple></label><button id="demo">Try an example</button><button id="clear" hidden>Clear</button><span id="msg" role="status"></span></div>
 <div id="app" hidden>
@@ -116,7 +121,20 @@ function steady(r) {
 function add(text, file) { const parts = text.split(/^(?=run,)/m).filter(t => /^p,/m.test(t)); let n = 0; for (const t of parts) { const r = parse(t, file); if (!runs.some(q => q.key === r.key)) { runs.push(r); n++; } } return [parts.length, n]; }
 // With tools/wireless.py the page gets the runs by itself; one that is still coming in waits for its last line.
 let seen = ''; async function live() { try { const text = await (await fetch('runs.csv', {cache: 'no-store'})).text(), done = text.slice(0, text.lastIndexOf('\nend,') + 1); const whole = done && done + text.slice(done.length).split('\n')[0] + '\n'; $('msg').textContent = 'New runs show up here by themselves'; if (text.indexOf('\n', done.length) >= 0 && whole !== seen) { seen = whole; if (add(whole, 'robot')[1]) { sel = runs.length - 1; time = 0; show(); } } } catch (e) { $('msg').textContent = 'tools/wireless.py is not running any more'; } setTimeout(live, 2000); }
-if (location.protocol.startsWith('http')) live();
+async function robot() {
+  try {
+    const s = await (await fetch('status', {cache: 'no-store'})).json(); $('robot').hidden = false;
+    $('connect').disabled = s.busy || s.connected; $('connect').textContent = s.connected ? 'Connected' : 'Connect robot'; $('update').disabled = s.busy || !s.connected; $('cable').disabled = s.busy;
+    $('builds').textContent = `Laptop: build ${s.here}` + (s.newest ? `. GitHub: build ${s.newest}` : '') + (s.uploaded ? `. Uploaded: build ${s.uploaded}` : '') + (s.newest > s.here ? '. New code is ready!' : '');
+    $('say').textContent = s.say; $('say').className = s.bad ? 'bad' : ''; $('log').hidden = !s.log; $('log').textContent = s.log;
+    $('part').hidden = s.part == null; $('part').value = s.part || 0; if ($('ask').hidden === !!s.question) { $('ask').hidden = !s.question; $('askText').textContent = s.question; if (s.question) $('code').focus(); }
+  } catch (e) { $('say').textContent = 'The tool is not running. Start it again: python3 tools/wireless.py'; $('say').className = 'bad'; for (const b of ['connect', 'update', 'cable']) $(b).disabled = true; }
+  setTimeout(robot, 700);
+}
+const press = (what, body = '') => fetch(what, {method: 'POST', headers: {'X-Robot': '1'}, body}).catch(() => {});
+for (const b of ['connect', 'update', 'cable']) $(b).onclick = () => press(b);
+$('ask').onsubmit = e => { e.preventDefault(); press('answer', $('code').value); $('code').value = ''; };
+if (location.protocol.startsWith('http')) { live(); robot(); }
 async function open(files) { const bad = []; for (const f of files) try {
   if (!add(await f.text(), f.name)[0]) throw 0;
 } catch (e) { bad.push(f.name); } $('msg').textContent = bad.length ? 'Not a run file: ' + bad.join(', ') : ''; sel = Math.max(0, runs.length - 1); time = 0; show(); }

@@ -134,7 +134,7 @@ Check checkSettings() {
 	return {buf, RED};
 }
 
-Check checkAir() { return {"Air: check the gauge", YELLOW}; }
+Check checkAir() { return {"Air gauge? Radio on VEXnet for matches?", YELLOW}; }
 
 Check runCheck(int i) {
 	switch (i) {

@@ -1,4 +1,4 @@
-"""Upload code and collect runs over the brain's own Bluetooth. No cables, nothing extra on the robot.
+"""One page for everything: get the newest code from GitHub, build it, upload it over the brain's own Bluetooth, see the runs.
 
     python3 tools/wireless.py        (from the project folder, in VS Code's terminal)
 
@@ -29,7 +29,7 @@ if __name__ == "__main__" and pathlib.Path(sys.prefix).resolve() != VENV.resolve
     except KeyboardInterrupt:
         sys.exit()
 
-import asyncio, http.server, threading, time, webbrowser
+import asyncio, http.server, json, queue, re, threading, time, webbrowser
 from bleak import BleakClient, BleakScanner
 from cobs import cobs
 from pros.conductor import Project
@@ -72,22 +72,22 @@ class Bluetooth(BasePort):
     def connected(self):
         return self.client is not None and self.client.is_connected
 
-    def connect(self, ask_pin):
+    def connect(self, ask):
         self.close()
         found = self.do(BleakScanner.discover(timeout=5, service_uuids=[SERVICE]))
         if not found:
             return False
         brain = found[0]
         if len(found) > 1:
-            for i, d in enumerate(found): print(f"  {i + 1}: {d.name or d.address}")
-            pick = input("More than one brain is near. Which one is yours? ").strip()
+            names = ", ".join(f"{i + 1} = {d.name or d.address}" for i, d in enumerate(found))
+            pick = ask(f"More than one brain is near. Type the number of yours: {names}").strip()
             if not pick.isdigit() or not 1 <= int(pick) <= len(found): return False
             brain = found[int(pick) - 1]
         self.client = BleakClient(brain)
         self.do(self.client.connect())
         if not self.paired() and not (self.pin and self.enter(self.pin)):
             self.do(self.client.write_gatt_char(PAIRING, b"\xff" * 4, response=False))  # the brain shows a code
-            code = ask_pin().strip()
+            code = ask("Type the 4 numbers on the brain's screen").strip()
             if len(code) != 4 or not code.isdigit() or not self.enter(bytes(int(c) for c in code)):
                 self.close()
                 raise ConnectionError("that code didn't work")
@@ -138,10 +138,12 @@ class Brain(V5Device):
         super().__init__(port)
         self.default_timeout = 2.0
         self.unanswered = 0
+        self.progress = lambda part: None
 
     def ft_initialize(self, *args, **kwargs):
         self.unanswered = 0
         answer = super().ft_initialize(*args, **kwargs)
+        self.sent, self.size = 0, max(kwargs.get("length", 1), 1)
         answer["max_packet_size"] = 2 * min(PIECE, answer["max_packet_size"] // 2 // 4 * 4)  # the PROS code halves it
         return answer
 
@@ -150,6 +152,8 @@ class Brain(V5Device):
         packet = bytes([*self._form_simple_packet(0x56), *self._form_extended_payload(0x13, data)])
         self.port.write(packet)
         self.unanswered += 1
+        self.sent += len(payload)
+        self.progress(min(1, self.sent / self.size))
         if self.unanswered >= IN_FLIGHT: self.check_answer()
 
     def check_answer(self):
@@ -184,19 +188,162 @@ class Printed:
                 with self.path.open("ab") as f: f.write(text[4:])
 
 
-def page(printed):
-    """The replay page with the runs coming in, only on this computer."""
+def build_number(text):
+    found = re.search(r"BUILD\s*=\s*(\d+)", text)
+    return int(found[1]) if found else None
+
+
+def git(*args):
+    """Runs git; never stops to ask for a password."""
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
+                          env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+
+
+class Robot:
+    """Does the jobs the page asks for, one at a time."""
+
+    def __init__(self):
+        self.printed = Printed(ROOT / "runs")
+        self.port = Bluetooth(self.printed.add)
+        self.jobs, self.answers = queue.Queue(maxsize=1), queue.Queue()
+        self.busy, self.say, self.bad, self.question, self.part = False, "", False, "", None
+        self.uploaded = self.newest = None
+        self.log = ""
+
+    def tell(self, text, bad=False, log=""):
+        print(text, flush=True)
+        self.say, self.bad, self.log = text, bad, log[-3000:]
+
+    def status(self):
+        here = build_number((ROOT / "include" / "ui.hpp").read_text(encoding="utf-8"))
+        return dict(connected=self.port.connected, busy=self.busy, say=self.say, bad=self.bad, log=self.log, question=self.question,
+                    part=self.part, here=here, newest=self.newest, uploaded=self.uploaded)
+
+    def ask(self, text):
+        while not self.answers.empty(): self.answers.get()
+        self.question = text
+        try: return self.answers.get(timeout=120)
+        except queue.Empty: raise ConnectionError("no answer was typed")
+        finally: self.question = ""
+
+    def start(self, job):
+        """False if it's still doing something else."""
+        if self.busy: return False
+        try: self.jobs.put_nowait(job)
+        except queue.Full: return False
+        return True
+
+    def work(self):
+        while True:
+            job = self.jobs.get()
+            self.busy = True
+            try: getattr(self, job)()
+            except Exception as e: self.tell(f"That didn't work: {str(e) or type(e).__name__}", bad=True)
+            self.busy, self.part = False, None
+
+    def look_for_new_code(self):
+        while True:
+            try:
+                if not self.busy and git("fetch", "--quiet").returncode == 0:
+                    self.newest = build_number(git("show", "@{u}:include/ui.hpp").stdout)
+            except Exception: pass  # no internet: try again later
+            time.sleep(20)
+
+    # the jobs
+    def connect(self):
+        self.tell("Looking for the robot...")
+        try:
+            if self.port.connect(self.ask): return self.tell("Connected.")
+        except Exception as e:
+            self.port.close()
+            return self.tell(f"Couldn't connect: {str(e) or type(e).__name__}", bad=True)
+        self.port.close()
+        self.tell("No robot found. Is the brain on, near, and Settings > Radio Type on Bluetooth?", bad=True)
+
+    def get_and_build(self):
+        self.tell("Getting the newest code...")
+        tool = pathlib.Path(__file__).read_bytes()
+        pulled = git("pull", "--ff-only")
+        if pulled.returncode != 0:
+            self.tell("Couldn't get the newest code, so nothing was uploaded.", bad=True, log=pulled.stderr or pulled.stdout)
+            return False
+        if pathlib.Path(__file__).read_bytes() != tool:
+            self.tell("This tool was updated too. Close it (Ctrl+C in the terminal), start it again, then press the button again.", bad=True)
+            return False
+        return self.build()
+
+    def build(self):
+        self.tell("Building...")
+        try: made = subprocess.run(["pros", "make"], cwd=ROOT, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        except FileNotFoundError: raise RuntimeError("the `pros` command wasn't found. Start this from VS Code's PROS terminal")
+        if made.returncode != 0: self.tell("The build didn't work, so nothing was uploaded.", bad=True, log=made.stdout + made.stderr)
+        return made.returncode == 0
+
+    def update(self):
+        if self.get_and_build(): self.upload()
+
+    def cable(self):
+        """The backup: the normal PROS upload, through the controller or a cable to the brain."""
+        if not self.get_and_build(): return
+        self.tell("Uploading over the cable...")
+        sent = subprocess.run(["pros", "upload"], cwd=ROOT, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if sent.returncode != 0:
+            return self.tell("The cable upload didn't work. Is the controller or the brain plugged in?", bad=True, log=sent.stdout + sent.stderr)
+        self.done("over the cable")
+
+    def done(self, how):
+        self.uploaded = self.status()["here"]
+        self.tell(f"Build {self.uploaded} is on the robot ({how}).")
+
+    def upload(self):
+        project = Project(str(ROOT))
+        options = dict(project.upload_options)
+        began = time.time()
+        for attempt in (1, 2):
+            self.tell("Uploading..." if attempt == 1 else "That failed. Trying once more...")
+            brain = Brain(self.port)
+            brain.progress = lambda part: setattr(self, "part", part)
+            try:
+                brain.upload_project(project, slot=int(options.get("slot", 1)) - 1, remote_name=project.name, icon="USER902x.bmp",
+                                     ide="PROS", ide_version=project.kernel, description=options.get("description", "Made with PROS"),
+                                     compress_bin=True, run_after=V5Device.FTCompleteOptions.RUN_SCREEN)
+                return self.done(f"{time.time() - began:.0f} s over Bluetooth")
+            except Exception as e:
+                problem = str(e) or type(e).__name__
+                time.sleep(1)  # let answers that are still on their way come in, then drop them
+                self.port.read()
+                if not self.port.connected: break
+        self.tell("The upload failed. Try again, or use the cable. The robot may not have a working program now.", bad=True, log=problem)
+
+
+def serve(robot):
+    """The page, only for this computer."""
     class Page(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            files = {"/": (ROOT / "tools" / "replay.html", "text/html"), "/runs.csv": (printed.path, "text/csv")}
-            if self.path not in files: return self.send_error(404)
-            file, kind = files[self.path]
-            data = file.read_bytes()
-            self.send_response(200)
+        def send(self, data, kind="application/json", code=200):
+            self.send_response(code)
             for k, v in (("Content-Type", kind + "; charset=utf-8"), ("Content-Length", len(data)), ("Cache-Control", "no-store")):
                 self.send_header(k, str(v))
             self.end_headers()
             self.wfile.write(data)
+
+        def ours(self):  # other websites must not be able to press the buttons
+            return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+
+        def do_GET(self):
+            if not self.ours(): return self.send_error(403)
+            if self.path == "/": self.send((ROOT / "tools" / "replay.html").read_bytes(), "text/html")
+            elif self.path == "/runs.csv": self.send(robot.printed.path.read_bytes(), "text/csv")
+            elif self.path == "/status": self.send(json.dumps(robot.status()).encode())
+            else: self.send_error(404)
+
+        def do_POST(self):
+            if not self.ours() or self.headers.get("X-Robot") != "1": return self.send_error(403)
+            text = self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 100)).decode("utf-8", "replace")
+            if self.path == "/answer": robot.answers.put(text)
+            elif self.path in ("/connect", "/update", "/cable"):
+                if not robot.start(self.path[1:]): return self.send(b"{}", code=409)
+            else: return self.send_error(404)
+            self.send(b"{}")
 
         def log_message(self, *a): pass
 
@@ -205,53 +352,18 @@ def page(printed):
     return f"http://127.0.0.1:{server.server_port}/"
 
 
-def upload(port):
-    if subprocess.call(["pros", "make"], cwd=ROOT) != 0:
-        return print("The build didn't work, so nothing was uploaded.")
-    project = Project(str(ROOT))
-    options = dict(project.upload_options)
-    began = time.time()
-    for attempt in (1, 2):
-        try:
-            Brain(port).upload_project(project, slot=int(options.get("slot", 1)) - 1, remote_name=project.name, icon="USER902x.bmp",
-                                       ide="PROS", ide_version=project.kernel, description=options.get("description", "Made with PROS"),
-                                       compress_bin=True, run_after=V5Device.FTCompleteOptions.RUN_SCREEN)
-            return print(f"Uploaded in {time.time() - began:.0f} s.")
-        except Exception as e:
-            print("The upload failed:", str(e) or type(e).__name__)
-            time.sleep(1)                 # let answers that are still on their way come in, then drop them
-            port.read()
-            if attempt == 1 and port.connected: print("Trying once more...")
-            else: return
-
-
-def connect(port):
-    print("Looking for the robot...")
-    try:
-        if port.connect(lambda: input("Type the 4 numbers on the brain's screen: ")): return print("Connected.")
-        print("No robot found. Is the brain on, near, and Settings > Radio Type on Bluetooth?")
-    except Exception as e:
-        print("Couldn't connect:", str(e) or type(e).__name__)
-    port.close()
-
-
 def main():
-    printed = Printed(ROOT / "runs")
-    port = Bluetooth(printed.add)
-    address = page(printed)
-    print("Runs:", address, "\nSaved in:", printed.path)
+    robot = Robot()
+    for job in (robot.work, robot.look_for_new_code): threading.Thread(target=job, daemon=True).start()
+    address = serve(robot)
+    print("Everything is on this page:", address, "\nLeave this window open. Ctrl+C stops it.")
     webbrowser.open(address)
-    connect(port)
     try:
-        while True:
-            key = input("\nEnter = build and upload, q = quit: " if port.connected else "\nEnter = connect again, q = quit: ")
-            if key.strip().lower() == "q": break
-            if port.connected: upload(port)
-            else: connect(port)
-    except (KeyboardInterrupt, EOFError):
+        while True: time.sleep(1)
+    except KeyboardInterrupt:
         pass
-    port.close()
-    print("\nBefore a match: set the brain back to VEXnet (Settings > Radio Type).")
+    robot.port.close()
+    print("\nBEFORE A MATCH: set the brain back to VEXnet (Settings > Radio Type).")
 
 
 if __name__ == "__main__":
