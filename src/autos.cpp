@@ -276,27 +276,24 @@ const Step SKILLS_138[] = {
 	{0.9f, -12.3f, 175.6f, 'T', false, false, 2, 2407, 0.00f, 0.00f, 12.35f}, // Up onto the TALL goal: load 7 (1st, bare), ends PARKED in the middle
 };
 
-// Worlds AWP (15 s auto), the team's order, claw only: 7 halves on 3 goals with 2+ each (Goal 2: 3,
-// left short: 2, bottom-right short: 2; each short goal starts with a pin). The left toggle flips while
-// driving past it, the bottom one last (straight into it, then out). Every score is a straight back-up.
-// Run by runFast (no waits). Never past the Autonomous Line, ends off the wall. Planned at
-// full speed: all scored and toggled at about 13.1 s.
+// Worlds AWP (15 s auto), claw only: 7 halves on 3 goals with 2+ each (Goal 2: 3, left short: 2,
+// bottom-right short: 2; each short goal starts with a pin). The fastest order of all of them (the search
+// is docs/awp_order_search.cpp). The robot drives head-on into each toggle ('H'). Every score is a straight
+// back-up. Run by runFast. Never past the Autonomous Line, ends off the wall. Planned: all done at 12.9 s.
 const Step AWP_WORLDS[] = {
-	{-56.5f, -16.8f, 308.3f, 'S', false, false, 0, 700, -47.60f, -23.80f, 11.35f, true, 0.5f}, // Back onto Red Goal 2: PRELOAD
-	{-62.2f, -14.0f, 273.6f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false, 1.0f}, // Past the left toggle: the intake flips the LEFT TOGGLE red
-	{-59.9f, 17.9f, 122.4f, 'W', false, false, -1, 1396, -69.50f, 24.00f, 11.35f, false, 2.4f}, // Back onto the wall stack by the left short goal
-	{-57.8f, 18.9f, 244.5f, 'S', false, true, 3, 700, -47.60f, 23.80f, 11.35f, true, 3.4f}, // Back onto the LEFT SHORT GOAL: wall stack
-	{-60.1f, 17.8f, 244.5f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true, 3.6f}, // Ease off the goal (2.5 in)
-	{-59.9f, -17.9f, 57.7f, 'W', false, true, -1, 1501, -69.50f, -24.00f, 11.35f, false, 5.3f}, // Back onto the wall stack beside Red Goal 2
-	{-57.9f, -18.9f, 295.4f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 6.3f}, // Back onto Red Goal 2: wall stack
-	{-60.1f, -17.9f, 295.4f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true, 6.6f}, // Ease off the goal (2.5 in)
-	{-54.0f, -38.2f, 325.7f, 'G', false, true, -1, 1095, -47.60f, -47.60f, 11.35f, false, 7.7f}, // Back onto the corner stack
-	{-52.2f, -34.2f, 203.8f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 8.8f}, // Back onto Red Goal 2: corner stack
-	{-53.2f, -36.5f, 203.8f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true, 9.1f}, // Ease off the goal (2.5 in)
-	{-33.3f, -30.0f, 236.9f, 'G', false, true, -1, 1085, -23.80f, -23.80f, 11.35f, false, 10.2f}, // Back onto the middle stack
-	{12.9f, -44.3f, 287.1f, 'S', false, true, 4, 1855, 23.80f, -47.60f, 11.35f, true, 11.9f}, // Back onto the BOTTOM-RIGHT SHORT GOAL: middle stack
-	{0.9f, -63.5f, 180.0f, 'H', true, false, -1, 1135, 0.00f, 0.00f, 0.00f, false, 13.1f}, // Intake runs: BOTTOM TOGGLE flips red
-	{0.9f, -55.0f, 180.0f, 'M', false, false, -1, 738, 0.00f, 0.00f, 0.00f, true, 13.6f}, // Back off the wall
+	{-55.5f, -15.6f, 316.2f, 'S', false, false, 0, 700, -47.60f, -23.80f, 11.35f, true, 0.6f}, // Back onto Red Goal 2: PRELOAD
+	{-63.4f, -10.6f, 269.6f, 'H', true, false, -1, 762, 0.00f, 0.00f, 0.00f, false, 1.4f}, // Drive into it, intake runs: LEFT TOGGLE flips red
+	{-61.3f, 16.1f, 134.0f, 'W', false, false, -1, 1250, -69.50f, 24.00f, 11.35f, false, 2.6f}, // Back onto the wall stack by the left short goal
+	{-57.5f, 18.3f, 240.9f, 'S', false, true, 3, 700, -47.60f, 23.80f, 11.35f, true, 3.7f}, // Back onto the LEFT SHORT GOAL: wall stack
+	{-59.7f, 17.1f, 240.9f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, true, 3.9f}, // Ease off the goal (2.5 in)
+	{-53.0f, -37.6f, 331.6f, 'G', false, true, -1, 2042, -47.60f, -47.60f, 11.35f, false, 5.9f}, // Back onto the corner stack
+	{-51.7f, -34.4f, 201.2f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 6.9f}, // Back onto Red Goal 2: corner stack
+	{-55.0f, -38.2f, 248.4f, 'M', true, false, -1, 700, 0.00f, 0.00f, 0.00f, false, 7.4f}, // Roll off the goal
+	{-33.9f, -29.0f, 242.9f, 'G', false, false, -1, 1144, -23.80f, -23.80f, 11.35f, true, 8.3f}, // Back onto the middle stack
+	{-37.0f, -27.8f, 110.7f, 'S', false, true, 0, 700, -47.60f, -23.80f, 11.35f, true, 9.4f}, // Back onto Red Goal 2: middle stack
+	{7.8f, -61.8f, 195.9f, 'H', true, false, -1, 2074, 0.00f, 0.00f, 0.00f, false, 11.0f}, // Drive into it, intake runs: BOTTOM TOGGLE flips red
+	{17.4f, -60.3f, 324.4f, 'W', false, false, -1, 771, 24.00f, -69.50f, 11.35f, false, 11.9f}, // Back onto the wall stack under the right short goal
+	{18.7f, -57.7f, 206.8f, 'S', false, true, 4, 700, 23.80f, -47.60f, 11.35f, true, 12.9f}, // Back onto the BOTTOM-RIGHT SHORT GOAL: wall stack
 };
 
 const Step SKILLS_148[] = {
@@ -425,19 +422,22 @@ void runRoute(const Step* steps, int count, int speed = SKILLS_SPEED, int settle
 	ui::report("resets: wall %d, goal/stack %d, live %d, biggest %.1f in", r.wall, r.point, r.live, r.biggest);
 }
 
-/** How far the robot's nearest edge is from the left (or bottom) toggle's wall, red side; big if it isn't beside the toggle. */
+/** How far the front of the robot is from the left (or bottom) toggle, red side; 99 if its middle isn't pointing at it. */
 float toggleGap(bool leftToggle) {
 	lemlib::Pose p = chassis.getPose();
-	float x = mx(p.x), y = my(p.y), c = std::abs(std::cos(p.theta * M_PI / 180)), s = std::abs(std::sin(p.theta * M_PI / 180));
-	if (leftToggle) return std::abs(y) < 16 ? field::WALL + x - ROBOT_HALF_WIDTH * c - ROBOT_HALF_LENGTH * s : 99;
-	return std::abs(x) < 16 ? field::WALL + y - ROBOT_HALF_WIDTH * s - ROBOT_HALF_LENGTH * c : 99;
+	float x = mx(p.x), y = my(p.y), h = mh(p.theta) * M_PI / 180, s = std::sin(h), c = std::cos(h);
+	float facing = leftToggle ? -s : -c; // 1 = straight at the wall
+	if (facing < 0.8f) return 99;
+	float ahead = (field::WALL + (leftToggle ? x : y)) / facing; // from the robot's center to the wall
+	float along = leftToggle ? y + ahead * c : x + ahead * s; // where on the wall it points
+	return std::abs(along) < 13 ? ahead - ROBOT_HALF_LENGTH : 99;
 }
 
 std::atomic<int> toggleMsLeft {0}; // how much longer the intake still has to run beside the toggle
 std::atomic<int> toggleRun {0}; // counts up to end the toggle task that's running
 
 /** Flips a toggle without stopping: in the background, runs the intake only while the robot is beside it
- * (within TOGGLE_REACH_IN), until that adds up to TOGGLE_INTAKE_MS. */
+ * with its front to it (within TOGGLE_REACH_IN), until that adds up to TOGGLE_INTAKE_MS. */
 void toggleBeside(bool leftToggle) {
 	int run = ++toggleRun;
 	toggleMsLeft = TOGGLE_INTAKE_MS;
@@ -524,7 +524,11 @@ void runFast(const Step* steps, int count, int speed) {
 	clearResetStats();
 	liveResets(true);
 	clawClose(false); // the preload
-	toggleBeside(true); // the left toggle, while driving past
+	// the intake starts on its own as soon as the front is at the next toggle
+	auto nextToggle = [&](int from) {
+		for (int i = from; i < count; i++) if (steps[i].act == 'H') return toggleBeside(steps[i].x < steps[i].y);
+	};
+	nextToggle(0);
 	for (int i = 0; i < count; i++) {
 		const Step& s = steps[i];
 		bool score = s.act == 'S' || s.act == 'T', grab = s.act == 'G' || s.act == 'W';
@@ -532,10 +536,6 @@ void runFast(const Step* steps, int count, int speed) {
 		if (grab) {
 			clawOpen(false);
 			clawHeightTo(s.act == 'W' ? WALL_STACK_GRAB_IN : CLAW_HEIGHT_DOWN);
-		}
-		if (s.act == 'H') {
-			if (toggleMsLeft > 0) ui::report("left toggle: %d ms short", toggleMsLeft.load());
-			toggleBeside(false);
 		}
 		// drive
 		float x = mx(s.x), y = my(s.y);
@@ -585,8 +585,11 @@ void runFast(const Step* steps, int count, int speed) {
 			chassis.tank(25, 25); // keep a light push into the toggle
 			while (toggleMsLeft > 0 && pros::millis() - t < 600) pros::delay(10); // needed: until it has flipped
 			chassis.tank(0, 0);
-			if (toggleMsLeft > 0) ui::report("bottom toggle: %d ms short", toggleMsLeft.load());
-			ui::report("bottom toggle done at %.2f s", (pros::millis() - start) / 1000.0);
+			const char* which = s.x < s.y ? "left" : "bottom";
+			if (TOGGLE_INTAKE_MS <= 0) ui::report("%s toggle: TOGGLE_INTAKE_MS not set, intake did not run", which);
+			else if (toggleMsLeft > 0) ui::report("%s toggle: %d ms short", which, toggleMsLeft.load());
+			else ui::report("%s toggle done at %.2f s", which, seconds());
+			nextToggle(i + 1);
 		}
 		if (score && timesLen < static_cast<int>(sizeof times) - 8) timesLen += std::snprintf(times + timesLen, sizeof times - timesLen, " %.1f", (pros::millis() - start) / 1000.0);
 	}
@@ -612,7 +615,7 @@ const AutoEntry AUTOS[] = {
 	{"T3: Tune drive", tuneTest, 0, 0, 0},
 	// S1-S3 (skills 128 / 138 / 148) are OUT of the picker: their routes drive through Goal 2, Goal 3 and
 	// the tall goal (the planner ignored the goal being scored on). Re-plan them before putting them back.
-	{"A1: Worlds AWP", awpWorlds, -60.0f, -14.0f, 308.2f},
+	{"A1: Worlds AWP", awpWorlds, -60.0f, -10.8f, 316.2f},
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 

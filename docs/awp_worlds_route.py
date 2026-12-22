@@ -25,26 +25,24 @@ FRONT = 9.45  # robot center to where the intake takes a stack (body 7.25 + 2.2)
 
 # (x, y, heading, act, text, goal or stack). act None = drive through without stopping
 R = [
- (-60.0, -14.0, 308.2, 'start', 'Start beside the wall toggle, preload in the claw', None),
- (-56.51, -16.77, 308.3, 'score', 'Back onto Red Goal 2: PRELOAD', 'G2'),
- (-62.2, -14.0, 273.6, 'stop', 'Past the left toggle: the intake flips the LEFT TOGGLE red', None),
- (-59.92, 17.92, 122.4, 'grab', 'Back onto the wall stack by the left short goal', 'A'),
- (-57.84, 18.91, 244.5, 'score', 'Back onto the LEFT SHORT GOAL: wall stack', 'LS'),
- (-60.1, 17.84, 244.5, 'stop', 'Ease off the goal (2.5 in)', None),
- (-59.91, -17.94, 57.7, 'grab', 'Back onto the wall stack beside Red Goal 2', 'C'),
- (-57.85, -18.93, 295.4, 'score', 'Back onto Red Goal 2: wall stack', 'G2'),
- (-60.11, -17.86, 295.4, 'stop', 'Ease off the goal (2.5 in)', None),
- (-54.0, -38.22, 325.7, 'grab', 'Back onto the corner stack', 'CS'),
- (-52.18, -34.18, 203.8, 'score', 'Back onto Red Goal 2: corner stack', 'G2'),
- (-53.19, -36.47, 203.8, 'stop', 'Ease off the goal (2.5 in)', None),
- (-33.31, -30.0, 236.9, 'grab', 'Back onto the middle stack', 'FS'),
- (12.95, -44.26, 287.1, 'score', 'Back onto the BOTTOM-RIGHT SHORT GOAL: middle stack', 'BR'),
- (0.9, -63.5, 180.0, 'arm', 'Intake runs: BOTTOM TOGGLE flips red', None),
- (0.9, -55.0, 180.0, 'stop', 'Back off the wall', None),
+ (-60.0, -10.8, 316.2, 'start', 'Start beside the wall toggle, preload in the claw', None),
+ (-55.46, -15.61, 316.2, 'score', 'Back onto Red Goal 2: PRELOAD', 'G2'),
+ (-63.4, -10.6, 269.6, 'arm', 'Drive into it, intake runs: LEFT TOGGLE flips red', None),
+ (-61.34, 16.12, 134.0, 'grab', 'Back onto the wall stack by the left short goal', 'A'),
+ (-57.52, 18.28, 240.9, 'score', 'Back onto the LEFT SHORT GOAL: wall stack', 'LS'),
+ (-59.7, 17.06, 240.9, 'stop', 'Ease off the goal (2.5 in)', None),
+ (-53.0, -37.62, 331.6, 'grab', 'Back onto the corner stack', 'CS'),
+ (-51.7, -34.38, 201.2, 'score', 'Back onto Red Goal 2: corner stack', 'G2'),
+ (-55.0, -38.2, 248.4, 'stop', 'Roll off the goal', None),
+ (-33.9, -28.97, 242.9, 'grab', 'Back onto the middle stack', 'FS'),
+ (-36.98, -27.81, 110.7, 'score', 'Back onto Red Goal 2: middle stack', 'G2'),
+ (7.8, -61.8, 195.9, 'arm', 'Drive into it, intake runs: BOTTOM TOGGLE flips red', None),
+ (17.39, -60.27, 324.4, 'grab', 'Back onto the wall stack under the right short goal', 'D'),
+ (18.68, -57.73, 206.8, 'score', 'Back onto the BOTTOM-RIGHT SHORT GOAL: wall stack', 'BR'),
 ]
 # (turn in place first, how rounded the curve is)
-MOVE = [(0, 0.5), (1, 0.12), (0, 0.34), (0, 0.31), (0, 0.28), (0, 0.5), (0, 0.25), (1, 0.19), (0, 0.5), (1, 0.21), (1, 0.19), (0, 0.5), (1, 0.23), (1, 0.13), (0, 0.31), (1, 0.37)]
-ARM_STOP = 0.2  # s stopped at the bottom toggle
+MOVE = [(0, 0.5), (1, 0.31), (0, 0.32), (0, 0.34), (0, 0.31), (0, 0.5), (1, 0.48), (1, 0.55), (0, 0.37), (0, 0.62), (1, 0.36), (0, 0.2), (0, 0.46), (0, 0.33)]
+ARM_STOP = 0.18  # s stopped at each toggle
 # ---- planner: turn in place and/or curve; both use the same motor limits (outside wheel travel) ----
 VF, AC, BK, SETTLE, HT = 74.0, 190.0, 190.0, 0.02, 5.5  # top speed in/s, accel and braking in/s^2, settle s, half track in
 def wrap(a): return (a + 180) % 360 - 180
@@ -64,7 +62,7 @@ def profile(L):
 def act_time(i):
     a = R[i][3]
     # no waits: lift and lower on the way in, open and leave; close while rolling onto a stack.
-    # the bottom toggle needs 0.35 s of contact in total and the intake is already running on the way in
+    # each toggle needs 0.35 s of contact in total and the intake is already running on the way in
     return {"score": 0.20, "grab": 0.07, "intake": 0.4, "arm": ARM_STOP}.get(a, 0.0)
 segs = []; PRIMS = []
 def spin(x, y, h, to, k):

@@ -146,7 +146,7 @@ constexpr float TUNE_PAST_IN = 0.5, TUNE_PAST_DEG = 2; // T3 only accepts settin
 
 // Not missing: second try at a grab (needs CLAW_PIN_MM), and the aim check before letting go
 constexpr float RETRY_OUT_IN = 3.5;           // PLANNED: pull forward this far, then back in
-constexpr float RETRY_DEEPER_IN = 0.8;        // PLANNED: and this much deeper than the first time
+constexpr float RETRY_DEEPER_IN = 0.4;        // PLANNED: and this much deeper than the first time
 constexpr float RETRY_S = 1.1;                // PLANNED: how long a second try takes
 constexpr float RETRY_LATEST_S = 14.7;        // only if everything still fits before this
 constexpr float AIM_OK_IN = 1.0;              // PLANNED: closer to the goal's middle than this = just score
@@ -181,7 +181,7 @@ constexpr int TOGGLE_MIN_PROXIMITY = 100;    // 0-255: closer than this counts a
 // ============================================================================
 
 constexpr int TOGGLE_INTAKE_MS = 0;          // MEASURE: how long the intake runs to flip a toggle (ms)
-constexpr float TOGGLE_REACH_IN = 3.5;       // PLANNED: how close the robot's edge must be to a toggle for the intake to flip it
+constexpr float TOGGLE_REACH_IN = 3.5;       // PLANNED: how close the robot's front must be to a toggle for the intake to flip it
 constexpr int TOGGLE_INTAKE_POWER = 127;     // -127..127: make it negative if the toggle needs the intake run backwards
 
 // ============================================================================

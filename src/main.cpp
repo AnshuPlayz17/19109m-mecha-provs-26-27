@@ -31,8 +31,9 @@ void autonomous() {
 	ui::showReport(30000);
 }
 
-// joystick movement smaller than this is ignored so the robot doesn't creep
-constexpr int DEADBAND = 8;
+// joystick movement smaller than this (0-127) is ignored so the robot doesn't creep. If the robot creeps
+// with nobody touching the sticks, raise it toward 10
+constexpr int DEADBAND = 5;
 
 /**
  * Driver controls (first try; tell us what you want changed):
