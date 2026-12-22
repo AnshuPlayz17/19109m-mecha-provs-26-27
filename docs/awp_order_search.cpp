@@ -1,4 +1,4 @@
-// every order of the Worlds-qualifier AWP (coming off the bottom-right short goal toward the middle): preload + 4 of 6 stacks on G2/G3 (the preload's goal), LS, BR
+// every order of the Worlds-qualifier AWP (starts at the left toggle, square to both toggles, comes off the bottom-right short goal toward the middle): preload + 4 of 6 stacks on G2/G3 (the preload's goal), LS, BR
 #include <bits/stdc++.h>
 #include <thread>
 using namespace std;typedef float F;typedef double D;const D PI=M_PI,W=71.4,T=23.8,RCH=11.35;
@@ -38,20 +38,20 @@ template<class Fn>void par(int n,Fn f){atomic<int> c{0};vector<thread> th;for(in
 const D KS[3]={.15,.3,.45};
 struct Res{F t;int gx;int st[4],go[4],a[4];int o[4][2];int fin;int fo;};
 int main(int argc,char**av){for(int i=0;i<2000;i++)TB.push_back(wt0(i*.1));int top=atoi(av[1]);
- for(int i=0;i<6;i++)for(int a=0;a<H;a++){P p=gp(i,a);int m=0;if(!ok(p,-1,false,m)||(m&(1<<i)))continue;for(int g=0;g<4;g++){D dx=GL[g][0]-p.x,dy=GL[g][1]-p.y;D h=atan2(-dx,-dy)*180/PI;if(hypot(dx,dy)-RCH<1)continue;P q=sp(g,h);M r=mv(p,q,-1,true,.33,g,true);if(!r.good)continue;D H2=fmod(h+720,360);if(g==2&&(H2<248||H2>335))continue;Leg&l=leg[i][a][g];l.t=r.t+.27;l.mask=r.mask&~(1<<i);l.h=h;l.sb=((int)lround(h/(360./H))%H+H)%H;l.L=r.cl>=.36;l.B=r.cb>=.36;}}
+ for(int i=0;i<6;i++)for(int a=0;a<H;a++){P p=gp(i,a);int m=0;if(!ok(p,-1,false,m)||(m&(1<<i)))continue;for(int g=0;g<4;g++){D dx=GL[g][0]-p.x,dy=GL[g][1]-p.y;D h=atan2(-dx,-dy)*180/PI;if(hypot(dx,dy)-RCH<1)continue;P q=sp(g,h);M r=mv(p,q,-1,true,.33,g,true);if(!r.good)continue;D H2=fmod(h+720,360);if(g==2&&(H2<248||H2>335))continue;Leg&l=leg[i][a][g];l.t=r.t+.27;l.mask=r.mask&~(1<<i);l.h=h;l.sb=((int)lround(h/(360./H))%H+H)%H;l.L=r.cl>=.36;l.B=false;}}
  for(D x=-63.5;x<36;x+=5)for(D y=-63.5;y<36;y+=5)for(int a=0;a<24;a++){P p{x,y,a*15.};int m=0;if(ok(p,-1,false,m)&&!(m&~0))V.push_back(p);}
- fprintf(stderr,"via %zu\n",V.size());int NV=V.size();vector<char> VL(NV),VB(NV);for(int v=0;v<NV;v++)VL[v]=gap(V[v],1)<=2,VB[v]=gap(V[v],0)<=2;
+ fprintf(stderr,"via %zu\n",V.size());int NV=V.size();vector<char> VL(NV),VB(NV);for(int v=0;v<NV;v++)VL[v]=gap(V[v],1)<=2,VB[v]=gap(V[v],0)<=2&&fabs(wrp(V[v].h-180))<1;
  struct E{F t;short v;unsigned char mask;char k;F cl,cb;};vector<vector<E>> in(6*H);
  par(6*H,[&](int z){int i=z/H,a=z%H;P q=gp(i,a);int m=0;if(!ok(q,-1,false,m)||(m&(1<<i)))return;for(int v=0;v<NV;v++){D d=hypot(V[v].x-q.x,V[v].y-q.y);if(d<3||d>65)continue;M b;int bk=0;for(int k=0;k<6;k++){M r=mv(V[v],q,-1,k>=3,KS[k%3],-1,false);if(r.good&&!(r.mask>>i&1)&&r.t<b.t)b=r,bk=k;}if(b.good&&b.t<1.8)in[z].push_back({b.t,(short)v,(unsigned char)b.mask,(char)bk,b.cl,b.cb});}});
  par(4*H,[&](int z){int g=z/H,s=z%H;P p=sp(g,hb(s));int m0=0;pre[g][s]=99;if(!ok(p,g,false,m0))return;
-  if(g==0||g==3)for(int y=-14;y<=10;y+=2){P st{-60,(D)y,p.h};D dx=GL[g][0]+60,dy=GL[g][1]-y;D h=atan2(-dx,-dy)*180/PI;if(fabs(wrp(h-p.h))>2.6)continue;st.h=h;int m=0;if(!ok(st,g,false,m))continue;M r=mv(st,sp(g,h),-1,false,.33,g,true);if(r.good&&!r.mask&&r.t+.2<pre[g][s])pre[g][s]=r.t+.2,preY[g][s]=y;}
+  if(g==0||g==3)for(int y=-9;y<=9;y++)for(int bk=3;bk<=9;bk++){P st{-63.5+bk,(D)y,270};D dx=GL[g][0]-st.x,dy=GL[g][1]-y;D h=atan2(-dx,-dy)*180/PI;if(fabs(wrp(h-p.h))>2.6)continue;int m=0;if(!ok(st,g,false,m))continue;M r=mv(st,sp(g,h),-1,true,.33,g,true);F t=r.t+.2+.37+WT(bk);if(r.good&&!r.mask&&t<pre[g][s])pre[g][s]=t,preY[g][s]=(y+20)*100+bk;}
   P p2=p;p2.x+=2.5*sin(rad(p.h));p2.y+=2.5*cos(rad(p.h));int m2=m0;bool o2=ok(p2,g,false,m2);F t2=WT(2.5);
   vector<E> ov(NV);for(int v=0;v<NV;v++){ov[v].t=99;D d=hypot(V[v].x-p.x,V[v].y-p.y);if(d<3||d>65)continue;M b;int bk=0;for(int k=0;k<6;k++){M r=mv(k<3?p:p2,V[v],1,k>=3,KS[k%3],g,false);if(k>=3){if(!o2)continue;r.t+=t2;}if(r.good&&r.t<b.t)b=r,bk=k;}if(b.good&&b.t<2.2)ov[v]={b.t,(short)v,(unsigned char)b.mask,(char)bk,b.cl,b.cb};
-   if(ov[v].t<9)for(int L=0;L<2;L++)if(gap(V[v],L)<=1.5){F q=ov[v].t+max(0.,.37-(L?ov[v].cl:ov[v].cb));En*e=en[g][s][L];En n{q,ov[v].mask,v,(bool)L};for(int i=0;i<3;i++)if(n.t<e[i].t)swap(n,e[i]);}}
+   if(ov[v].t<9)for(int L=0;L<2;L++)if(gap(V[v],L)<=1.5&&fabs(wrp(V[v].h-(L?270:180)))<1){F q=ov[v].t+max(0.,.37-(L?ov[v].cl:ov[v].cb));En*e=en[g][s][L];En n{q,ov[v].mask,v,(bool)L};for(int i=0;i<3;i++)if(n.t<e[i].t)swap(n,e[i]);}}
   for(int i=0;i<6;i++)for(int a=0;a<H;a++){auto&I=in[i*H+a];if(I.empty())continue;P q=gp(i,a);auto*o=tr[g][s][i][a];
    auto add=[&](F t,int mask,F cl,F cb,int how){mask&=~(1<<i);put(o[0],{t,mask,how});if(cl>=.36)put(o[1],{t,mask,how});if(cb>=.36)put(o[2],{t,mask,how});};
-   for(int k=0;k<12;k++){bool pl=k>=6;if(pl&&!o2)continue;D C=hypot(q.x-p.x,q.y-p.y);if(C<1)continue;M r=mv(pl?p2:p,q,-1,k%6>=3,KS[k%3],g,false);if(r.good&&!(r.mask>>i&1))add(r.t+(pl?t2:0),r.mask,r.cl,r.cb,-1-k);}
-   for(auto&e:I){auto&u=ov[e.v];if(u.t>9||(u.mask>>i&1))continue;F t=u.t+e.t;if(t>3.6)continue;F cl=u.cl+e.cl,cb=u.cb+e.cb;add(t,u.mask|e.mask,cl,cb,e.v);if(cl<.36&&VL[e.v])add(t+.38-cl,u.mask|e.mask,.4,cb,e.v+100000);if(cb<.36&&VB[e.v])add(t+.38-cb,u.mask|e.mask,cl,.4,e.v+100000);}}});
+   for(int k=0;k<12;k++){bool pl=k>=6;if(pl&&!o2)continue;D C=hypot(q.x-p.x,q.y-p.y);if(C<1)continue;M r=mv(pl?p2:p,q,-1,k%6>=3,KS[k%3],g,false);if(r.good&&!(r.mask>>i&1))add(r.t+(pl?t2:0),r.mask,r.cl,0,-1-k);}
+   for(auto&e:I){auto&u=ov[e.v];if(u.t>9||(u.mask>>i&1))continue;F t=u.t+e.t;if(t>3.6)continue;F cl=u.cl+e.cl,cb=u.cb+e.cb;add(t,u.mask|e.mask,cl,0,e.v);if(cl<.36&&VL[e.v])add(t+.38-cl,u.mask|e.mask,.4,cb,e.v+100000);if(cb<.36&&VB[e.v])add(t+.38-cb,u.mask|e.mask,cl,.4,e.v+100000);}}});
  fprintf(stderr,"tables\n");
  vector<Res> all;mutex mu;vector<array<int,3>> jobs;for(int gx:{0,3})for(int i=0;i<6;i++)for(int g:{gx,1,2})jobs.push_back({gx,i,g});
  struct N{F t;short pa;char pt;char o,oi;};
@@ -60,7 +60,7 @@ int main(int argc,char**av){for(int i=0;i<2000;i++)TB.push_back(wt0(i*.1));int t
   auto layer=[&](int n,int gone){int i=st[n],g=go[n];bool any=false;for(int a=0;a<H;a++){for(int z=0;z<4;z++)dp[n][a][z].t=99;Leg&l=leg[i][a][g];int now=gone|1<<i;if(l.t>9||(l.mask&~now))continue;int lb=(l.L?1:0)|(l.B?2:0);
     int pg=n?go[n-1]:gx;for(int b=0;b<H;b++){int s;if(n){if(leg[st[n-1]][b][pg].t>9)continue;s=leg[st[n-1]][b][pg].sb;}else{if(pre[gx][b]>9)continue;s=b;}
      for(int w=0;w<3;w++)for(int q=0;q<NO;q++){O&o=tr[pg][s][i][a][w][q];if(o.t>9)break;if(o.mask&~gone&~(1<<i))continue;int tb=lb|(w==1?1:w==2?2:0);
-      for(int z=0;z<(n?4:1);z++){F t0=n?dp[n-1][b][z].t:(F)pre[gx][b];if(t0>30)continue;F t=t0+o.t+l.t;N&d=dp[n][a][z|tb];if(t<d.t)d={t,(short)b,(char)z,(char)w,(char)q},any=true;}break;}}}return any;};
+      for(int z=n?0:1;z<(n?4:2);z++){F t0=n?dp[n-1][b][z].t:(F)pre[gx][b];if(t0>30)continue;F t=t0+o.t+l.t;N&d=dp[n][a][z|tb];if(t<d.t)d={t,(short)b,(char)z,(char)w,(char)q},any=true;}break;}}}return any;};
   function<void(int,int)> rec=[&](int n,int gone){if(!layer(n,gone))return;gone|=1<<st[n];if(n==3){int c1=0,c2=0,cx=0;for(int k=0;k<4;k++){c1+=go[k]==1;c2+=go[k]==2;cx+=go[k]==gx;}if(!c1||!c2||!cx)return;Res r;r.t=99;for(int a=0;a<H;a++)for(int z=0;z<4;z++){N&d=dp[3][a][z];if(d.t>30)continue;int s=leg[st[3]][a][go[3]].sb;F t=d.t;int f=-1,fo=0;if(z!=3){if(z==0)continue;int L=z==2;bool y=false;for(int e=0;e<3;e++){En&E=en[go[3]][s][L][e];if(E.t<9&&!(E.mask&~gone)){t+=E.t;f=E.v;y=true;break;}}if(!y)continue;}
      if(t<r.t){r.t=t;r.fin=f;r.gx=gx;int A=a,Z=z;for(int k=3;k>=0;k--){N&d2=dp[k][A][Z];r.st[k]=st[k];r.go[k]=go[k];r.a[k]=A;r.o[k][0]=d2.o;r.o[k][1]=d2.oi;if(k==0)r.fo=d2.pa;A=d2.pa;Z=d2.pt;}}}
     if(r.t<30)loc.push_back(r);return;}
@@ -69,7 +69,7 @@ int main(int argc,char**av){for(int i=0;i<2000;i++)TB.push_back(wt0(i*.1));int t
  sort(all.begin(),all.end(),[](auto&a,auto&b){return a.t<b.t;});printf("%zu orders work\n",all.size());
  auto nm=[&](Res&r){string s=string("pre>")+GN[r.gx];for(int k=0;k<4;k++)s+=string(" ")+SN[r.st[k]]+">"+GN[r.go[k]]+(r.o[k][0]==1?"(L)":r.o[k][0]==2?"(B)":"");return s+(r.fin>=0?" end toggle":" end score");};
  for(size_t z=0;z<all.size();z++){Res&r=all[z];bool cur=r.gx==0&&r.st[0]==0&&r.go[0]==1&&r.st[1]==1&&r.go[1]==0&&r.st[2]==3&&r.go[2]==0&&r.st[3]==2&&r.go[3]==2;if((int)z<top||cur)printf("%zu %.2f %s%s\n",z,r.t,nm(r).c_str(),cur?"   <- NOW":"");
-  if((int)z<top||cur){ofstream f("w_"+(cur?string("cur"):to_string(z))+".txt");D h0=hb(r.fo);int y=preY[r.gx][r.fo];f<<"0 -1 -60 "<<y<<" "<<h0<<" 0 0 0.5 Start\n2 "<<r.gx<<" 0 0 "<<h0<<" 0 0 0.33 PRELOAD\n";int pg=r.gx,ps=r.fo;for(int k=0;k<4;k++){O&o=tr[pg][ps][r.st[k]][r.a[k]][r.o[k][0]][r.o[k][1]];P q=gp(r.st[k],r.a[k]);int how=o.how;D kk=.3;int spn=0;if(how<0){int c=-1-how;if(c>=6)f<<"5 -1 0 0 "<<hb(ps)<<" 0 0 0.5 Ease off the goal\n";spn=c%6>=3;kk=KS[c%3];}else f<<(how>=100000?1:4)<<" -1 "<<V[how%100000].x<<" "<<V[how%100000].y<<" "<<V[how%100000].h<<" 0 0 0.3 Around\n";
+  if((int)z<top||cur){ofstream f("w_"+to_string(z)+".txt");D h0=hb(r.fo);int y=preY[r.gx][r.fo];f<<"0 -1 -63.5 "<<y/100-20<<" -90 0 0 0.5 Start\n4 -1 "<<-63.5+y%100<<" "<<y/100-20<<" -90 0 0 0.33 Back straight off the toggle\n2 "<<r.gx<<" 0 0 "<<h0<<" 0 1 0.33 PRELOAD\n";int pg=r.gx,ps=r.fo;for(int k=0;k<4;k++){O&o=tr[pg][ps][r.st[k]][r.a[k]][r.o[k][0]][r.o[k][1]];P q=gp(r.st[k],r.a[k]);int how=o.how;D kk=.3;int spn=0;if(how<0){int c=-1-how;if(c>=6)f<<"5 -1 0 0 "<<hb(ps)<<" 0 0 0.5 Ease off the goal\n";spn=c%6>=3;kk=KS[c%3];}else f<<(how>=100000?1:4)<<" -1 "<<V[how%100000].x<<" "<<V[how%100000].y<<" "<<V[how%100000].h<<" 0 0 0.3 Around\n";
     f<<"3 "<<r.st[k]<<" 0 0 "<<q.h<<" 1 "<<spn<<" "<<kk<<" stack "<<SN[r.st[k]]<<"\n";Leg&l=leg[r.st[k]][r.a[k]][r.go[k]];f<<"2 "<<r.go[k]<<" 0 0 "<<l.h<<" 0 1 0.33 onto "<<GN[r.go[k]]<<"\n";pg=r.go[k];ps=l.sb;}
    if(r.fin>=0)f<<"1 -1 "<<V[r.fin].x<<" "<<V[r.fin].y<<" "<<V[r.fin].h<<" 0 0 0.3 toggle\n";}}
 }
