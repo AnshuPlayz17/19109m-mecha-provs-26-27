@@ -78,7 +78,7 @@ struct Step {
 		char act;
 		bool forwards;   // drive forwards (true) or backwards
 		bool turnFirst;  // turn in place toward the point first (the move turns too much to curve)
-		int goal;        // 'S' / 'T': 0 = Red Goal 2, 1 = Red Goal 3, 2 = tall goal
+		int goal;        // 'S' / 'T': 0 = Red Goal 2, 1 = Red Goal 3, 2 = tall goal, 3 = left short goal
 		int timeout;     // ms
 		float tx, ty, reach; // the goal / stack it touches, and how far it is from the robot's center (+ behind, - in front)
 };
@@ -165,6 +165,24 @@ const Step SKILLS_138[] = {
 	{0.9f, -12.3f, 175.6f, 'T', false, false, 2, 2407, 0.00f, 0.00f, 12.35f}, // Up onto the TALL goal: load 7 (1st, bare), ends PARKED in the middle
 };
 
+// Worlds AWP (15 s auto): 7 halves on 3 goals with 2+ each, never past the Autonomous Line,
+// ends off the wall. Planned at about 80% speed: about 14.0 s. The left short goal starts with a pin.
+const Step AWP_WORLDS[] = {
+	{-52.0f, -13.3f, 337.1f, 'S', false, false, 0, 1343, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: PRELOAD (1st, bare)
+	{-61.5f, 19.0f, 302.2f, 'I', true, false, -1, 1977, -69.50f, 24.00f, -9.45f}, // Forward: INTAKE the wall stack by the short goal, hand it to the claw
+	{-57.7f, 18.5f, 242.4f, 'S', false, false, 3, 1000, -47.60f, 23.80f, 11.35f}, // Swing, back onto the left short goal (has a pin): wall stack
+	{-61.3f, -19.3f, 239.9f, 'I', true, false, -1, 2127, -69.50f, -24.00f, -9.45f}, // Forward down the side: INTAKE the wall stack beside Red Goal 2
+	{-57.9f, -18.9f, 295.4f, 'S', false, false, 0, 1000, -47.60f, -23.80f, 11.35f}, // Swing, back onto Red Goal 2: wall stack
+	{-50.9f, -8.7f, 76.0f, 'C', true, false, -1, 1232, 0.00f, 0.00f, 0.00f}, // Around the top of Red Goal 2
+	{-32.6f, -20.4f, 111.4f, 'I', true, false, -1, 1558, -23.80f, -23.80f, -9.45f}, // Forward: INTAKE the line stack, hand it to the claw
+	{-36.4f, -21.7f, 79.5f, 'S', false, false, 0, 1000, -47.60f, -23.80f, 11.35f}, // Back straight onto Red Goal 2: line stack
+	{-8.2f, -28.5f, 59.9f, 'I', true, false, -1, 1816, 0.00f, -23.80f, -9.45f}, // Straight across: INTAKE the bottom middle-square pin
+	{-12.6f, -49.7f, 100.7f, 'S', false, false, 1, 1556, -23.80f, -47.60f, 11.35f}, // Back onto Red Goal 3: middle-square pin (1st, red side up)
+	{-10.1f, -50.2f, 100.7f, 'M', true, false, -1, 1000, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
+	{-19.5f, -61.2f, 208.4f, 'I', true, true, -1, 1306, -24.00f, -69.50f, -9.45f}, // Around Red Goal 3: INTAKE the wall stack under it
+	{-20.2f, -58.4f, 161.6f, 'S', false, false, 1, 1000, -23.80f, -47.60f, 11.35f}, // Back onto Red Goal 3: wall stack
+};
+
 const Step SKILLS_148[] = {
 	{-54.3f, -14.6f, 323.8f, 'S', false, false, 0, 1348, -47.60f, -23.80f, 11.35f}, // Back onto Red Goal 2: PRELOAD (1st, bare)
 	{-58.1f, -9.4f, 323.8f, 'M', true, false, -1, 1025, 0.00f, 0.00f, 0.00f}, // Pull forward off the goal
@@ -211,9 +229,9 @@ const Step SKILLS_148[] = {
 
 /** Drives a planned route. Lifts while driving onto each goal, settles, then scores by feel. */
 void runRoute(const Step* steps, int count) {
-	int onGoal[3] = {0, 0, 0};
-	const float goalHeight[3] = {field::ALLIANCE_GOAL_HEIGHT, field::ALLIANCE_GOAL_HEIGHT, field::TALL_GOAL_HEIGHT};
-	const char* goalName[3] = {"Goal 2", "Goal 3", "tall"};
+	int onGoal[4] = {0, 0, 0, 1}; // the left short goal starts with a pin
+	const float goalHeight[4] = {field::ALLIANCE_GOAL_HEIGHT, field::ALLIANCE_GOAL_HEIGHT, field::TALL_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT};
+	const char* goalName[4] = {"Goal 2", "Goal 3", "tall", "short"};
 	clearResetStats();
 	liveResets(true);
 	clawClose(false); // the preload starts in the claw
@@ -277,13 +295,14 @@ void runRoute(const Step* steps, int count) {
 	}
 	liveResets(false);
 	ResetStats r = resetStats();
-	ui::report("scored: Goal 2 %d, Goal 3 %d, tall %d", onGoal[0], onGoal[1], onGoal[2]);
+	ui::report("on goals: Goal 2 %d, Goal 3 %d, tall %d, short %d", onGoal[0], onGoal[1], onGoal[2], onGoal[3]);
 	ui::report("resets: wall %d, goal/stack %d, live %d, biggest %.1f in", r.wall, r.point, r.live, r.biggest);
 }
 
 void skills128() { runRoute(SKILLS_128, sizeof(SKILLS_128) / sizeof(Step)); }
 void skills138() { runRoute(SKILLS_138, sizeof(SKILLS_138) / sizeof(Step)); }
 void skills148() { runRoute(SKILLS_148, sizeof(SKILLS_148) / sizeof(Step)); }
+void awpWorlds() { runRoute(AWP_WORLDS, sizeof(AWP_WORLDS) / sizeof(Step)); }
 
 } // namespace
 
@@ -294,6 +313,7 @@ const AutoEntry AUTOS[] = {
 	{"S1: Skills 128", skills128, -60, 0, 0},
 	{"S2: Skills 138", skills138, -60, 0, 0},
 	{"S3: Skills 148", skills148, -60, 0, 0},
+	{"A1: Worlds AWP", awpWorlds, -60, 0, 331.8f},
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 

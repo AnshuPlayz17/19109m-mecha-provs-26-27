@@ -44,12 +44,13 @@ for i, r in enumerate(R):
         keys += [(t0, keys[-1][1]), (t0 + 0.6 * max(0.2, t1 - t0), 0.0), (td, 0.0), (td + 0.4, 2.0)]
         tgt = r[5]
         if act == "load": kind = 1 if "bare" in r[4] else 2
-        else: kind = 2 if tgt in G['STACKS'] else 1
+        else: kind = 2 if tgt in G['STACKS'] else (3 if tgt in G['MID'] else 1)
         events.append({"t": td - 0.1, "type": "pickup", "target": tgt, "kind": kind, "act": act})
         carry_keys.append((td - 0.1, kind))
     if r[3] is None and "toggle flips" in r[4]:
         events.append({"t": t1, "type": "toggle", "which": "B" if "bottom" in r[4] else "T"})
-events.append({"t": TOTAL, "type": "park", "pts": 8})
+import os
+if not os.environ.get("NOPARK"): events.append({"t": TOTAL, "type": "park", "pts": 8})
 keys.sort(key=lambda k: k[0])
 def lift_at(t):
     if t <= keys[0][0]: return keys[0][1]
@@ -88,7 +89,9 @@ for p in [(69.5, 24), (24, 69.5)]:
     if tuple(p) not in [tuple(v) for v in stacks.values()]: stacks[f"X{len(stacks)}"] = list(p)
 pins = {k: list(v) for k, v in G['CPINS'].items()}
 for ox, oy in [(0, 0), (5, 0), (-5, 0), (0, 5), (0, -5)]: pins.setdefault(f"BRC{ox}{oy}", [2 * T + ox, -2 * T + oy])
-out = {"title": TITLE, "total": TOTAL, "fps": FPS, "frames": frames, "events": events,
+out = {"limit": float(os.environ.get("LIMIT", 60)), "phase": os.environ.get("PHASE", "ROBOT SKILLS"),
+       "prePins": {k.split(":")[0]: int(k.split(":")[1]) for k in os.environ.get("PREPINS", "").split(",") if k},
+       "summary": os.environ.get("SUMMARY", ""), "title": TITLE, "total": TOTAL, "fps": FPS, "frames": frames, "events": events,
        "steps": [r[4] for r in R], "stacks": stacks, "pins": pins, "mid": {k: list(v) for k, v in G['MID'].items()},
        "goals": {k: list(v) for k, v in G['GOALS'].items()}, "clusters": [list(v) for v in G['CL'].values()]}
 json.dump(out, open(OUT, "w"))

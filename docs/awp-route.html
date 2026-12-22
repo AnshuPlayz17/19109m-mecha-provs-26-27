@@ -32,44 +32,42 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
 
 <div class="wrap">
   <header>
-    <span class="eyebrow">19109M · Override 2026–27 · Autonomous Win Point plan (draft)</span>
-    <h1>AWP route</h1>
-    <p class="lede">All the stacks around Red Goal 2 first: the preload, the wall stack beside it, then the middle-square pin on the tall goal, then down the diagonal where the intake takes the field stack (to the claw) and the corner stack (held), both scored on Red Goal 2. The wall stack by the short goal goes last. Planned only.</p>
+    <span class="eyebrow">19109M · Override 2026–27 · Autonomous (red side, mirrored on blue)</span>
+    <h1>Worlds AWP (auto A1)</h1>
+    <p class="lede">7 halves on 3 goals with 2 or more each. The robot never crosses the Autonomous Line and ends off the wall. Planned at about 80% speed with at least 0.5" from every goal: about 14.0 s of the 15 s. Each stack is driven into with the intake, then the robot backs a short way straight onto the goal. Coded as auto A1 (build 31). Not run on the robot yet.</p>
     <div class="stats">
-      <div class="stat"><b>7 halves</b><span>by ~15.3 s (counting the short goal's starting pin)</span></div>
-      <div class="stat"><b>0.3 s</b><span>over the 15 s auto</span></div>
-      <div class="stat"><b>0</b><span>crashes in the check</span></div>
+      <div class="stat"><b>7</b><span>halves</span></div>
+      <div class="stat"><b>3</b><span>goals with 2+</span></div>
+      <div class="stat"><b>~14.0 s</b><span>of 15 s</span></div>
     </div>
   </header>
 
-  <video src="awp-route.mp4" controls muted playsinline preload="metadata"></video>
+  <video src="awp-worlds-3d.mp4" controls muted playsinline preload="metadata"></video>
 
   <section>
-    <h2>The route</h2>
+    <h2>The run</h2>
     <div class="tbl"><table>
-      <thead><tr><th>#</th><th>Pin</th><th>Goal</th><th>About when</th></tr></thead>
+      <thead><tr><th>#</th><th>Step</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">—</td><td>Starting pin (already there)</td><td>Left short goal</td><td class="n">0 s</td></tr>
-        <tr><td class="n">1</td><td>Preload (bare)</td><td>Red Goal 2</td><td class="n">~1.1 s</td></tr>
-        <tr><td class="n">2</td><td>Wall stack beside Red Goal 2, claw</td><td>Red Goal 2</td><td class="n">~4.0 s</td></tr>
-        <tr><td class="n">3</td><td>Pin on the middle square's left corner, claw</td><td>Tall goal</td><td class="n">~6.9 s</td></tr>
-        <tr><td class="n">4</td><td>Field stack, intake (passed to the claw)</td><td>Red Goal 2</td><td class="n">~10.2 s</td></tr>
-        <tr><td class="n">5</td><td>Corner stack, intake (held, then passed to the claw)</td><td>Red Goal 2</td><td class="n">~10.8 s</td></tr>
-        <tr><td class="n">6</td><td>Wall stack by the short goal, claw</td><td>Left short goal</td><td class="n">~15.3 s</td></tr>
+        <tr><td class="n">1</td><td>Start at the wall toggle (the intake flips it red), back onto Red Goal 2: preload</td><td>Goal 2: 1</td></tr>
+        <tr><td class="n">2</td><td>Intake the wall stack by the short goal, back onto the left short goal (it starts with a pin)</td><td>Short: 2</td></tr>
+        <tr><td class="n">3</td><td>Intake the wall stack beside Goal 2, back onto Goal 2</td><td>Goal 2: 2</td></tr>
+        <tr><td class="n">4</td><td>Around Goal 2, intake the line stack, back straight onto Goal 2</td><td>Goal 2: 3</td></tr>
+        <tr><td class="n">5</td><td>Straight across: intake the bottom middle-square pin (red side up), back onto Red Goal 3</td><td>Goal 3: 1</td></tr>
+        <tr><td class="n">6</td><td>Around Goal 3: intake the wall stack under it, back onto Goal 3</td><td>Goal 3: 2</td></tr>
       </tbody>
+      <tfoot><tr><td></td><td>Total: 3 + 2 + 2 = 7 halves, 3 goals with 2+</td><td></td></tr></tfoot>
     </table></div>
-    <p class="note">Halves: Red Goal 2 = 4, short goal = 2 (its starting pin + the wall stack), tall goal = 1, so 7 halves. Standard AWP (6 halves, 2 goals with 2+) is met; the Worlds-qualifying version also needs a 3rd goal with 2+, which the tall goal's 1 doesn't give. Times assume a fast, well-tuned drive (~70 in/s) and an intake that can hold one stack while the claw has another.</p>
+    <p class="note">The tall goal isn't used: it sits on the Autonomous Line. The robot resets its position the whole run (live wall resets, and from each goal and stack it touches).</p>
   </section>
 
   <section>
     <h2>Still to check</h2>
     <ul>
-      <li>The intake has to pass a stack from the front to the claw at the back.</li>
-      <li>That the middle square's corner pin is ours to take in auto, and that its half in the tall goal counts for us in auto (the tall goal is in the middle).</li>
-      <li>Which half of that pin faces up (red counts for red, blue doesn't).</li>
-      <li>About 0.3 s over 15 s. It fits if the real drive is ~3% faster than my estimate; otherwise the short goal's wall stack is late (6 halves still meet the standard AWP).</li>
-      <li>No robot may touch the field perimeter at the end.</li>
-      <li>The intake has to hold the corner stack while the claw still has the field stack.</li>
+      <li>Is the left short goal's starting pin counted for AWP? This plan counts it as 1 of the 7 halves.</li>
+      <li>Does the bottom middle-square pin come out of the intake red side up onto Goal 3?</li>
+      <li>The start spot: (-60, 0) beside the wall toggle, turned to about 332°. Check that it's a legal start.</li>
+      <li>Fill in the MEASURE values in config.hpp before running A1 (same as the skills autos).</li>
     </ul>
   </section>
 </div>
