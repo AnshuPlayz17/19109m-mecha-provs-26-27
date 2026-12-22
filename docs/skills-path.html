@@ -33,47 +33,50 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
 <div class="wrap">
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Robot Skills plans (draft)</span>
-    <h1>Skills: 128 → 138 → 183 → 188</h1>
-    <p class="lede">Tune in this order. 128 and 138 are calm runs: about 74% speed, a short settle before every release, at least 0.5" from every goal, claw only, and both are coded on the robot as autos S1 and S2 (build 29). Once they're consistent, move up to 183 (5 on the tall goal), then 188 (6 on the tall goal). Every first pin on a goal is a yellow bare pin (the preload or a bare load). Nothing has run on the robot yet.</p>
+    <h1>Skills: 128 → 138 → 148 → 183 → 188</h1>
+    <p class="lede">Tune in this order. 128, 138 and 148 are calm runs (about 74% speed, a settle before every release, at least 0.5" from every goal) and are coded as autos S1, S2 and S3 (build 30). The robot resets its position the whole run: live wall resets while driving, a wall reset at the loader, and a reset from the goal or stack after every score and pickup. Every first pin on a goal is a yellow bare pin. Nothing has run on the robot yet.</p>
     <div class="stats">
-      <div class="stat"><b>128</b><span>calm · ~51.8 s · auto S1</span></div>
-      <div class="stat"><b>138</b><span>calm · ~55.7 s · auto S2</span></div>
+      <div class="stat"><b>128</b><span>~51.8 s · S1</span></div>
+      <div class="stat"><b>138</b><span>~54.2 s · S2</span></div>
+      <div class="stat"><b>148</b><span>~57.0 s · S3</span></div>
       <div class="stat"><b>183</b><span>~58.5 s</span></div>
       <div class="stat"><b>188</b><span>~59.7 s</span></div>
     </div>
   </header>
 
   <h2>128 calm (auto S1)</h2>
-  <video src="skills-128-run.mp4" controls muted playsinline preload="metadata"></video>
+  <video src="skills-128-3d.mp4" controls muted playsinline preload="metadata"></video>
   <h2>138 calm (auto S2)</h2>
-  <video src="skills-138-run.mp4" controls muted playsinline preload="metadata"></video>
+  <video src="skills-138-3d.mp4" controls muted playsinline preload="metadata"></video>
+  <h2>148 calm (auto S3)</h2>
+  <video src="skills-148-3d.mp4" controls muted playsinline preload="metadata"></video>
   <h2>183 safe run</h2>
-  <video src="skills-183-run.mp4" controls muted playsinline preload="metadata"></video>
+  <video src="skills-183-3d.mp4" controls muted playsinline preload="metadata"></video>
   <h2>188 full run</h2>
-  <video src="skills-188-run.mp4" controls muted playsinline preload="metadata"></video>
+  <video src="skills-188-3d.mp4" controls muted playsinline preload="metadata"></video>
 
   <section>
     <h2>Where the points come from</h2>
     <div class="tbl"><table>
-      <thead><tr><th>Goal</th><th>128</th><th>138</th><th>183</th><th>188</th></tr></thead>
+      <thead><tr><th>Goal</th><th>128</th><th>138</th><th>148</th><th>183</th><th>188</th></tr></thead>
       <tbody>
-        <tr><td>Red Goal 2: preload, 2 wall stacks, both red line stacks, load 6</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">60</td></tr>
-        <tr><td>Red Goal 3: load 1, wall stack under it, loads 2 to 5</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">60</td></tr>
-        <tr><td>Tall goal: load 7, then stacks from the blue side (intake)</td><td class="n">—</td><td class="n">10</td><td class="n">50</td><td class="n">60</td></tr>
-        <tr><td>Bottom-right short goal: cluster pin (red side up)</td><td class="n">—</td><td class="n">—</td><td class="n">5</td><td class="n">—</td></tr>
-        <tr><td>Park in the middle</td><td class="n">8</td><td class="n">8</td><td class="n">8</td><td class="n">8</td></tr>
+        <tr><td>Red Goal 2: preload, 2 wall stacks, both red line stacks, a load</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">60</td></tr>
+        <tr><td>Red Goal 3: load 1, wall stack under it, more loads</td><td class="n">60</td><td class="n">60</td><td class="n">50</td><td class="n">60</td><td class="n">60</td></tr>
+        <tr><td>Tall goal: a bare load first, then stacks</td><td class="n">—</td><td class="n">10</td><td class="n">30</td><td class="n">50</td><td class="n">60</td></tr>
+        <tr><td>Bottom-right short goal: cluster pin (red side up)</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">5</td><td class="n">—</td></tr>
+        <tr><td>Park in the middle</td><td class="n">8</td><td class="n">8</td><td class="n">8</td><td class="n">8</td><td class="n">8</td></tr>
       </tbody>
-      <tfoot><tr><td>Total</td><td class="n">128</td><td class="n">138</td><td class="n">183</td><td class="n">188</td></tr></tfoot>
+      <tfoot><tr><td>Total</td><td class="n">128</td><td class="n">138</td><td class="n">148</td><td class="n">183</td><td class="n">188</td></tr></tfoot>
     </table></div>
-    <p class="note">Toggles: the wall toggle (left) at the start and the bottom toggle on the way past (owns Goal 3). Both flip by running the intake.</p>
+    <p class="note">148: Goal 3 gets 5 (one fewer loader trip) so there's time for both blue line stacks on the tall goal. The intake takes them straight in line with the tall goal, so the robot just backs straight onto it.</p>
   </section>
 
   <section>
-    <h2>Before running S1 / S2 on the robot</h2>
+    <h2>Before running S1 / S2 / S3 on the robot</h2>
     <ul>
-      <li>Measure and fill in config.hpp: CLAW_HEIGHT_DOWN, HELD_PIECE_BELOW_CLAW_IN, WALL_STACK_GRAB_IN, CASCADE_IN_PER_DEG, LANDED_CURRENT_MA, TOGGLE_INTAKE_MS. The check screen counts what's still missing.</li>
+      <li>Measure and fill in config.hpp: CLAW_HEIGHT_DOWN, HELD_PIECE_BELOW_CLAW_IN, WALL_STACK_GRAB_IN, CASCADE_IN_PER_DEG, LANDED_CURRENT_MA, TOGGLE_INTAKE_MS (the check screen counts what's missing). Also check DIST_LEFT / DIST_RIGHT positions: the resets use them.</li>
       <li>Start: robot at the left wall toggle (red: x -60, y 0, facing up the field), preload in the claw.</li>
-      <li>After each test run, send a photo of the 30 s report on the brain.</li>
+      <li>After each run the 30 s report shows what scored and how many resets ran (and the biggest fix). Send a photo of it.</li>
     </ul>
   </section>
 </div>
