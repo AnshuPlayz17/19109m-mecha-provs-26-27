@@ -1,5 +1,4 @@
-// Ranks every order of the Worlds-qualifier AWP (which stacks, which goals, which toggle when).
-// g++ -O3 -march=native -ffast-math -std=c++17 -pthread -mcmodel=large awp_order_search.cpp -o ord && ./ord 20
+// every order of the Worlds-qualifier AWP (coming off the bottom-right short goal toward the middle): preload + 4 of 6 stacks on G2/G3 (the preload's goal), LS, BR
 #include <bits/stdc++.h>
 #include <thread>
 using namespace std;typedef float F;typedef double D;const D PI=M_PI,W=71.4,T=23.8,RCH=11.35;
@@ -39,7 +38,7 @@ template<class Fn>void par(int n,Fn f){atomic<int> c{0};vector<thread> th;for(in
 const D KS[3]={.15,.3,.45};
 struct Res{F t;int gx;int st[4],go[4],a[4];int o[4][2];int fin;int fo;};
 int main(int argc,char**av){for(int i=0;i<2000;i++)TB.push_back(wt0(i*.1));int top=atoi(av[1]);
- for(int i=0;i<6;i++)for(int a=0;a<H;a++){P p=gp(i,a);int m=0;if(!ok(p,-1,false,m)||(m&(1<<i)))continue;for(int g=0;g<4;g++){D dx=GL[g][0]-p.x,dy=GL[g][1]-p.y;D h=atan2(-dx,-dy)*180/PI;if(hypot(dx,dy)-RCH<1)continue;P q=sp(g,h);M r=mv(p,q,-1,true,.33,g,true);if(!r.good)continue;Leg&l=leg[i][a][g];l.t=r.t+.27;l.mask=r.mask&~(1<<i);l.h=h;l.sb=((int)lround(h/(360./H))%H+H)%H;l.L=r.cl>=.36;l.B=r.cb>=.36;}}
+ for(int i=0;i<6;i++)for(int a=0;a<H;a++){P p=gp(i,a);int m=0;if(!ok(p,-1,false,m)||(m&(1<<i)))continue;for(int g=0;g<4;g++){D dx=GL[g][0]-p.x,dy=GL[g][1]-p.y;D h=atan2(-dx,-dy)*180/PI;if(hypot(dx,dy)-RCH<1)continue;P q=sp(g,h);M r=mv(p,q,-1,true,.33,g,true);if(!r.good)continue;D H2=fmod(h+720,360);if(g==2&&(H2<248||H2>335))continue;Leg&l=leg[i][a][g];l.t=r.t+.27;l.mask=r.mask&~(1<<i);l.h=h;l.sb=((int)lround(h/(360./H))%H+H)%H;l.L=r.cl>=.36;l.B=r.cb>=.36;}}
  for(D x=-63.5;x<36;x+=5)for(D y=-63.5;y<36;y+=5)for(int a=0;a<24;a++){P p{x,y,a*15.};int m=0;if(ok(p,-1,false,m)&&!(m&~0))V.push_back(p);}
  fprintf(stderr,"via %zu\n",V.size());int NV=V.size();vector<char> VL(NV),VB(NV);for(int v=0;v<NV;v++)VL[v]=gap(V[v],1)<=2,VB[v]=gap(V[v],0)<=2;
  struct E{F t;short v;unsigned char mask;char k;F cl,cb;};vector<vector<E>> in(6*H);

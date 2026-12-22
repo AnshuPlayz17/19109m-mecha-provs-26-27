@@ -34,7 +34,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Autonomous (red side; turned 180° on blue)</span>
     <h1>Qualifier AWP (auto A1)</h1>
-    <p class="lede">For events that qualify to Worlds. Worlds itself may ask for more. Claw only, in the fastest order: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line, drives head-on into each toggle, scores every piece with a straight back-up, and clears the wall by about 2 in or more each time it backs off a goal. The last stack is on at about 12.9 s. Not run on the robot yet (build 41).</p>
+    <p class="lede">For events that qualify to Worlds. Worlds itself may ask for more. Claw only: both toggles, 7 halves on 3 goals with 2 each or more. The robot comes off the right short goal through the gap between it and Goal 3, toward the middle, and ends in the open about 20 in from any wall. It never crosses the Autonomous Line, drives head-on into each toggle, and scores every piece with a straight back-up. The last stack is on at about 12.9 s. Not run on the robot yet (build 44).</p>
     <div class="stats">
       <div class="stat"><b>7</b><span>halves</span></div>
       <div class="stat"><b>3</b><span>goals with 2+</span></div>
@@ -51,15 +51,15 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <tbody>
         <tr><td class="n">1</td><td>Back straight onto Red Goal 2: preload</td><td>Goal 2: 1</td></tr>
         <tr><td class="n">2</td><td>Drive head-on into the left toggle, the intake flips it red</td><td>&mdash;</td></tr>
-        <tr><td class="n">3</td><td>Top wall stack, turn, straight back onto the left short goal (it starts with a pin)</td><td>Left short: 2</td></tr>
-        <tr><td class="n">4</td><td>Corner stack near the loader, turn, straight back onto Goal 2</td><td>Goal 2: 2</td></tr>
-        <tr><td class="n">5</td><td>Middle stack, turn, straight back onto Goal 2</td><td>Goal 2: 3</td></tr>
-        <tr><td class="n">6</td><td>Drive head-on into the bottom toggle, the intake flips it red</td><td>&mdash;</td></tr>
-        <tr><td class="n">7</td><td>Wall stack under the right short goal, turn, straight back onto that goal (it starts with a pin), then back off turning away from the wall</td><td>Right short: 2</td></tr>
+        <tr><td class="n">3</td><td>Wall stack beside Goal 2, turn, straight back onto Goal 2</td><td>Goal 2: 2</td></tr>
+        <tr><td class="n">4</td><td>Corner stack near the loader, turn, straight back onto Goal 2</td><td>Goal 2: 3</td></tr>
+        <tr><td class="n">5</td><td>Wall stack under Goal 3, turn, straight back onto the right short goal (it starts with a pin)</td><td>Right short: 2</td></tr>
+        <tr><td class="n">6</td><td>Come off toward the middle, then drive head-on into the bottom toggle, the intake flips it red</td><td>&mdash;</td></tr>
+        <tr><td class="n">7</td><td>Middle stack, straight back onto the left short goal (it starts with a pin), then back off in the open</td><td>Left short: 2</td></tr>
       </tbody>
       <tfoot><tr><td></td><td>3 + 2 + 2 = 7 halves</td><td></td></tr></tfoot>
     </table></div>
-    <p class="note">The last stack is what makes it 7 halves on 3 goals. If the run is cut off before it, 6 halves on 2 goals with 2 or more count, which is the standard AWP amount.</p>
+    <p class="note">The last stack is what makes it 7 halves on 3 goals. If the run is cut off before it, only 5 halves count, so there is no AWP. It is planned about 2 s before the end.</p>
   </section>
 
   <section>
@@ -68,7 +68,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <li>Times are estimates: a 17 to 18 lb robot with four 11 W motors, 0.2 s per score, 0.07 s per claw grab, 0.35 s beside each toggle.</li>
       <li>The cascade has to rise about 17" in under a second, while the robot turns onto the goal.</li>
       <li>The claw has to hold a stack while it is still closing as the robot drives off.</li>
-      <li>Start spot: (-60, -11.8), beside the lower half of the left toggle, turned to about 314°. Is that a legal start?</li>
+      <li>Start spot: (-60, -9.1), beside the lower half of the left toggle, turned to about 320°. Is that a legal start?</li>
       <li>Fill in the MEASURE values in config.hpp first, then run T3 (Tune drive) on the real robot and copy its numbers into config.hpp.</li>
     </ul>
   </section>
