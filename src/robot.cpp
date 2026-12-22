@@ -281,7 +281,6 @@ void clawHeightTo(double inches) { cascadeTo(inches - CLAW_HEIGHT_DOWN); }
 
 bool cascadeWait(int timeout) {
 	std::uint32_t start = pros::millis();
-	pros::delay(20);
 	while (!cascadeThere) {
 		if (pros::millis() - start > static_cast<std::uint32_t>(timeout) || !cascadeSetUp()) return false;
 		pros::delay(10);

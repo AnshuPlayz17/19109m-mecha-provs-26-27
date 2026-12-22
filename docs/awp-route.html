@@ -34,11 +34,11 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Autonomous (red side; turned 180° on blue)</span>
     <h1>Worlds AWP (auto A1)</h1>
-    <p class="lede">The team's order, claw only: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line and ends off the wall. Planned at full speed with no waiting between moves: the last stack is on at about 12.3 s and the bottom toggle is flipped at about 12.9 s, so about 2 s to spare. Not run on the robot yet (build 35).</p>
+    <p class="lede">The team's order, claw only: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line and ends off the wall. Planned at full speed with no waiting between moves: the last stack is on at about 12.2 s, the bottom toggle is flipped at about 13.0 s, and the robot is 9 in clear of the wall at about 13.5 s. Not run on the robot yet (build 36).</p>
     <div class="stats">
       <div class="stat"><b>7</b><span>halves</span></div>
       <div class="stat"><b>3</b><span>goals with 2+</span></div>
-      <div class="stat"><b>~12.9 s</b><span>of 15 s, all scored</span></div>
+      <div class="stat"><b>~13.0 s</b><span>of 15 s, all scored</span></div>
     </div>
   </header>
 
@@ -51,10 +51,10 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <tbody>
         <tr><td class="n">1</td><td>Back straight onto Red Goal 2: preload</td><td>Goal 2: 1</td></tr>
         <tr><td class="n">2</td><td>Drive past the left toggle (the intake flips it red), wall stack, straight back onto the left short goal (it starts with a pin)</td><td>Left short: 2</td></tr>
-        <tr><td class="n">3</td><td>Wall stack beside Goal 2, back onto Goal 2</td><td>Goal 2: 2</td></tr>
-        <tr><td class="n">4</td><td>Corner stack near the loader, back onto Goal 2</td><td>Goal 2: 3</td></tr>
+        <tr><td class="n">3</td><td>Back straight down to the wall stack beside Goal 2, turn, straight back onto Goal 2</td><td>Goal 2: 2</td></tr>
+        <tr><td class="n">4</td><td>Corner stack near the loader, turn, straight back onto Goal 2</td><td>Goal 2: 3</td></tr>
         <tr><td class="n">5</td><td>Back into the middle stack, grab it, keep backing onto the bottom-right short goal (it starts with a pin)</td><td>Right short: 2</td></tr>
-        <tr><td class="n">6</td><td>Turn into the bottom toggle, flip it red, back off the wall</td><td>&mdash;</td></tr>
+        <tr><td class="n">6</td><td>Drive straight into the bottom toggle, flip it red, back out 8.5 in</td><td>&mdash;</td></tr>
       </tbody>
       <tfoot><tr><td></td><td>3 + 2 + 2 = 7 halves</td><td></td></tr></tfoot>
     </table></div>
@@ -64,10 +64,10 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <section>
     <h2>Still to check</h2>
     <ul>
-      <li>Times are estimates: a 17 to 18 lb robot with four 11 W motors, 0.25 s per score, 0.1 s per claw grab, 0.35 s beside each toggle.</li>
+      <li>Times are estimates: a 17 to 18 lb robot with four 11 W motors, 0.2 s per score, 0.07 s per claw grab, 0.35 s beside each toggle.</li>
       <li>The cascade has to rise about 17" in under a second, while the robot turns onto the goal.</li>
       <li>The claw has to hold a stack while it is still closing as the robot drives off.</li>
-      <li>Start spot: (-60, -14), beside the lower half of the left toggle, turned to about 307°. Is that a legal start?</li>
+      <li>Start spot: (-60, -14), beside the lower half of the left toggle, turned to about 309°. Is that a legal start?</li>
       <li>Fill in the MEASURE values in config.hpp first, and tune the drive PID on the real robot.</li>
     </ul>
   </section>
