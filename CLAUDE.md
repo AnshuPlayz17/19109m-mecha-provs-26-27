@@ -5,7 +5,7 @@ The old robot's code (with autos 7 and 8 locked at build 355) stays in `19109M-R
 
 ## Field
 - 1 tile = 23.8 in. Origin at field center, +X right, +Y away from the driver. Positions and heights in `include/field.hpp`.
-- Autos are written for RED; on BLUE they run mirrored (use `goTo`, `turnTo`, `face`, `mx`, `mh` in `src/autos.cpp`).
+- Autos are written for RED; on BLUE they run turned 180° (x and y flipped, heading + 180; the field is rotated, not mirrored). Use `goTo`, `turnTo`, `face`, `mx`, `my`, `mh` (in `src/autos.cpp`).
 
 ## Code layout
 - `include/config.hpp`: every port, measurement and tuning number. `MEASURE` = placeholder, fill in from the real robot; never guess.

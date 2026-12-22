@@ -96,7 +96,7 @@ bool intakeHasStack();
 bool loadFromBack();
 /** Other way: run the intake until the load reaches the claw, then close. Returns false if
  * nothing came in time. */
-bool loadFromIntake();
+bool loadFromIntake(int timeout = 3000);
 
 // ---- toggle arm (driven by the intake) ----
 /** Flips a toggle: runs the intake at TOGGLE_INTAKE_POWER for TOGGLE_INTAKE_MS, then stops it.

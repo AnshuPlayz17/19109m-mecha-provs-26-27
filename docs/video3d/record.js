@@ -13,7 +13,11 @@ const path = require('path');
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const only = process.env.ONLY ? process.env.ONLY.split(',').map(Number) : null;
-  for (let f = 0; f < n; f++) {
+  // SHARD=k/m renders only part k of m, so parts can run at the same time (join them with ffmpeg concat)
+  const [sk, sm] = (process.env.SHARD || '0/1').split('/').map(Number);
+  const f0 = Math.floor(n * sk / sm), f1 = Math.floor(n * (sk + 1) / sm);
+  if (f0 > 0) await page.evaluate(([f0, FPS, INTRO]) => { for (let f = 0; f < f0; f++) window.render(f / FPS - INTRO, f === 0 ? 'jump' : 'cam'); }, [f0, FPS, INTRO]);
+  for (let f = f0; f < f1; f++) {
     const t = f / FPS - INTRO;
     if (only && !only.some(o => Math.abs(o - t) < 0.009)) continue;
     await page.evaluate(([t, m]) => window.render(t, m), [t, f === 0 ? 'jump' : '']);

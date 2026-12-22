@@ -52,20 +52,24 @@ PFL = (0, 0, 0, "stop", "Pull forward off the goal", 6.5)
 PF2 = (0, 0, 0, "stop", "Ease off the goal", None)
 TURN90 = (0, 0, 90, "stop", "Turn to face along the wall", None)  # placed 6.5" ahead of the score below
 R = [
- (-60, 0, 331.8, 'start', 'Start at the wall toggle, preload (bare) in the claw. Intake runs: wall toggle flips red', None),
- (-52.0, -13.3, 337.1, 'score', 'Back onto Red Goal 2: PRELOAD (1st, bare)', 'G2'),
- (-61.5, 18.96, 302.2, 'intake', 'Forward: INTAKE the wall stack by the short goal, hand it to the claw', 'A'),
- (-57.7, 18.5, 242.4, 'score', 'Swing, back onto the left short goal (has a pin): wall stack', 'LS'),
- (-61.32, -19.26, 239.9, 'intake', 'Forward down the side: INTAKE the wall stack beside Red Goal 2', 'C'),
- (-57.9, -18.9, 295.4, 'score', 'Swing, back onto Red Goal 2: wall stack', 'G2'),
- (-50.9, -8.73, 76.0, None, 'Around the top of Red Goal 2', None),
- (-32.6, -20.35, 111.4, 'intake', 'Forward: INTAKE the line stack, hand it to the claw', 'FS'),
- (-36.4, -21.7, 79.5, 'score', 'Back straight onto Red Goal 2: line stack', 'G2'),
- (-8.18, -28.54, 59.9, 'intake', 'Straight across: INTAKE the bottom middle-square pin', 'MB'),
- (-12.6, -49.7, 100.7, 'score', 'Back onto Red Goal 3: middle-square pin (1st, red side up)', 'G3'),
- (0, 0, 0, 'stop', 'Pull forward off the goal', None),
- (-19.51, -61.19, 208.4, 'intake', 'Around Red Goal 3: INTAKE the wall stack under it', 'B'),
- (-20.2, -58.4, 161.6, 'score', 'Back onto Red Goal 3: wall stack', 'G3'),
+ (-60.0, -10.0, 317.9, 'start', 'Start beside the wall toggle, preload in the claw', None),
+ (-60.0, -10.0, 317.9, 'arm', 'Intake runs: LEFT TOGGLE flips red', None),
+ (-55.18, -15.35, 318.1, 'score', 'Back onto Red Goal 2: PRELOAD', 'G2'),
+ (-56.85, -13.49, 318.1, 'stop', 'Ease off the goal (2.5 in)', None),
+ (-59.84, 18.04, 121.7, 'grab', 'Back onto the wall stack by the left short goal', 'A'),
+ (-57.87, 18.97, 244.8, 'score', 'Back onto the LEFT SHORT GOAL: wall stack', 'LS'),
+ (-60.13, 17.9, 244.8, 'stop', 'Ease off the goal (2.5 in)', None),
+ (-60.78, -16.73, 50.2, 'grab', 'Back onto the wall stack beside Red Goal 2', 'C'),
+ (-57.61, -18.45, 298.1, 'score', 'Back onto Red Goal 2: wall stack', 'G2'),
+ (-56.2, -8.7, 81.0, None, 'Around', None),
+ (-32.53, -20.18, 112.5, 'intake', 'INTAKE the field stack near the middle', 'FS'),
+ (-32.53, -20.18, 81.2, 'stop', 'Turn toward Red Goal 2', None),
+ (-36.6, -21.0, 75.7, 'score', 'Back onto Red Goal 2: field stack', 'G2'),
+ (-31.7, -18.6, 49.8, 'stop', 'Around', None),
+ (-34.4, -22.1, 27.4, None, 'Around', None),
+ (-42.38, -37.52, 27.4, 'grab', 'Back onto the field stack near the loader', 'CS'),
+ (6.3, -58.5, 243.5, 'arm', 'Intake runs: BOTTOM TOGGLE flips red', None),
+ (14.31, -53.83, 236.7, 'score', 'Back onto the BOTTOM-RIGHT SHORT GOAL: field stack', 'BR'),
 ]
 # a "pull forward off the goal" stop goes 5" straight ahead of where the robot scored
 for _i in range(1, len(R)):
@@ -90,7 +94,7 @@ def points_after(steps_done):
         if R[k][3] in ("score", "tall"): goals.setdefault(R[k][5], []).append(1)
     return 10 * sum(len(v) for v in goals.values()), goals
 
-VMAX, ACC, TURN = 56.0, 100.0, 340.0
+VMAX, ACC, TURN = 70.0, 122.0, 420.0
 def wrap(a): return (a + 180) % 360 - 180
 def hv(h): return (math.sin(math.radians(h)), math.cos(math.radians(h)))
 def ang(vx, vy): return math.degrees(math.atan2(vx, vy))
@@ -99,7 +103,7 @@ def act_time(i):
     a = R[i][3]
     if a == "score":
         on = sum(1 for k in range(i) if R[k][3] == "score" and R[k][5] == R[i][5])
-        return 0.3 + 0.08 * on  # taller stacks need more lift
+        return 0.3 + 0.08 * (on + (1 if R[i][5] in ('LS', 'BR', 'TS') else 0))  # short goals start with a pin; taller stacks need more lift
     if a == "intake":
         return 0.4  # the intake pulls the stack in and hands it back to the claw
     if a == "handoff":
@@ -131,7 +135,7 @@ while i < len(R):
         L = math.hypot(*chord)
         if L < 0.3:
             if abs(wrap(nh - ch)) > 1:
-                segs.append((abs(wrap(nh - ch)) / TURN + 0.05, lambda u, x=cx, y=cy, h=ch, dh=wrap(nh - ch): (x, y, h + dh * (u * u * (3 - 2 * u))), k, "turn"))
+                segs.append((abs(wrap(nh - ch)) / TURN + 0.08, lambda u, x=cx, y=cy, h=ch, dh=wrap(nh - ch): (x, y, h + dh * (u * u * (3 - 2 * u))), k, "turn"))
             ch = nh
             continue
         ev = hv(nh)
@@ -142,7 +146,7 @@ while i < len(R):
         if off > 100:  # can't curve from here: turn in place toward the chord first
             want = ang(*chord) if s > 0 else ang(*chord) + 180
             dh = wrap(want - ch)
-            segs.append((abs(dh) / TURN + 0.05, lambda u, x=cx, y=cy, h=ch, dh=dh: (x, y, h + dh * (u * u * (3 - 2 * u))), k, "turn"))
+            segs.append((abs(dh) / TURN + 0.08, lambda u, x=cx, y=cy, h=ch, dh=dh: (x, y, h + dh * (u * u * (3 - 2 * u))), k, "turn"))
             ch = ch + dh; sv = hv(ch); st = (s * sv[0], s * sv[1])
         kk = 0.5 * L
         p0 = (cx, cy); p1 = (cx + st[0] * kk, cy + st[1] * kk)
@@ -164,7 +168,7 @@ while i < len(R):
     # time along the whole run (trapezoid), split per curve
     lens = []
     for k, poly in curves:
-        lens.append(sum(math.hypot(poly[m + 1][0] - poly[m][0], poly[m + 1][1] - poly[m][1]) for m in range(len(poly) - 1)))
+        lens.append(sum(math.hypot(poly[m + 1][0] - poly[m][0], poly[m + 1][1] - poly[m][1]) + 5.5 * math.radians(abs(wrap(poly[m + 1][2] - poly[m][2]))) for m in range(len(poly) - 1)))
     Ltot = sum(lens)
     if Ltot > 0:
         da = VMAX * VMAX / ACC
@@ -187,7 +191,7 @@ while i < len(R):
         for (k, poly), Lc in zip(curves, lens):
             t0, t1 = t_at(s0), t_at(s0 + Lc)
             cum = [0]
-            for m in range(len(poly) - 1): cum.append(cum[-1] + math.hypot(poly[m + 1][0] - poly[m][0], poly[m + 1][1] - poly[m][1]))
+            for m in range(len(poly) - 1): cum.append(cum[-1] + math.hypot(poly[m + 1][0] - poly[m][0], poly[m + 1][1] - poly[m][1]) + 5.5 * math.radians(abs(wrap(poly[m + 1][2] - poly[m][2]))))
             def fn(u, poly=poly, cum=cum, t0=t0, t1=t1, s0=s0, sa=s_at):
                 sv = sa(t0 + u * (t1 - t0)) - s0
                 m = 0
@@ -219,7 +223,7 @@ def crash_check():
             xx, yy, hh = fn(m / 40)
             c, s_ = math.cos(math.radians(hh)), math.sin(math.radians(hh))
             for ox, oy, r, name in live:
-                if name == tgt: continue
+                pass  # the goal being scored on is solid too
                 # obstacle in robot frame (x right, y forward)
                 dx, dy = ox - xx, oy - yy
                 rx, ry = dx * c - dy * s_, dx * s_ + dy * c
@@ -291,7 +295,7 @@ def field_layer():
     d.rectangle([760, 0, W, H], fill=(255, 255, 255))
     d.line([760, 0, 760, H], fill=(210, 214, 220), width=2)
     d.text((790, 30), "19109M  ·  Worlds AWP", font=f_m, fill=(110, 116, 126))
-    d.text((790, 56), "7 halves on 3 goals, our side only", font=f_b, fill=(20, 22, 26))
+    d.text((790, 56), "7 halves on 3 goals, both toggles", font=f_b, fill=(20, 22, 26))
     d.text((1262, 30), "red side · tile 23.8\"", font=f_xs, fill=(110, 116, 126), anchor="ra")
     return im
 

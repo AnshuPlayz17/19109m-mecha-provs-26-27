@@ -46,6 +46,7 @@ constexpr int DEADBAND = 8;
  *   Off the field only: B + Down together runs the picked auto (with the report).
  */
 void opcontrol() {
+	liveResets(false); // in case the field cut an auto off mid-run
 	while (true) {
 		int throttle = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
 		int turn = controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);

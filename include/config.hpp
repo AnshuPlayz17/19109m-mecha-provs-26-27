@@ -137,6 +137,9 @@ constexpr int SKILLS_SPEED = 95;              // PLANNED: drive speed for the ca
 constexpr double SCORE_CLEAR_IN = 1.0;        // PLANNED: lift the held piece this far above the stack before backing on
 constexpr double HELD_PIECE_BELOW_CLAW_IN = 0; // MEASURE: how far the bottom of a held piece hangs below the bottom of the claw, in
 constexpr double WALL_STACK_GRAB_IN = 0;      // MEASURE: claw height (bottom of the claw above the floor) that grabs the top cup + pin of a wall stack, in
+constexpr int AWP_SPEED = 120;                // PLANNED: drive speed for the 15 s autos (0-127)
+constexpr int AWP_SETTLE_MS = 0;              // PLANNED: no pause before lowering in the 15 s autos
+constexpr int AWP_INTAKE_MS = 900;            // PLANNED: give up on an intake pickup after this in the 15 s autos
 constexpr int SCORE_SETTLE_MS = 150;          // PLANNED: pause on the goal before lowering, so the stack stops swinging
 
 // ============================================================================

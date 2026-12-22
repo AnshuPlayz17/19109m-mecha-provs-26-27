@@ -331,10 +331,10 @@ bool intakeHasStack() {
 
 namespace {
 /** Waits until the claw sensor sees a load (true) or the timeout (false). */
-bool waitForLoad() {
+bool waitForLoad(int timeout = LOAD_TIMEOUT_MS) {
 	std::uint32_t start = pros::millis();
 	while (!clawHasPin()) {
-		if (pros::millis() - start > static_cast<std::uint32_t>(LOAD_TIMEOUT_MS)) return false;
+		if (pros::millis() - start > static_cast<std::uint32_t>(timeout)) return false;
 		pros::delay(10);
 	}
 	return true;
@@ -351,11 +351,11 @@ bool loadFromBack() {
 	return true;
 }
 
-bool loadFromIntake() {
+bool loadFromIntake(int timeout) {
 	clawOpen(false);
 	cascadeTo(0);
 	intake(127);
-	bool got = waitForLoad();
+	bool got = waitForLoad(timeout);
 	intake(0);
 	if (got) {
 		pros::delay(LOAD_SETTLE_MS);

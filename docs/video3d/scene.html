@@ -243,6 +243,7 @@ function render(t, mode) { // t = seconds into the run (can be < 0 for the intro
   if (!camTarget || mode === 'jump') camTarget = goalT.clone(); else camTarget.lerp(goalT, 0.06);
   camera.position.set(camTarget.x + R * Math.sin(az), Hc, camTarget.z + R * Math.cos(az));
   camera.lookAt(camTarget);
+  if (mode === 'cam') return; // only moves the camera (used to start a shard mid-video)
   renderer.render(scene, camera);
   // HUD
   const shown = done.reduce((s, e) => s + e.pts * smooth((tt - e.t) / 0.3), 0);

@@ -20,9 +20,11 @@ for a, dur, fn, i, ph in seg_t:
         s0, s1 = drive_span.get(i, (a, a + dur)); drive_span[i] = (min(s0, a), max(s1, a + dur))
 GOALH = {"G2": 3.25, "G3": 3.25, "LS": 5.77, "TS": 5.77, "BR": 5.77, "TALL": 8.77}
 def stack_top(g, n): return GOALH[g] if n <= 0 else GOALH[g] + 5.9 + 6.5 * (n - 1)
+import os
+PRE = {k.split(':')[0]: int(k.split(':')[1]) for k in os.environ.get('PREPINS', '').split(',') if k}
 # lift keyframes: height of the bottom of the held piece above the floor
 keys = [(0.0, 1.5)]
-onGoal = {}
+onGoal = dict(PRE)  # goals that start with a pin
 events = []
 carry_keys = [(0.0, 1)]  # 0 none, 1 bare pin, 2 stack
 for i, r in enumerate(R):
@@ -47,8 +49,9 @@ for i, r in enumerate(R):
         else: kind = 2 if tgt in G['STACKS'] else (3 if tgt in G['MID'] else 1)
         events.append({"t": td - 0.1, "type": "pickup", "target": tgt, "kind": kind, "act": act})
         carry_keys.append((td - 0.1, kind))
-    if r[3] is None and "toggle flips" in r[4]:
-        events.append({"t": t1, "type": "toggle", "which": "B" if "bottom" in r[4] else "T"})
+    if r[3] in (None, "arm") and "toggle flips" in r[4].lower():
+        w = "B" if "bottom" in r[4].lower() else ("L" if "left" in r[4].lower() else "T")
+        events.append({"t": td if r[3] == "arm" else t1, "type": "toggle", "which": w})
 import os
 if not os.environ.get("NOPARK"): events.append({"t": TOTAL, "type": "park", "pts": 8})
 keys.sort(key=lambda k: k[0])
@@ -93,6 +96,6 @@ out = {"limit": float(os.environ.get("LIMIT", 60)), "phase": os.environ.get("PHA
        "prePins": {k.split(":")[0]: int(k.split(":")[1]) for k in os.environ.get("PREPINS", "").split(",") if k},
        "summary": os.environ.get("SUMMARY", ""), "title": TITLE, "total": TOTAL, "fps": FPS, "frames": frames, "events": events,
        "steps": [r[4] for r in R], "stacks": stacks, "pins": pins, "mid": {k: list(v) for k, v in G['MID'].items()},
-       "goals": {k: list(v) for k, v in G['GOALS'].items()}, "clusters": [list(v) for v in G['CL'].values()]}
+       "goals": {**{k: list(v) for k, v in G['GOALS'].items()}, "RS": [2 * T, -T]}, "clusters": [list(v) for v in G['CL'].values()]}
 json.dump(out, open(OUT, "w"))
 print(OUT, round(TOTAL, 1), "s", sum(e.get("pts", 0) for e in events if e["type"] in ("score", "park")), "pts", n, "frames")

@@ -32,13 +32,13 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
 
 <div class="wrap">
   <header>
-    <span class="eyebrow">19109M · Override 2026–27 · Autonomous (red side, mirrored on blue)</span>
+    <span class="eyebrow">19109M · Override 2026–27 · Autonomous (red side; turned 180° on blue)</span>
     <h1>Worlds AWP (auto A1)</h1>
-    <p class="lede">7 halves on 3 goals with 2 or more each. The robot never crosses the Autonomous Line and ends off the wall. Planned at about 80% speed with at least 0.5" from every goal: about 14.0 s of the 15 s. Each stack is driven into with the intake, then the robot backs a short way straight onto the goal. Coded as auto A1 (build 31). Not run on the robot yet.</p>
+    <p class="lede">The path the team drew: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line and ends off the wall. Planned at full speed: about 14.9 s of the 15 s, so there is almost no time to spare. Not run on the robot yet (build 32).</p>
     <div class="stats">
       <div class="stat"><b>7</b><span>halves</span></div>
       <div class="stat"><b>3</b><span>goals with 2+</span></div>
-      <div class="stat"><b>~14.0 s</b><span>of 15 s</span></div>
+      <div class="stat"><b>~14.9 s</b><span>of 15 s</span></div>
     </div>
   </header>
 
@@ -49,25 +49,25 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
     <div class="tbl"><table>
       <thead><tr><th>#</th><th>Step</th><th>Goal</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td>Start at the wall toggle (the intake flips it red), back onto Red Goal 2: preload</td><td>Goal 2: 1</td></tr>
-        <tr><td class="n">2</td><td>Intake the wall stack by the short goal, back onto the left short goal (it starts with a pin)</td><td>Short: 2</td></tr>
-        <tr><td class="n">3</td><td>Intake the wall stack beside Goal 2, back onto Goal 2</td><td>Goal 2: 2</td></tr>
-        <tr><td class="n">4</td><td>Around Goal 2, intake the line stack, back straight onto Goal 2</td><td>Goal 2: 3</td></tr>
-        <tr><td class="n">5</td><td>Straight across: intake the bottom middle-square pin (red side up), back onto Red Goal 3</td><td>Goal 3: 1</td></tr>
-        <tr><td class="n">6</td><td>Around Goal 3: intake the wall stack under it, back onto Goal 3</td><td>Goal 3: 2</td></tr>
+        <tr><td class="n">1</td><td>Flip the left toggle red, back onto Red Goal 2: preload</td><td>Goal 2: 1</td></tr>
+        <tr><td class="n">2</td><td>Wall stack by the left short goal, back onto that goal (it starts with a pin)</td><td>Left short: 2</td></tr>
+        <tr><td class="n">3</td><td>Wall stack beside Goal 2, back onto Goal 2</td><td>Goal 2: 2</td></tr>
+        <tr><td class="n">4</td><td>Field stack near the middle, back onto Goal 2</td><td>Goal 2: 3</td></tr>
+        <tr><td class="n">5</td><td>Field stack near the loader, then under Goal 3 to flip the bottom toggle red</td><td>&mdash;</td></tr>
+        <tr><td class="n">6</td><td>Back onto the bottom-right short goal (it starts with a pin)</td><td>Right short: 2</td></tr>
       </tbody>
-      <tfoot><tr><td></td><td>Total: 3 + 2 + 2 = 7 halves, 3 goals with 2+</td><td></td></tr></tfoot>
+      <tfoot><tr><td></td><td>3 + 2 + 2 = 7 halves</td><td></td></tr></tfoot>
     </table></div>
-    <p class="note">The tall goal isn't used: it sits on the Autonomous Line. The robot resets its position the whole run (live wall resets, and from each goal and stack it touches).</p>
+    <p class="note">If the last score is late, the run still has 6 halves with 2 goals at 2+ (Goal 2 and the left short goal) once the bottom toggle has flipped, which is the standard AWP. The extra wall stack under the bottom-right short goal is left out: with it the run takes about 16.5 to 17 s.</p>
   </section>
 
   <section>
     <h2>Still to check</h2>
     <ul>
-      <li>Is the left short goal's starting pin counted for AWP? This plan counts it as 1 of the 7 halves.</li>
-      <li>Does the bottom middle-square pin come out of the intake red side up onto Goal 3?</li>
-      <li>The start spot: (-60, 0) beside the wall toggle, turned to about 332°. Check that it's a legal start.</li>
-      <li>Fill in the MEASURE values in config.hpp before running A1 (same as the skills autos).</li>
+      <li>Toggle time: the plan allows 0.35 s of intake for each toggle. Measure it (TOGGLE_INTAKE_MS).</li>
+      <li>Start spot: (-60, -10), beside the lower half of the left toggle, turned to about 318°. Is that a legal start?</li>
+      <li>Times are estimates: 70 in/s top speed, 0.3 to 0.5 s per score, 0.15 s per claw grab.</li>
+      <li>Fill in the MEASURE values in config.hpp first.</li>
     </ul>
   </section>
 </div>
