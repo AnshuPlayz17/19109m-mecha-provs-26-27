@@ -139,8 +139,14 @@ constexpr double HELD_PIECE_BELOW_CLAW_IN = 0; // MEASURE: how far the bottom of
 constexpr double WALL_STACK_GRAB_IN = 0;      // MEASURE: claw height (bottom of the claw above the floor) that grabs the top cup + pin of a wall stack, in
 constexpr float ROBOT_HALF_WIDTH = 6.5, ROBOT_HALF_LENGTH = 7.25; // PLANNED: 26 x 29 holes
 constexpr int AWP_SPEED = 120;                // PLANNED: drive speed for the 15 s autos (0-127)
-constexpr int AWP_SETTLE_MS = 0;              // PLANNED: no pause before lowering in the 15 s autos
-constexpr int AWP_INTAKE_MS = 900;            // PLANNED: give up on an intake pickup after this in the 15 s autos
+// How close (in) counts as "there" for the fast runner: it moves on right away instead of settling
+constexpr float FAST_PASS_IN = 1.0;           // PLANNED: waypoints and backing off
+constexpr float FAST_TOUCH_IN = 0.7;          // PLANNED: goals and stacks
+constexpr float FAST_TURN_DEG = 4;            // PLANNED: turns
+constexpr float FAST_CLOSE_IN = 2;            // PLANNED: start closing the claw this far before the stack (until CLAW_PIN_MM is measured)
+constexpr int FAST_GRAB_MS = 80;              // PLANNED: after reaching the stack, before driving off
+constexpr int FAST_DROP_MS = 250;             // PLANNED: lower for at most this long, then open the claw even if no landing was felt
+constexpr int FAST_RELEASE_MS = 60;           // PLANNED: after the claw starts opening, before driving off
 constexpr int SCORE_SETTLE_MS = 150;          // PLANNED: pause on the goal before lowering, so the stack stops swinging
 
 // ============================================================================

@@ -71,6 +71,10 @@ int cascadeCurrent();
  * bottom (returns right away after opening). Gives up after `timeout` ms. Returns true if it landed. */
 bool scoreByFeel(int timeout = 2000);
 
+/** Fast version for the 15 s autos: lower until it lands (or `dropMs`), open the claw, and return after
+ * `releaseMs` with the cascade on its way down. Always lets go. Returns true if it felt the landing. */
+bool scoreFast(int dropMs, int releaseMs);
+
 /** Whether the balancers are out (they move by themselves with the cascade). */
 bool balancersOut();
 

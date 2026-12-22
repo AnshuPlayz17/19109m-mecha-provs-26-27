@@ -34,11 +34,11 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <header>
     <span class="eyebrow">19109M · Override 2026–27 · Autonomous (red side; turned 180° on blue)</span>
     <h1>Worlds AWP (auto A1)</h1>
-    <p class="lede">The team's order, claw only: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line and ends off the wall. Planned at full speed: the last stack is on at about 13.6 s and the bottom toggle is flipped at about 14.5 s. Not run on the robot yet (build 34).</p>
+    <p class="lede">The team's order, claw only: both toggles, 7 halves on 3 goals with 2 each or more. The robot never crosses the Autonomous Line and ends off the wall. Planned at full speed with no waiting between moves: the last stack is on at about 12.3 s and the bottom toggle is flipped at about 12.9 s, so about 2 s to spare. Not run on the robot yet (build 35).</p>
     <div class="stats">
       <div class="stat"><b>7</b><span>halves</span></div>
       <div class="stat"><b>3</b><span>goals with 2+</span></div>
-      <div class="stat"><b>~14.5 s</b><span>of 15 s, all scored</span></div>
+      <div class="stat"><b>~12.9 s</b><span>of 15 s, all scored</span></div>
     </div>
   </header>
 
@@ -64,10 +64,11 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <section>
     <h2>Still to check</h2>
     <ul>
-      <li>Toggle time: the plan has about 1.6 s beside the left toggle and stops 0.35 s at the bottom one. Measure it (TOGGLE_INTAKE_MS).</li>
-      <li>Start spot: (-60, -14), beside the lower half of the left toggle, turned to about 308°. Is that a legal start?</li>
-      <li>Times are estimates: a 17 to 18 lb robot with four 11 W motors, 74 in/s top speed, 0.3 to 0.5 s per score, 0.15 s per claw grab, 0.35 s for the bottom toggle.</li>
-      <li>Fill in the MEASURE values in config.hpp first.</li>
+      <li>Times are estimates: a 17 to 18 lb robot with four 11 W motors, 0.25 s per score, 0.1 s per claw grab, 0.35 s beside each toggle.</li>
+      <li>The cascade has to rise about 17" in under a second, while the robot turns onto the goal.</li>
+      <li>The claw has to hold a stack while it is still closing as the robot drives off.</li>
+      <li>Start spot: (-60, -14), beside the lower half of the left toggle, turned to about 307°. Is that a legal start?</li>
+      <li>Fill in the MEASURE values in config.hpp first, and tune the drive PID on the real robot.</li>
     </ul>
   </section>
 </div>

@@ -258,6 +258,17 @@ bool scoreByFeel(int timeout) {
 	return true;
 }
 
+bool scoreFast(int dropMs, int releaseMs) {
+	std::uint32_t start = pros::millis();
+	cascadeManual(-90);
+	while (!landed && pros::millis() - start < static_cast<std::uint32_t>(dropMs)) pros::delay(5);
+	bool felt = landed;
+	clawOpen(false);
+	pros::delay(releaseMs);
+	cascadeTo(0);
+	return felt;
+}
+
 double clawHeight() { return CLAW_HEIGHT_DOWN + cascadeInches(); }
 
 void cascadeTo(double inches) {
