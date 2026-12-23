@@ -3,9 +3,10 @@ g++ -std=c++20 -O2 -DRUN=183 tests/skills_sim.cpp -o sim && ./sim frames run.txt
 import bisect, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); FPS = 60
 RUN = sys.argv[1]
-INFO = {"183": ("Skills 183 · safe run", ""), "188": ("Skills 188 · max 5 per goal", ""), "A1": ("A1 · AWP alone", "7 halves on 3 goals · both toggles"), "A2": ("A2 · AWP + 6th piece", "7 halves on 3 goals, 6th piece on the way"),
-        "A3": ("A3 · Bottom side", "6 halves on 2 goals · bottom toggle"), "A4": ("A4 · Left side", "6 halves on 2 goals · left toggle"), "A5": ("A5 · Short safe", "4 halves on 2 goals · left toggle")}[RUN]
-MATCH = RUN[0] == "A"
+INFO = {"183": ("Skills 183 · safe run", ""), "188": ("Skills 188 · max 5 per goal", ""), "A1": ("A1 · AWP alone", "7 halves on 3 goals · both toggles"), "A2": ("A2 · Most points", "8 halves on 3 goals · both toggles"),
+        "A5": ("A5 · Short safe", "4 halves on 2 goals · left toggle"),
+        **{s + k: (f"{s}{k} · {n}", f"{h} · {w} toggle") for s, w in (("L", "left"), ("B", "bottom")) for k, n, h in (("1", "Preload", "1 half"), ("2", "4 on the alliance goal", "4 halves on 1 goal"), ("3", "Line stacks", "3 halves on 1 goal"), ("4", "Walls + lines", "6 halves on 2 goals"))}}[RUN]
+MATCH = RUN[0] in "ALB"
 D = json.load(open(os.path.join(HERE, "rawp.json" if MATCH else "r188y.json"))) # the field
 notes = re.findall(r"^\t\{'.*// (.*)$", open(os.path.join(HERE, "..", "..", "include", "routes", f"{RUN}.hpp")).read(), re.M)
 F, E = [], []
@@ -15,17 +16,18 @@ for l in open(sys.argv[2]):
     else: E.append(dict(i=int(q[1]), act=q[2], goal=int(q[3]), x=float(q[4]), y=float(q[5]), a=float(q[6]), b=float(q[7]), up=float(q[8])))
 GOAL = ["G2", "G3", "TALL", "LS", "BR"]; NAME = ["Red Goal 2", "Red Goal 3", "the tall goal", "the left short goal", "the bottom-right short goal"]
 WHERE = {"A": "wall stack by the left short goal", "C": "wall stack beside Red Goal 2", "B": "wall stack under Red Goal 3", "D": "bottom wall stack on the blue side", "FS": "red line stack", "CS": "red corner line stack",
-         "FS2": "blue line stack", "CS2": "blue corner line stack", "T": "top wall stack (left)", "T2": "top wall stack (right)", "R2": "right wall stack (top)", "X0": "right wall stack (bottom)"}
+         "FS2": "blue line stack", "CS2": "blue corner line stack", "T": "top wall stack (left)", "T2": "top wall stack (right)", "R2": "right wall stack (top)", "X0": "right wall stack (bottom)", "ML": "stack on the left corner of the midfield tape", "MB": "stack on the bottom corner of the midfield tape"}
 total = E[-1]["b"]; last = [e["goal"] for e in E] + [3, 4] * MATCH; on = {3: 1, 4: 1} if MATCH else {}; ev, carry, lift, steps = [], [(0, 1)], [(0, 1.5)], []; kind = 1; worth = 10; loads = 0
 for e, note in zip(E, notes):
     if e["act"] == "H":
-        ev.append({"t": e["b"], "type": "toggle", "which": "L" if (e["i"] == 0) != (RUN == "A3") else "B"}); steps.append(f"Preload in the claw, intake flips the {'bottom' if RUN == 'A3' else 'left'} toggle" if e["i"] == 0 else "Bottom wall toggle: intake flips it red")
+        ev.append({"t": e["b"], "type": "toggle", "which": "L" if (e["i"] == 0) != (RUN[0] == "B") else "B"}); steps.append(f"Preload in the claw, intake flips the {'bottom' if RUN[0] == 'B' else 'left'} toggle" if e["i"] == 0 else "Bottom wall toggle: intake flips it red")
+    elif e["act"] == "M": steps.append("Move out a little")
     elif e["act"] == "S":
         g = e["goal"]; n = on.get(g, 0); on[g] = n + 1; t = e["b"] - .06; assert (n == 0) == (kind == 1), "a bare pin goes first"
         a = max(lift[-1][0], e["b"] - .2 - e["up"] / 30 - .1); lift += [(a, lift[-1][1]), (max(a, e["b"] - .2), e["up"]), (t, e["up"] - 1.2), (e["b"] + e["up"] / 40, 0)]
         ev.append({"t": t, "type": "score", "goal": GOAL[g], "n": n, "pts": worth, "piece": kind}); carry.append((t, 0)); steps.append(f"Back onto {NAME[g]}: piece {n + 1} of {last.count(g)}")
     else:
-        t = e["b"] - .03; key = note.split()[-1] if e["act"] != "L" else None; pin = e["act"] == "C"; kind = 1 if pin or "BARE" in note else 2; worth = 5 if pin else 10; loads += e["act"] == "L"
+        t = e["b"] - .03; key = note.split()[-1] if e["act"] != "L" else None; pin = e["act"] == "C"; kind = 1 if pin or "BARE" in note else 2; worth = 5 if pin or key in ("ML", "MB") else 10; kind = 3 if key in ("ML", "MB") else kind; loads += e["act"] == "L"
         ev.append({"t": t, "type": "pickup", "target": key, "kind": kind, "act": "load" if e["act"] == "L" else "intake" if e["act"] in "IC" else "grab"}); carry.append((t, kind))
         steps.append(f"Loader: load {loads} ({'bare pin' if kind == 1 else 'stack'})" if e["act"] == "L" else "Drive forward, INTAKE a pin from the " + ("right" if key[1] == "B" else "left") + " cluster" if pin else ("Drive forward, INTAKE the " if e["act"] == "I" else "Back onto the ") + WHERE[key])
 assert len(steps) == len(notes) and loads <= 7 and (MATCH or abs(F[-1][1]) + abs(F[-1][2]) < 23.8)

@@ -13,7 +13,10 @@ static constexpr float LIMIT = PLAN.match ? 15 : 60; // s
 // how different the 200 test robots are: weaker / stronger battery, how much easier the wheels slide, start spot (in)
 struct Spread { float weak, strong, slide, start; };
 static constexpr Spread SPREAD = PLAN.cruise < 74 ? Spread {0.12f, 0.05f, 0.4f, 0.5f} : PLAN.grip < 40 ? Spread {0.08f, 0.05f, 0.4f, 0.4f} : PLAN.grip < 50 ? Spread {0.08f, 0.05f, 0.3f, 0.4f} : Spread {0.05f, 0.05f, 0.25f, 0.3f};
-static constexpr float WEAK = SPREAD.weak, STRONG = SPREAD.strong, LESS_GRIP = SPREAD.slide, START_OFF = SPREAD.start;
+#ifndef SLIPPERY // -DSLIPPERY=0.4 when tuning: also for wheels that slide 40% easier
+#define SLIPPERY SPREAD.slide
+#endif
+static constexpr float WEAK = SPREAD.weak, STRONG = SPREAD.strong, LESS_GRIP = SLIPPERY, START_OFF = SPREAD.start;
 
 #include <cstdio>
 #include <cstdlib>
@@ -23,7 +26,7 @@ using namespace mlib;
 static const float T = 23.8f, W = 71.4f;
 static const float OBST[][3] = {{-2*T,-T,3.5},{-T,-2*T,3.5},{0,0,4.5},{-2*T,T,3.5},{T,-2*T,3.5},{-T,2*T,3.5},{2*T,-T,3.5},{T,2*T,3.5},{2*T,T,3.5}, // goals
                                 {-T,T,5.9f},{T,-T,5.9f},{-2*T,2*T,5.9f},{2*T,-2*T,5.9f}}; // clusters
-static const float STACKS[][2] = {{-69.5f,24},{-69.5f,-24},{-T,-T},{-2*T,-2*T},{-24,-69.5f},{24,-69.5f},{69.5f,24},{T,T},{2*T,2*T},{24,69.5f},{-24,69.5f},{69.5f,-24}};
+static const float STACKS[][2] = {{-69.5f,24},{-69.5f,-24},{-T,-T},{-2*T,-2*T},{-24,-69.5f},{24,-69.5f},{69.5f,24},{T,T},{2*T,2*T},{24,69.5f},{-24,69.5f},{69.5f,-24},{-T,0},{0,-T}}; // the last two: on the corners of the midfield tape
 
 static const float CLAW_SWEEP = 2.2f; // in: how far to the side the stack may be while the open claw leaves it (PLANNED)
 // how long things take while standing still, s (PLANNED: measure on the robot)
@@ -45,7 +48,7 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 	lim.grip = PLAN.grip, lim.cruise = PLAN.cruise;
 	const float k = lim.accel / lim.top;
 	double x = route[from].x + startOff, y = route[from].y, h = route[from].heading * RAD, wl = 0, wr = 0, drift = 0;
-	bool gone[12] = {};
+	bool gone[14] = {};
 	static thread_local Path parts[3];
 	float stepWall = 99;
 	bool leaving = false;
@@ -74,9 +77,9 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 			else r.sweep = std::max(r.sweep, static_cast<float>(side));
 		}
 		const float PINS[][2] = {{-T, 0}, {0, -T}, {T, 0}, {0, T}}; // loose midfield pins: pushing one costs a little speed
-		for (int i = 0; i < 4; i++) if (gap(PINS[i][0], PINS[i][1], side) < 1) r.pins[i] = true;
-		for (int i = 0; i < 12; i++) {
-			if (gone[i]) continue;
+		for (int i = PLAN.match ? 2 : 0; i < 4; i++) if (gap(PINS[i][0], PINS[i][1], side) < 1) r.pins[i] = true;
+		for (int i = 0; i < 14; i++) {
+			if (gone[i] || (i > 11 && !PLAN.match)) continue; // (in skills they are only loose pins, see above)
 			float g = static_cast<float>(gap(STACKS[i][0], STACKS[i][1], side)) - 1.6f;
 			bool mine = std::hypot(STACKS[i][0] - route[step].tx, STACKS[i][1] - route[step].ty) < 0.3f;
 			if (g < 0 && !(mine && side < 3.5)) { r.hits++; if (print) printf("  step %d touches stack %d by %.2f\n", step, i, -g); }
@@ -95,7 +98,7 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 	int on[5] = {0, 0, 0, PLAN.match, PLAN.match}; // in a match the short goals start with a pin
 	for (int i = 0; i < from; i++) { // only part of the run: what happened before
 		if (route[i].act == 'S') on[route[i].goal]++;
-		for (int s = 0; s < 12; s++) if (std::hypot(STACKS[s][0] - route[i].tx, STACKS[s][1] - route[i].ty) < 0.3f) gone[s] = true;
+		for (int s = 0; s < 14; s++) if (std::hypot(STACKS[s][0] - route[i].tx, STACKS[s][1] - route[i].ty) < 0.3f) gone[s] = true;
 	}
 	for (int i = from; i < to; i++) {
 		const PlanStep& st = route[i];
@@ -110,7 +113,8 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 				for (int ms = 0; ms < 4000; ms += 10) {
 					Spot told = seen;
 					if (resets) { // a little noise, and a position reset that jumps back and forth twice a second
-						told.x += noise(rng) * 0.01f + ((ticks / 25) % 2 ? 0.2f : 0), told.y += noise(rng) * 0.01f, told.heading += noise(rng) * 0.05f;
+						(seed % 2 ? told.x : told.y) += (ticks / 25) % 2 ? 0.2f : 0;
+						told.x += noise(rng) * 0.01f, told.y += noise(rng) * 0.01f, told.heading += noise(rng) * 0.05f;
 						ticks++;
 					}
 					auto p = f.step(told); // 10 ms old, like on the robot
@@ -151,12 +155,12 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 			height = 0;
 		}
 		prev = st.planned;
-		r.time += st.act == 'H' ? (i ? TOGGLE_S : START_S) : st.act == 'S' ? SCORE_S : st.act == 'I' ? INTAKE_S : st.act == 'C' ? PIN_S : st.act == 'L' ? LOAD_S : GRAB_S;
+		r.time += st.act == 'M' ? 0 : st.act == 'H' ? (i ? TOGGLE_S : START_S) : st.act == 'S' ? SCORE_S : st.act == 'I' ? INTAKE_S : st.act == 'C' ? PIN_S : st.act == 'L' ? LOAD_S : GRAB_S;
 		if (st.act != 'H') freeAt = r.time + (st.act == 'I' || st.act == 'C' ? FINISH_INTAKE_S : 0);
 		if (i < PLAN.must) r.must = r.time;
 		if (done) done[i] = r.time;
 		if (frames) fprintf(frames, "E %d %c %d %.1f %.1f %.3f %.3f %.2f\n", i, st.act, st.goal, st.tx, st.ty, there, r.time, height);
-		for (int s = 0; s < 12; s++) if (std::hypot(STACKS[s][0] - st.tx, STACKS[s][1] - st.ty) < 0.3f) gone[s] = true;
+		for (int s = 0; s < 14; s++) if (std::hypot(STACKS[s][0] - st.tx, STACKS[s][1] - st.ty) < 0.3f) gone[s] = true;
 	}
 	return r;
 }

@@ -34,7 +34,16 @@ int main(int, char** v) {
 			return c / n;
 		};
 		double T0 = el(), share = T0 + (secs - T0) * 0.4;
+		// it wanders: keep the best whole run it has seen, and go back to it when it gets much worse
+		std::vector<PlanStep> top = q;
+		double topCost = cost(0, N, true), look = T0;
 		while (el() < secs) {
+			if (el() > look) {
+				look += (secs - T0) / 40;
+				double now = cost(0, N, true);
+				if (now < topCost) topCost = now, top = q;
+				else if (now > topCost + 0.25) std::copy(top.begin(), top.end(), q.begin());
+			}
 			double temp = (getenv("TEMP0") ? atof(getenv("TEMP0")) : 0.03) * std::max(0.0, 1 - (el() - T0) / ((secs - T0) * 0.8)) + 1e-4;
 			int i = 1 + r() % (N - 1), from = std::max(0, i - 2), to = std::min(N, i + 3);
 			PlanStep old = q[i], next = i + 1 < N ? q[i + 1] : q[i];
@@ -66,6 +75,7 @@ int main(int, char** v) {
 			if (!(after < before || u(r) < std::exp((before - after) / temp))) { q[i] = old; if (i + 1 < N) q[i + 1] = next; }
 		}
 		double c = cost(0, N, true);
+		if (topCost < c) c = topCost, std::copy(top.begin(), top.end(), q.begin());
 		std::lock_guard<std::mutex> lock(m);
 		if (c < bestCost) bestCost = c, best = q;
 	};

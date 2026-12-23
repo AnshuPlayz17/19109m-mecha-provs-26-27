@@ -749,6 +749,8 @@ void runPlanned(const PlannedRun& run) {
 			if (s.act == 'W') clawHeightTo(WALL_STACK_GRAB_IN);
 			else cascadeTo(0);
 			if (intakes) intake(127);
+		} else if (s.act == 'M') {
+			cascadeTo(0);
 		} else if (s.act == 'H') {
 			toggleBeside(s.x < s.y);
 		}
@@ -824,9 +826,16 @@ void skills183() { runPlanned(RUN_183); }
 void skills188() { runPlanned(RUN_188); }
 void soloAwp() { runPlanned(RUN_A1); }
 void mostPoints() { runPlanned(RUN_A2); }
-void bottomSide() { runPlanned(RUN_A3); }
-void leftSide() { runPlanned(RUN_A4); }
 void shortSafe() { runPlanned(RUN_A5); }
+// the team's list: L = left side, B = the same turned over to the bottom side
+void sideL1() { runPlanned(RUN_L1); }
+void sideB1() { runPlanned(RUN_B1); }
+void sideL2() { runPlanned(RUN_L2); }
+void sideB2() { runPlanned(RUN_B2); }
+void sideL3() { runPlanned(RUN_L3); }
+void sideB3() { runPlanned(RUN_B3); }
+void sideL4() { runPlanned(RUN_L4); }
+void sideB4() { runPlanned(RUN_B4); }
 
 [[maybe_unused]] void skills128() { runRoute(SKILLS_128, sizeof(SKILLS_128) / sizeof(Step)); }
 [[maybe_unused]] void skills138() { runRoute(SKILLS_138, sizeof(SKILLS_138) / sizeof(Step)); }
@@ -844,9 +853,15 @@ const AutoEntry AUTOS[] = {
 	// S1-S3 (skills 128 / 138 / 148) are OUT of the picker: their routes drive through Goal 2, Goal 3 and
 	// the tall goal (the planner ignored the goal being scored on). Re-plan them before putting them back.
 	{"A1: AWP alone", soloAwp, STEPS_A1[0].x, STEPS_A1[0].y, STEPS_A1[0].heading},
-	{"A2: AWP + 6th piece", mostPoints, STEPS_A2[0].x, STEPS_A2[0].y, STEPS_A2[0].heading},
-	{"A3: Bottom side", bottomSide, STEPS_A3[0].x, STEPS_A3[0].y, STEPS_A3[0].heading},
-	{"A4: Left side", leftSide, STEPS_A4[0].x, STEPS_A4[0].y, STEPS_A4[0].heading},
+	{"A2: Most points", mostPoints, STEPS_A2[0].x, STEPS_A2[0].y, STEPS_A2[0].heading},
+	{"L1: Preload", sideL1, STEPS_L1[0].x, STEPS_L1[0].y, STEPS_L1[0].heading},
+	{"B1: Preload", sideB1, STEPS_B1[0].x, STEPS_B1[0].y, STEPS_B1[0].heading},
+	{"L2: 4 on alliance", sideL2, STEPS_L2[0].x, STEPS_L2[0].y, STEPS_L2[0].heading},
+	{"B2: 4 on alliance", sideB2, STEPS_B2[0].x, STEPS_B2[0].y, STEPS_B2[0].heading},
+	{"L3: Line stacks", sideL3, STEPS_L3[0].x, STEPS_L3[0].y, STEPS_L3[0].heading},
+	{"B3: Line stacks", sideB3, STEPS_B3[0].x, STEPS_B3[0].y, STEPS_B3[0].heading},
+	{"L4: Walls + lines", sideL4, STEPS_L4[0].x, STEPS_L4[0].y, STEPS_L4[0].heading},
+	{"B4: Walls + lines", sideB4, STEPS_B4[0].x, STEPS_B4[0].y, STEPS_B4[0].heading},
 	{"A5: Short safe", shortSafe, STEPS_A5[0].x, STEPS_A5[0].y, STEPS_A5[0].heading},
 	{"S183: Skills 183 safe", skills183, STEPS_183[0].x, STEPS_183[0].y, STEPS_183[0].heading},
 	{"S188: Skills 188", skills188, STEPS_188[0].x, STEPS_188[0].y, STEPS_188[0].heading},

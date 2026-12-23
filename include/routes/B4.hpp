@@ -2,10 +2,10 @@
 
 #include "../plan_step.hpp"
 
-// The A3 route. MADE BY docs/planner/make_code.py from docs/planner/A4.plan and .legs: change those, not this file.
+// The B4 route. MADE BY docs/planner/make_code.py from docs/planner/L4.plan and .legs: change those, not this file.
 // 4 on the bottom-right short goal, 2 on Goal 3 (with the pin the short goals start with). Red side.
 
-inline constexpr PlanStep STEPS_A3[] = {
+inline constexpr PlanStep STEPS_B4[] = {
 	{'H', -9.00f, -63.50f, -180.00f, -1, 0.0f, 0.0f, 0.00f, 0.37f, {0.00f, 0.0f, false, 0.0f, 0.300f, 0.300f}}, // bottom toggle (start)
 	{'S', -15.60f, -55.45f, 133.74f, 1, -23.8f, -47.6f, 11.35f, 1.23f, {0.00f, 0.0f, false, 0.0f, 0.148f, 0.660f}}, // G3 piece 1
 	{'G', -38.72f, -54.67f, 128.52f, -1, -47.6f, -47.6f, 11.35f, 2.93f, {6.09f, 119.8f, false, 0.0f, 0.116f, 0.296f}}, // stack CS
@@ -17,4 +17,4 @@ inline constexpr PlanStep STEPS_A3[] = {
 	{'W', 16.65f, -60.85f, -40.36f, -1, 24.0f, -69.5f, 11.35f, 10.50f, {2.41f, -88.0f, false, 0.0f, 0.122f, 0.177f}}, // stack D
 	{'S', 18.96f, -57.87f, -154.78f, 4, 23.8f, -47.6f, 11.35f, 11.66f, {0.00f, 0.0f, false, 0.0f, 0.210f, 0.190f}}, // BR piece 4
 };
-inline constexpr PlannedRun RUN_A3 {"A3", STEPS_A3, sizeof(STEPS_A3) / sizeof(PlanStep), 38, 74, true, 10, zone::OUR_SIDE | zone::BOTTOM_HALF};
+inline constexpr PlannedRun RUN_B4 {"B4", STEPS_B4, sizeof(STEPS_B4) / sizeof(PlanStep), 38, 74, true, 10, zone::OUR_SIDE | zone::BOTTOM_HALF};

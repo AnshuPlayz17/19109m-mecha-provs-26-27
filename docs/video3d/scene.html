@@ -115,7 +115,8 @@ function makeStack() { // cup with a pin standing in it
 function makeRedBluePin() {
   const g = new THREE.Group();
   const a = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.6, 3.2, 16), M(0x3b7bff)); a.position.y = 1.6; g.add(a);
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 3.2, 16), M(0xff3b45)); b.position.y = 4.8; g.add(b); return g;
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 3.2, 16), M(0xff3b45)); b.position.y = 4.8; g.add(b);
+  a.position.y += .5; b.position.y += .5; const c = new THREE.Mesh(cupGeo, CUPM); c.material.side = THREE.DoubleSide; g.add(c, new THREE.Mesh(cupBase, CUPM)); return g; // it stands in a cup
 }
 // goals
 const goalObj = {};

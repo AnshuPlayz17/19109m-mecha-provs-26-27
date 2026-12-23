@@ -6,8 +6,22 @@ D rad(D a){return a*PI/180;} D wrap(D a){a=fmod(a+180,360);if(a<0)a+=360;return 
 struct P{D x,y,h;};
 const int NG=5; const char*GN[]={"G2","G3","TALL","LS","BR"}; D GX[]={-2*T,-T,0,-2*T,T},GY[]={-T,-2*T,0,T,-2*T},GH[]={3.25,3.25,8.77,5.77,5.77};
 D OX[]={-2*T,-T,0,-2*T,T,-T,2*T,T,2*T},OY[]={-T,-2*T,0,T,-2*T,2*T,-T,2*T,T},OR[]={3.5,3.5,4.5,3.5,3.5,3.5,3.5,3.5,3.5};
-const int NS=12,NK_=8; const char*SN[]={"A","C","FS","CS","B","D","R2","FS2","CS2","T2","T","X0","KBW","KBE","KBS","KBN","KLW","KLE","KLS","KLN"}; // K..: cluster pins (KB right, KL left cluster), worth 5
-D SX[]={-69.5,-69.5,-T,-2*T,-24,24,69.5,T,2*T,24,-24,69.5,T-5,T+5,T,T,-T-5,-T+5,-T,-T},SY[]={24,-24,-T,-2*T,-69.5,-69.5,24,T,2*T,69.5,69.5,-24,-T,-T,-T-5,-T+5,T,T,T-5,T+5};
+#ifdef MID
+const int MID_=2;
+#else
+const int MID_=0;
+#endif
+#ifdef MID // match autos never get to the far side, so two of its places hold the stacks on the corners of the midfield tape (ML left, MB bottom: red half up, 5 points)
+#define M6 "ML"
+#define M7 "MB"
+const D X6=-T,X7=0,Y6=0,Y7=-T;
+#else
+#define M6 "R2"
+#define M7 "FS2"
+const D X6=69.5,X7=T,Y6=24,Y7=T;
+#endif
+const int NS=12,NK_=8; const char*SN[]={"A","C","FS","CS","B","D",M6,M7,"CS2","T2","T","X0","KBW","KBE","KBS","KBN","KLW","KLE","KLS","KLN"}; // K..: cluster pins (KB right, KL left cluster), worth 5
+D SX[]={-69.5,-69.5,-T,-2*T,-24,24,X6,X7,2*T,24,-24,69.5,T-5,T+5,T,T,-T-5,-T+5,-T,-T},SY[]={24,-24,-T,-2*T,-69.5,-69.5,Y6,Y7,2*T,69.5,69.5,-24,-T,-T,-T-5,-T+5,T,T,T-5,T+5};
 D CXs[]={-T,T,-2*T,2*T},CYs[]={T,-T,2*T,-2*T}; D MX[]={-T,0,T,0},MY[]={0,-T,0,T};
 #ifndef FINE
 #define FINE 36
@@ -26,11 +40,11 @@ int hits(D x,D y,D h,int&pen){D c=cos(rad(h)),s=sin(rad(h));if(ZONE&&zone::over(
  for(int q=-1;q<2;q+=2){D px=x-12.95*s+q*c,py=y-12.95*c-q*s;if(fabs(px)>W+.05+SL||fabs(py)>W+.05+SL)return -1;}
  for(int i=0;i<9;i++){D dx=OX[i]-x,dy=OY[i]-y;if(dx*dx+dy*dy>400)continue;if(rgap(dx,dy,c,s,6.5,7.25,-7.25)<OR[i]+MG-.02-SL)return -1;D l=dx*s+dy*c,a=fabs(dx*c-dy*s);if(LV&&l<-8&&l>-13&&a>1.6+3*SL&&a<4)return -1;}
  for(int i=0;i<4;i++){D dx=CXs[i]-x,dy=CYs[i]-y;if(dx*dx+dy*dy>300)continue;if(rgap(dx,dy,c,s,6.5,7.25,-7.25)<6-SL)return -1;}
- for(int i=0;i<4;i++){D dx=MX[i]-x,dy=MY[i]-y;if(dx*dx+dy*dy<150&&rgap(dx,dy,c,s,6.5,7.25,-7.25)<1)pen|=1<<i;}
+ for(int i=MID_;i<4;i++){D dx=MX[i]-x,dy=MY[i]-y;if(dx*dx+dy*dy<150&&rgap(dx,dy,c,s,6.5,7.25,-7.25)<1)pen|=1<<i;}
  int m=0;for(int i=0;i<NS;i++){D dx=SX[i]-x,dy=SY[i]-y;if(i==TG&&fabs(dx*c-dy*s)>3&&rgap(dx,dy,c,s,6.5,7.25,-7.25)<1.8)return -1;if(dx*dx+dy*dy<200&&rgap(dx,dy,c,s,6.5,7.25,-7.25)<1.6+MS-SL)m|=1<<i;}return m;}
 P gp(int g,D h){D r=g==2?12.35:11.35;return{GX[g]+r*sin(rad(h)),GY[g]+r*cos(rad(h)),h};}
 P sp_(int i,int mode,D h){D r=mode?-9.45:11.35;return{SX[i]+r*sin(rad(h)),SY[i]+r*cos(rad(h)),h};}
-const D UPV=30,DNV=40,SCORE=.20,GRAB=.07,INTK=.40,LOADT=.50,TOG=.35;
+const D UPV=30,DNV=40,SCORE=.20,GRAB=.07,INTK=getenv("INTK")?atof(getenv("INTK")):.40,LOADT=.50,TOG=.35;
 D top(int g,int n){return GH[g]+(n?5.9+6.5*(n-1):0)+1.2;}
 
 // continuous move: ease along an arc (length e, turning del), optional turn to `to`, then a curve (k1,k2) in direction s

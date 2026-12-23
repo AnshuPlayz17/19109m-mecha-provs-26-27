@@ -2,12 +2,14 @@
 // g++ -std=c++20 -O3 -march=native -ffast-math -pthread match.cpp -o match
 // ZONE=3 ./match <stacks after the preload> <bottom toggle 0/1> <all three goals need 2: 0/1> <longest s> <out>   (ZONE: include/zone.hpp)
 #define STRICT 1
+#define MID
 #define FINE 72
 #define main skills_main
 #include "search.cpp"
 #undef main
+const int MAXMID=getenv("MAXMID")?atoi(getenv("MAXMID")):2; // how many midfield corner stacks it may use (only 5 points each)
 int main(int ac,char**av){(void)ac;mkprof();const int want=atoi(av[1]),tog=atoi(av[2]),all=atoi(av[3]);const F LIM=atof(av[4]);
- const int GS[]={0,3,4},NS6=6; // Goal 2 (the preload), left short, bottom right short; the 6 stacks on our side
+ const int GS[]={0,3,4},NS6=8; // Goal 2 (the preload), left short, bottom right short; the 6 stacks on our side + the 2 midfield corner stacks
  auto fix=[&](P p){int pen=0;return hits(p.x,p.y,p.h,pen);};
  for(int g=0;g<NG;g++)for(int i=0;i<NH;i++){GPp[g*NH+i]=gp(g,i*DH);GO_[g*NH+i]=(g==0||g>2)&&fix(gp(g,i*DH))>=0;}
  for(int i=0;i<NS6;i++)for(int m=0;m<2;m++)for(int j=0;j<NH;j++){int n=(i*2+m)*NH+j;PP[n]=sp_(i,m,j*DH);int r=fix(PP[n]);PO[n]=r>=0&&(r&~(1<<i))==0;}
@@ -17,16 +19,16 @@ int main(int ac,char**av){(void)ac;mkprof();const int want=atoi(av[1]),tog=atoi(
  par(NP,[&](int n){if(PO[n]&&(n<NPK||n==STARTN))for(int a=0;a<NG*NH;a++)if(GO_[a])leg(PP[n],GPp[a],kind(n)?-1:1,-1,0,PG[n*NG*NH+a]);});
  if(tog){par(5*NPK,[&](int i){int n=i%NPK,z=i/NPK;if(PO[n]&&PO[TOGN+z]){leg(PP[TOGN+z],PP[n],-1,kind(n)?1:-1,0,TP[z*NP+n]);leg(PP[n],PP[TOGN+z],kind(n)?-1:1,1,0,PT[n*5+z]);}});
   par(5*NG*NH,[&](int i){int a=i%(NG*NH),z=i/(NG*NH);if(GO_[a]&&PO[TOGN+z])leg(PP[TOGN+z],GPp[a],-1,-1,0,TG_[i]);});}
- struct St{F t;int st[6],g[6],tg,hd[6],pk[6],z;};mutex M;vector<St>best; // tg: 2k = toggle before pickup k, 2k+1 = after it
+ struct St{F t;int st[8],g[8],tg,hd[8],pk[8],z;};mutex M;vector<St>best; // tg: 2k = toggle before pickup k, 2k+1 = after it
  struct Lay{F f[NH];int bp[NH];F p[2*NH];int bg[2*NH],bz[2*NH],gz[NH];};
  vector<array<int,3>>jobs;for(int a=0;a<NS6;a++)for(int g:GS)for(int q=0;q<(tog?2*want:1);q++)jobs.push_back({a,g,q});
- par(jobs.size(),[&](int J){vector<Lay>L(want+1);auto [a0,g0,tg]=jobs[J];if(!tog)tg=-1;int st[6],gs[6];
+ par(jobs.size(),[&](int J){vector<Lay>L(want+1);auto [a0,g0,tg]=jobs[J];if(!tog)tg=-1;int st[8],gs[8];
   for(int i=0;i<NH;i++)L[0].f[i]=GO_[i]?PG[STARTN*NG*NH+i].worst(0)+.37+SCORE:99;
   function<void(int,int,int,array<int,NG>)>go=[&](int k,int gone,int prev,array<int,NG>c){ // k stacks done
    if(k==want){if(all&&(c[0]<2||c[3]<2||c[4]<2))return;F t=99;int hi=0;for(int i=0;i<NH;i++)if(L[k].f[i]<t)t=L[k].f[i],hi=i;if(t>LIM)return;
     St r;r.t=t;r.tg=tg;r.z=0;for(int q=k;q>0;q--){r.st[q-1]=st[q-1];r.g[q-1]=gs[q-1];r.hd[q]=hi;int j=L[q].bp[hi];if(tg==2*(q-1)+1)r.z=L[q].gz[hi];r.pk[q-1]=j;hi=L[q].bg[j];if(tg==2*(q-1))r.z=L[q].bz[j];}r.hd[0]=hi;
     lock_guard<mutex>l(M);best.push_back(r);return;}
-   for(int s=0;s<NS6;s++){if(gone>>s&1||(k==0&&s!=a0))continue;Lay&Y=L[k+1];int lo=s*2*NH;int now=gone|1<<s;F dn=top(prev,c[prev]-1)/DNV;bool any=0;
+   for(int s=0;s<NS6;s++){if(gone>>s&1||(k==0&&s!=a0))continue;Lay&Y=L[k+1];int lo=s*2*NH;int now=gone|1<<s;if(__builtin_popcount(now>>6)>MAXMID)continue;F dn=top(prev,c[prev]-1)/DNV;bool any=0;
     for(int j=0;j<2*NH;j++){F b=99;if(PO[lo+j])for(int i=0;i<NH;i++){if(L[k].f[i]>LIM)continue;if(tg==2*k){for(int z=0;z<5;z++){F a=GP[(prev*NH+i)*NP+TOGN+z].worst(gone);if(a>9)continue;F e=TP[z*NP+lo+j].worst(now);F t=L[k].f[i]+a+(F)TOG+e;if(e<9&&t<b)b=t,Y.bg[j]=i,Y.bz[j]=z;}}
       else{F e=GP[(prev*NH+i)*NP+lo+j].worst(now);if(e>9)continue;F t=L[k].f[i]+max(e,dn);if(t<b)b=t,Y.bg[j]=i;}}Y.p[j]=b+(j<NH?GRAB:INTK);any|=b<LIM;}
     if(!any)continue;st[k]=s;
