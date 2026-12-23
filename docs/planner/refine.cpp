@@ -1,5 +1,3 @@
-// Skills planner, step 2: fine-tunes every drive of the order from search.cpp and writes the plan.
-// g++ -O3 -march=native -ffast-math -pthread refine.cpp -o refine && ./refine 45 skills188 skills188.order (writes skills188.plan)
 #include <bits/stdc++.h>
 #include <thread>
 using namespace std; typedef double D; typedef float F; const D PI=M_PI,W=71.4,T=23.8,HT=5.5;
@@ -38,22 +36,27 @@ struct Mv{D e=0,del=0,to=0,k1=.3,k2=.3;int spin=0;};
 struct Nd{char ty;int id,mode;D a;}; // S start, G goal, P stack, L load, T toggle
 typedef vector<array<D,4>> Tr; // x,y,h,(outer travel); a row with h=1e9 = stop
 P pose(const Nd&n){switch(n.ty){case 'S':return{-63.5,-9,270};case 'G':return gp(n.id,n.a);case 'P':return sp_(n.id,n.mode,n.a);case 'T':return{n.a,-63.9,180};}return{-56.5,-59.2,90};}
+const D GRIP=getenv("GRIP")?atof(getenv("GRIP")):50;
+// extra time a curve costs because an all-omni robot has to slow down for it (else it slides)
+struct Slow{int n=0;D l[330],m[330];void add(D ds,D dh){D dl=ds+HT*dh;if(dl<1e-6||n>=330)return;D kk=ds*dh/(HT*0+dl*dl);l[n]=dl;m[n++]=kk<1e-6?74:min(74.,sqrt(GRIP/kk));}
+ D extra(){bool any=0;for(int i=0;i<n;i++)any|=m[i]<73;if(!any)return 0;auto run=[&](bool lim){static thread_local D v[331];const D k=190/74.;v[n]=0;for(int i=n-1;i>=0;i--){D c=lim?min(m[i],i?m[i-1]:74.):74.;v[i]=min(c,sqrt(v[i+1]*v[i+1]+380*l[i]));}
+  D u=0,t=0;for(int i=0;i<n;i++){D w=min(v[i+1],sqrt(u*u+2*k*max(2.,74-u)*l[i]));if(i==n-1)w=0;D a=(u+w)/2;D peak=a;if(a<3)peak=sqrt(l[i]*95);t+=l[i]/max(peak,3.);u=w;}return t;};return max(0.,run(1)-run(0));}};
 bool GO_AT(P p){for(int g=0;g<NG;g++){D d=hypot(p.x-GX[g],p.y-GY[g])-(g==2?12.35:11.35);if(fabs(d)<1e-6&&fabs(wrap(atan2(p.x-GX[g],p.y-GY[g])*180/PI-p.h))<1e-4)return 1;}return 0;}
-bool mv(P a,P b,int leave,int s,const Mv&m,int gone,D&t,int&pen,Tr*tr=0){LV=GO_AT(a);pen=0;t=0;P c=a;TG=target(b);D L=0;
+bool mv(P a,P b,int leave,int s,const Mv&m,int gone,D&t,int&pen,Tr*tr=0){LV=GO_AT(a);pen=0;t=0;P c=a;TG=target(b);Slow sl;D L=0;
  auto bad=[&](D x,D y,D h){int q=hits(x,y,h,pen);return q<0||(q&~gone);};
  if(m.e>.2){D rho=rad(m.del);int n=tr?40:max(2,(int)(m.e/2)+(int)(fabs(m.del)/12));for(int i=1;i<=n;i++){D u=(D)i/n,hm=a.h+m.del*(u-.5/n);c.x+=leave*m.e/n*sin(rad(hm));c.y+=leave*m.e/n*cos(rad(hm));c.h=a.h+m.del*u;if(bad(c.x,c.y,c.h))return 0;if(tr)tr->push_back({c.x,c.y,c.h,(m.e+HT*fabs(rho))*u});}
-  L=m.e+HT*fabs(rho);}
- bool chain=!m.spin&&leave==s;if(!chain&&L>0){t+=prof(L);L=0;if(tr)tr->push_back({0,0,1e9,0});}
+  L=m.e+HT*fabs(rho);for(int q=0;q<8;q++)sl.add(m.e/8,fabs(rho)/8);}
+ bool chain=!m.spin&&leave==s;if(!chain&&L>0){t+=prof(L)+sl.extra();sl.n=0;L=0;if(tr)tr->push_back({0,0,1e9,0});}
  if(m.spin){D dh=wrap(m.to-c.h);D l=HT*rad(fabs(dh));t+=prof(l);int q=tr?40:max(1,(int)(fabs(dh)/10));D h0=c.h;for(int i=1;i<=q;i++){c.h=h0+dh*i/q;if(bad(c.x,c.y,c.h))return 0;if(tr)tr->push_back({c.x,c.y,c.h,l*i/q});}if(tr)tr->push_back({0,0,1e9,0});}
  D cx=b.x-c.x,cy=b.y-c.y,C=hypot(cx,cy);if(C<1)return 0;D qx=s*sin(rad(c.h)),qy=s*cos(rad(c.h)),ex=s*sin(rad(b.h)),ey=s*cos(rad(b.h));if(qx*cx+qy*cy<.05*C||ex*cx+ey*cy<.05*C)return 0;
  D x1=c.x+qx*m.k1*C,y1=c.y+qy*m.k1*C,x2=b.x-ex*m.k2*C,y2=b.y-ey*m.k2*C,px=c.x,py=c.y,ph=c.h;int N=tr?200:max(10,min(44,(int)(C/1.7)));
  for(int i=1;i<=N;i++){D u=(D)i/N,v=1-u,w0=v*v*v,w1=3*v*v*u,w2=3*v*u*u,w3=u*u*u,x=w0*c.x+w1*x1+w2*x2+w3*b.x,y=w0*c.y+w1*y1+w2*y2+w3*b.y,tx=v*v*(x1-c.x)+2*v*u*(x2-x1)+u*u*(b.x-x2),ty=v*v*(y1-c.y)+2*v*u*(y2-y1)+u*u*(b.y-y2),h=ph+wrap(atan2(s*tx,s*ty)*180/PI-ph);D dd=hypot(x-px,y-py),dh=fabs(h-ph);
-  if(dh>1.5&&dh>dd*11)return 0;L+=dd+HT*rad(dh);if(bad(x,y,h))return 0;px=x;py=y;ph=h;if(tr)tr->push_back({x,y,h,L});}
- t+=prof(L)+.3*__builtin_popcount(pen);return 1;}
+  if(dh>1.5&&dh>dd*11)return 0;L+=dd+HT*rad(dh);sl.add(dd,rad(dh));if(bad(x,y,h))return 0;px=x;py=y;ph=h;if(tr)tr->push_back({x,y,h,L});}
+ t+=prof(L)+sl.extra()+.3*__builtin_popcount(pen);return 1;}
 struct Sol{vector<Nd>n;vector<Mv>m;};
 int lv(const Nd&n){return (n.ty=='P'&&n.mode)||n.ty=='T'||n.ty=='S'?-1:1;} int ar(const Nd&n){return n.ty=='T'||(n.ty=='P'&&n.mode)?1:-1;}
 struct Ev{vector<D>w,act,lt;}; vector<int> goneAt(const Sol&s){vector<int>g;int m=0;for(auto&n:s.n){if(n.ty=='P')m|=1<<n.id;g.push_back(m);}return g;}
-D mtime(Sol&s,int i,const vector<int>&g){D t;int p;P a=pose(s.n[i]),b=pose(s.n[i+1]);int gg=g[i+1];return mv(a,b,lv(s.n[i]),ar(s.n[i+1]),s.m[i],gg,t,p)?t:99;}
+D mtime(Sol&s,int i,const vector<int>&g){D t;int p;P a=pose(s.n[i]),b=pose(s.n[i+1]);int gg=g[i+1];if(s.n[i+1].ty=='G'||1)return mv(a,b,lv(s.n[i]),ar(s.n[i+1]),s.m[i],gg,t,p)?t:99;}
 D total(Sol&s,const vector<D>&mt,Ev*e=0){int c[NG]={0};D t=0,down=0;for(size_t i=0;i<s.n.size();i++){auto&n=s.n[i];D act=n.ty=='S'?.37:n.ty=='G'?SCORE:n.ty=='L'?LOADT:n.ty=='T'?TOG:n.mode?INTK:GRAB;D need=0;
   if(n.ty=='G'){need=top(n.id,c[n.id])/UPV+.1;if(i&&s.n[i-1].ty=='S')need=0;down=top(n.id,c[n.id]++)/DNV;}else if(n.ty=='P'||n.ty=='L'){need=down-(i&&s.n[i-1].ty=='T'?mt[i-2]+TOG:0);}
   D w=i?max(mt[i-1],need):0;t+=w+act;if(e){e->w.push_back(i?w-mt[i-1]:0);e->act.push_back(act);}}

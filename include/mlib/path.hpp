@@ -23,6 +23,7 @@ struct DriveLimits {
 		float top = 74;      // in/s at full power
 		float accel = 190;   // in/s^2 from standing still at full power
 		float brake = 190;   // in/s^2 it plans to slow down with
+		float grip = 55;     // in/s^2 sideways before it slides in a curve (all omni wheels slide early); it slows down for that
 		float half = 5.5f;   // in: middle of the robot to the wheels
 		float speedGain = 0.12f; // power per in/s a wheel is off
 		float turnGain = 10;     // 1/s: heading error
@@ -115,7 +116,18 @@ class PathFollower {
 				bool done = false;
 		};
 		PathFollower(const Path& path, const DriveLimits& limits, float within = 0.4f, float endSpeed = 10, int stepMs = 10)
-			: path(path), lim(limits), within(within), endSpeed(endSpeed), dt(stepMs / 1000.0f), stillSteps(80 / stepMs) {}
+			: path(path), lim(limits), within(within), endSpeed(endSpeed), dt(stepMs / 1000.0f), stillSteps(80 / stepMs) {
+			// the most speed at every point: slow enough for the curve there, and able to brake for what comes next
+			for (int i = path.count() - 1; i >= 0; i--) {
+				at = i;
+				Split s = split(path[i].travel);
+				float drive = std::abs(s.left + s.right) / 2, turn = std::abs(s.left - s.right) / 2 / lim.half;
+				most[i] = std::min(lim.top, std::sqrt(lim.grip / std::max(1e-4f, drive * turn)));
+				if (i + 1 < path.count()) most[i] = std::min(most[i], std::sqrt(most[i + 1] * most[i + 1] + 2 * lim.brake * (path[i + 1].travel - path[i].travel)));
+				else most[i] = 0;
+			}
+			at = 0;
+		}
 
 		Power step(Spot now) {
 			// the speed of each side, from how the position moved
@@ -125,8 +137,8 @@ class PathFollower {
 			float spin = static_cast<float>(wrap(now.heading - last.heading) * RAD) / dt * lim.half;
 			float l = ahead + spin, r = ahead - spin;
 			// a position reset makes the position jump; that isn't speed, so only believe what the motors could do
-			const float most = lim.accel * 3 * dt;
-			if (!first) l = std::clamp(l, left - most, left + most), r = std::clamp(r, right - most, right + most);
+			const float jump = lim.accel * 3 * dt;
+			if (!first) l = std::clamp(l, left - jump, left + jump), r = std::clamp(r, right - jump, right + jump);
 			left = first ? l : 0.5f * left + 0.5f * l;
 			right = first ? r : 0.5f * right + 0.5f * r;
 			last = now;
@@ -150,7 +162,7 @@ class PathFollower {
 			// how fast the outside wheels should go: speed up as hard as the motors can, then brake for the end
 			const float k = lim.accel / lim.top;
 			float faster = ref + std::max(0.0f, lim.top * 0.97f - ref) * k * dt;
-			float stop = std::sqrt(2 * lim.brake * std::max(0.0f, toGo - 0.1f));
+			float stop = toGo < 1.5f ? std::sqrt(2 * lim.brake * std::max(0.0f, toGo - 0.1f)) : most[std::min(path.count() - 1, at + 1)];
 			float next = std::max(3.0f, std::min(faster, stop));
 			float change = (next - ref) / dt;
 			ref = next;
@@ -205,6 +217,7 @@ class PathFollower {
 			float dx = path[i].x - now.x, dy = path[i].y - now.y;
 			return dx * dx + dy * dy + turn * turn;
 		}
+		float most[Path::MAX];
 		const Path& path;
 		DriveLimits lim;
 		float within, endSpeed, dt;

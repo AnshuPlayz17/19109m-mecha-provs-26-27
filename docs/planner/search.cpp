@@ -26,6 +26,11 @@ int hits(D x,D y,D h,int&pen){D c=cos(rad(h)),s=sin(rad(h));if(W-fabs(x)-6.5*fab
  for(int i=0;i<4;i++){D dx=CXs[i]-x,dy=CYs[i]-y;if(dx*dx+dy*dy>300)continue;if(rgap(dx,dy,c,s,6.5,7.25,-7.25)<6)return -1;}
  for(int i=0;i<4;i++){D dx=MX[i]-x,dy=MY[i]-y;if(dx*dx+dy*dy<150&&rgap(dx,dy,c,s,6.5,7.25,-7.25)<1)pen|=1<<i;}
  int m=0;for(int i=0;i<NS;i++){D dx=SX[i]-x,dy=SY[i]-y;if(i==TG&&fabs(dx*c-dy*s)>3&&rgap(dx,dy,c,s,6.5,7.25,-7.25)<1.8)return -1;if(dx*dx+dy*dy<200&&rgap(dx,dy,c,s,6.5,7.25,-7.25)<1.6+MS)m|=1<<i;}return m;}
+const D GRIP=getenv("GRIP")?atof(getenv("GRIP")):50;
+// extra time a curve costs because an all-omni robot has to slow down for it (else it slides)
+struct Slow{int n=0;D l[330],m[330];void add(D ds,D dh){D dl=ds+HT*dh;if(dl<1e-6||n>=330)return;D kk=ds*dh/(HT*0+dl*dl);l[n]=dl;m[n++]=kk<1e-6?74:min(74.,sqrt(GRIP/kk));}
+ D extra(){bool any=0;for(int i=0;i<n;i++)any|=m[i]<73;if(!any)return 0;auto run=[&](bool lim){static thread_local D v[331];const D k=190/74.;v[n]=0;for(int i=n-1;i>=0;i--){D c=lim?min(m[i],i?m[i-1]:74.):74.;v[i]=min(c,sqrt(v[i+1]*v[i+1]+380*l[i]));}
+  D u=0,t=0;for(int i=0;i<n;i++){D w=min(v[i+1],sqrt(u*u+2*k*max(2.,74-u)*l[i]));if(i==n-1)w=0;D a=(u+w)/2;D peak=a;if(a<3)peak=sqrt(l[i]*95);t+=l[i]/max(peak,3.);u=w;}return t;};return max(0.,run(1)-run(0));}};
 struct Opt{F t;short mask;char e,sp,k,s;};
 struct Best{Opt o[3];Best(){for(auto&q:o)q.t=99;}
  F worst(int m){for(auto&q:o)if((q.mask&~m)==0)return q.t;return 99;}
@@ -47,13 +52,13 @@ bool path(P a,P b,int leave,int s,int ei,int sp,int ki,D&t,int&mask,int&pen,D ca
  if(ei&&!chain){t1=prof(e);if(tr)for(int i=0;i<=20;i++)rec(a.x+sh*leave*e*i/20,a.y+ch*leave*e*i/20,a.h,-1);}
  if(sp){D l=HT*rad(fabs(dh));t2=prof(l);if(t1+t2+prof(C)>cap)return 0;int q=max(1,(int)(fabs(dh)/(tr?3:13)));for(int i=1;i<=q;i++){int m=hits(c.x,c.y,c.h+dh*i/q,pen);if(m<0)return 0;mask|=m;}c.h=to;if(tr){tr->push_back({0,0,0,-2});for(int i=0;i<=20;i++)rec(c.x,c.y,to-dh+dh*i/20,-1);}}
  if(t1+t2+prof(C)>cap)return 0;
- D qx=s*sin(rad(c.h)),qy=s*cos(rad(c.h)),ex=s*sin(rad(b.h)),ey=s*cos(rad(b.h));if((qx*cx+qy*cy)<.1*C||(ex*cx+ey*cy)<.1*C)return 0;
+ Slow sl;if(chain)sl.add(e,0);D qx=s*sin(rad(c.h)),qy=s*cos(rad(c.h)),ex=s*sin(rad(b.h)),ey=s*cos(rad(b.h));if((qx*cx+qy*cy)<.1*C||(ex*cx+ey*cy)<.1*C)return 0;
  D d=KK[ki]*C,x1=c.x+qx*d,y1=c.y+qy*d,x2=b.x-ex*d,y2=b.y-ey*d,px=c.x,py=c.y,ph=c.h;int N=tr?160:max(8,min(30,(int)(C/2.6)));
  if(tr&&(t1||t2))tr->push_back({0,0,0,-2});if(chain&&tr)for(int i=0;i<=20;i++)rec(a.x+sh*leave*e*i/20,a.y+ch*leave*e*i/20,a.h,-1);
  if(tr)rec(c.x,c.y,c.h,-1);
  for(int i=1;i<=N;i++){D u=(D)i/N,v=1-u,w0=v*v*v,w1=3*v*v*u,w2=3*v*u*u,w3=u*u*u,x=w0*c.x+w1*x1+w2*x2+w3*b.x,y=w0*c.y+w1*y1+w2*y2+w3*b.y;D tx=v*v*(x1-c.x)+2*v*u*(x2-x1)+u*u*(b.x-x2),ty=v*v*(y1-c.y)+2*v*u*(y2-y1)+u*u*(b.y-y2);D h=ph+wrap(atan2(s*tx,s*ty)*180/PI-ph);
-  L+=hypot(x-px,y-py)+HT*rad(fabs(h-ph));int m=hits(x,y,h,pen);if(m<0)return 0;mask|=m;px=x;py=y;ph=h;rec(x,y,h,-1);}
- t=t1+t2+prof(L+(chain?e:0))+.3*__builtin_popcount(pen);return t<cap;}
+  L+=hypot(x-px,y-py)+HT*rad(fabs(h-ph));sl.add(hypot(x-px,y-py),rad(fabs(h-ph)));int m=hits(x,y,h,pen);if(m<0)return 0;mask|=m;px=x;py=y;ph=h;rec(x,y,h,-1);}
+ t=t1+t2+prof(L+(chain?e:0))+.3*__builtin_popcount(pen);if(t<cap)t+=sl.extra();return t<cap;}
 void leg(P a,P b,int leave,int s,int e0,Best&B,bool lvg=0){LV=lvg;for(int sp=0;sp<NSP;sp++)for(int ei=e0;ei<NE;ei++){if(!sp&&ei>e0&&leave!=s&&0)continue;for(int k=0;k<NK;k++){D t;int m,p;if(path(a,b,leave,s,ei,sp,k,t,m,p,B.o[2].t))B.add({(F)t,(short)m,(char)ei,(char)sp,(char)k,(char)s});}}}
 P gp(int g,D h){D r=g==2?12.35:11.35;return{GX[g]+r*sin(rad(h)),GY[g]+r*cos(rad(h)),h};}
 P sp_(int i,int mode,D h){D r=mode?-9.45:11.35;return{SX[i]+r*sin(rad(h)),SY[i]+r*cos(rad(h)),h};}

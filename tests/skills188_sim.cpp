@@ -22,13 +22,15 @@ static thread_local const PlanStep* route = SKILLS_188; // docs/planner/smooth.c
 struct Result { float time = 0, close = 99, endOff = 0, endTurn = 0, wall = 99; int hits = 0; float sweep = 0, lift = 0; bool pins[4] = {}; int pinCount() const { return pins[0] + pins[1] + pins[2] + pins[3]; } };
 
 /** `power`: battery / motor strength (1 = normal). `lean`: one side this much stronger. `slip`: how much more it rolls than planned at the start. */
+static float slide = 60; // in/s^2: how hard the wheels hold it from sliding sideways in a curve. All omni: low (PLANNED, 0.15 g)
 static FILE* frames = nullptr; // the video is made from this (docs/video3d/make_188.py)
 
-static Result drive(float power, float lean, float startOff, bool print, bool resets = false, int seed = 5, float* done = nullptr, int from = 0, int to = SKILLS_188_COUNT) {
+static Result drive(float power, float lean, float startOff, bool print, bool resets = false, int seed = 5, float* done = nullptr, int from = 0, int to = SKILLS_188_COUNT, float gripScale = 1) {
+	const double hold = slide * gripScale;
 	Result r;
 	DriveLimits lim;
 	const float k = lim.accel / lim.top;
-	double x = route[from].x + startOff, y = route[from].y, h = route[from].heading * RAD, wl = 0, wr = 0;
+	double x = route[from].x + startOff, y = route[from].y, h = route[from].heading * RAD, wl = 0, wr = 0, drift = 0;
 	bool gone[12] = {};
 	static thread_local Path parts[3];
 	float stepWall = 99;
@@ -100,7 +102,10 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 						wr += (p.right * lim.top * power - wr) * k * 0.001;
 						double v = (wl + wr) / 2, turn = (wl - wr) / 2 / lim.half;
 						h += turn * 0.001;
-						x += v * std::sin(h) * 0.001, y += v * std::cos(h) * 0.001;
+						// sideways: it wants to go on straight while the robot turns under it, only the wheels' grip stops that
+						drift -= v * turn * 0.001;
+						drift -= std::clamp(drift, -hold * 0.001, hold * 0.001);
+						x += (v * std::sin(h) + drift * std::cos(h)) * 0.001, y += (v * std::cos(h) - drift * std::sin(h)) * 0.001;
 					}
 					r.time += 0.01f;
 					if (frames) fprintf(frames, "F %.3f %.3f %.3f %.3f %d\n", r.time, x, y, h / RAD, i);
@@ -111,7 +116,7 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 			r.endOff = std::max(r.endOff, off), r.endTurn = std::max(r.endTurn, turn);
 			if (print) printf("%2d %c  drove %.2f s (all planned %.2f)  off %.2f in %.1f deg, wall %.2f\n", i, st.act, r.time - before, st.planned - prev, off, turn, stepWall);
 			stepWall = 99;
-			wl = wr = 0; // it stops to do something
+			wl = wr = drift = 0; // it stops to do something
 		}
 		if (frames) fprintf(frames, "F %.3f %.3f %.3f %.3f %d\n", r.time, x, y, h / RAD, i);
 		float there = r.time;
@@ -157,7 +162,8 @@ int main(int argc, char** argv) {
 	int clean = 0, inTime = 0, runsN = 200;
 	float slowest = 0, sum = 0;
 	for (int n = 0; n < runsN; n++) {
-		Result r = drive(1 + 0.05f * any(rng), 0.04f * any(rng), 0.3f * any(rng), false, true, n + 10);
+		float power = 1 + 0.05f * any(rng), lean = 0.04f * any(rng), off = 0.3f * any(rng);
+		Result r = drive(power, lean, off, false, true, n + 10, nullptr, 0, SKILLS_188_COUNT, 1 + 0.25f * any(rng));
 		clean += r.hits == 0 && r.wall > -0.15f && r.sweep < CLAW_SWEEP + 0.2f;
 		inTime += r.time < 60;
 		sum += r.time, slowest = std::max(slowest, r.time);
