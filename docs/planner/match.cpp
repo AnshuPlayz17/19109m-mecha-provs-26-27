@@ -7,7 +7,7 @@
 #define main skills_main
 #include "search.cpp"
 #undef main
-const int MAXMID=getenv("MAXMID")?atoi(getenv("MAXMID")):2; // how many midfield corner stacks it may use (only 5 points each)
+const int MAXMID=getenv("MAXMID")?atoi(getenv("MAXMID")):0; // how many midfield corner stacks it may use. 0: their cup has the solid half at the bottom, so on a goal they hide a yellow half and show a blue one
 int main(int ac,char**av){(void)ac;mkprof();const int want=atoi(av[1]),tog=atoi(av[2]),all=atoi(av[3]);const F LIM=atof(av[4]);
  const int GS[]={0,3,4},NS6=8; // Goal 2 (the preload), left short, bottom right short; the 6 stacks on our side + the 2 midfield corner stacks
  auto fix=[&](P p){int pen=0;return hits(p.x,p.y,p.h,pen);};
