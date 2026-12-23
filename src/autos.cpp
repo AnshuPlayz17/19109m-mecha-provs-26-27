@@ -7,6 +7,7 @@
 #include "robot.hpp"
 #include "field.hpp"
 #include "config.hpp"
+#include "skills188.hpp"
 #include "ui.hpp"
 
 using namespace cfg;
@@ -632,6 +633,154 @@ void runFast(const Step* steps, int count, int speed) {
 	ui::report("Goal 2 %d, shorts %d + %d | resets: goal/stack %d, live %d, biggest %.1f in", onGoal[0], onGoal[3], onGoal[4], r.point, r.live, r.biggest);
 }
 
+// ============================================================================
+// The planned skills runs: drives the planner's own curves (mlib's PathFollower), because they pass goals by half an inch
+// ============================================================================
+
+mlib::Path legParts[3]; // not made while running: the field can stop the auto at any moment
+
+/** Where the robot is, turned to the red side. */
+mlib::Spot redSpot() {
+	lemlib::Pose p = chassis.getPose();
+	return {mx(p.x), my(p.y), isRed ? p.theta : p.theta - 180};
+}
+
+/** Off the field only: A stops the run. */
+bool stopPressed() { return !pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_A); }
+
+/** Drives one leg. `near` gets the inches left on the last part, every 10 ms. False if it was stopped with A. */
+template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, int i, Near near) {
+	mlib::DriveLimits limits;
+	int parts = mlib::planLeg(redSpot(), {s.x, s.y, s.heading}, from.leaves(), s.arrives(), s.leg, limits.half, legParts);
+	for (int k = 0; k < parts; k++) {
+		mlib::PathFollower follower(legParts[k], limits);
+		std::uint32_t begin = pros::millis(), tick = begin;
+		std::uint32_t most = 1000 + static_cast<std::uint32_t>(legParts[k].length() * 40); // only for a robot that's stuck
+		while (true) {
+			auto power = follower.step(redSpot());
+			if (power.done) break;
+			chassis.tank(static_cast<int>(std::lround(power.left * 127)), static_cast<int>(std::lround(power.right * 127)), true);
+			if (k == parts - 1) near(follower.toGo());
+			if (stopPressed()) {
+				chassis.tank(0, 0, true);
+				return false;
+			}
+			if (pros::millis() - begin > most) {
+				ui::report("step %d: stuck, %.1f in short", i, follower.toGo());
+				break;
+			}
+			pros::Task::delay_until(&tick, 10);
+		}
+		chassis.tank(0, 0, true);
+	}
+	return true;
+}
+
+/** Runs a planned skills route (goals start empty). Missed pieces are skipped, and it stays parked if time runs out. */
+void runPlanned(const PlanStep* steps, int count) {
+	const float goalHeight[5] = {field::ALLIANCE_GOAL_HEIGHT, field::ALLIANCE_GOAL_HEIGHT, field::TALL_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT};
+	const float lift = SCORE_CLEAR_IN + HELD_PIECE_BELOW_CLAW_IN;
+	int onGoal[5] = {0, 0, 0, 0, 0};
+	// can the cascade reach every piece? If not, the robot would drive a stack into the ones already on the goal
+	float highest = 0;
+	for (int i = 0; i < count; i++) if (steps[i].act == 'S') highest = std::max(highest, field::stackTop(goalHeight[steps[i].goal], onGoal[steps[i].goal]++) + lift);
+	if (CASCADE_IN_PER_DEG != 0 && highest - CLAW_HEIGHT_DOWN > CASCADE_TRAVEL) {
+		ui::report("NOT RUN: needs the claw at %.1f in, it reaches %.1f in", highest, CLAW_HEIGHT_DOWN + CASCADE_TRAVEL);
+		return;
+	}
+	for (int& n : onGoal) n = 0;
+
+	std::uint32_t start = pros::millis();
+	auto seconds = [&] { return (pros::millis() - start) / 1000.0f; };
+	bool held = true;
+	std::uint32_t closedAt = 0;
+	auto closeClaw = [&] {
+		if (clawClosed()) return;
+		clawClose(false);
+		closedAt = pros::millis();
+	};
+	auto waitClosed = [&] { while (pros::millis() - closedAt < static_cast<std::uint32_t>(FAST_GRAB_MS)) pros::delay(5); };
+	clearResetStats();
+	liveResets(true);
+	clawClose(false); // the preload
+	for (int i = 0; i < count; i++) blackbox::plan(i, steps[i].act, steps[i].x, steps[i].y, steps[i].heading, steps[i].planned);
+	bool stopped = false;
+	for (int i = 0; i < count && !stopped; i++) {
+		const PlanStep& s = steps[i];
+		bool pickup = s.act == 'G' || s.act == 'W' || s.act == 'I' || s.act == 'L';
+		// on the tall goal it is parked: only leave if there's time to get back
+		if (pickup && i > 0 && i + 1 < count && steps[i - 1].goal == 2 && steps[i + 1].goal == 2 &&
+		    seconds() + (steps[i + 1].planned - steps[i - 1].planned) > SKILLS_END_S) {
+			ui::report("step %d: no time at %.1f s, stays parked", i, seconds());
+			break;
+		}
+		blackbox::onStep(i);
+		// get everything ready while driving
+		float height = 0;
+		if (s.act == 'S' && held) {
+			height = field::stackTop(goalHeight[s.goal], onGoal[s.goal]) + lift;
+			clawHeightTo(height);
+		} else if (pickup) {
+			clawOpen(false);
+			if (s.act == 'W') clawHeightTo(WALL_STACK_GRAB_IN);
+			else cascadeTo(0);
+			if (s.act == 'I') intake(127);
+		} else if (s.act == 'H') {
+			toggleBeside(s.x < s.y);
+		}
+		if (i > 0) stopped = !driveLeg(steps[i - 1], s, i, [&](float toGo) {
+			// the claw starts closing as it rolls onto the stack: when the sensor sees it, or by distance until that's measured
+			if ((s.act == 'G' || s.act == 'W') && (clawHasPin() || toGo < (CLAW_PIN_MM > 0 ? 0.6f : FAST_CLOSE_IN))) closeClaw();
+		});
+		if (stopped) break;
+		blackbox::arrived(i);
+		std::uint32_t there = pros::millis();
+		auto waited = [&](int ms) { return pros::millis() - there >= static_cast<std::uint32_t>(ms); };
+		// act
+		if (s.act == 'S' && held) {
+			for (int ms = 0; ms < 1500 && clawHeight() < height - FAST_CLEAR_OK_IN; ms += 10) pros::delay(10); // needed: too low knocks the stack over
+			if (scoreFast(FAST_DROP_MS, FAST_RELEASE_MS)) pointReset(mx(s.tx), my(s.ty), s.reach);
+			onGoal[s.goal]++;
+			held = false;
+		} else if (pickup) {
+			if (s.act == 'L') {
+				while (!waited(CLAW_PIN_MM > 0 ? SKILLS_LOAD_MAX_MS : SKILLS_LOAD_MS) && !clawHasPin()) pros::delay(5);
+				if (clawHasPin()) pros::delay(LOAD_SETTLE_MS); // it has to drop all the way in
+			} else if (s.act == 'I') {
+				while (!waited(SKILLS_INTAKE_MS - FAST_GRAB_MS) && !clawHasPin()) pros::delay(5);
+			}
+			closeClaw();
+			waitClosed();
+			intake(0);
+			held = CLAW_PIN_MM == 0 || clawHasPin();
+			cascadeTo(LOAD_LIFT);
+			if (!held) ui::report("step %d: %s missed at %.1f s", i, s.act == 'L' ? "load" : "stack", seconds());
+			if (s.act == 'L') wallReset(); // standing still and square to the walls
+			else if (held) pointReset(mx(s.tx), my(s.ty), s.reach);
+		} else if (s.act == 'H') {
+			chassis.tank(25, 25, true); // a light push into the toggle
+			while (!toggleDone && !waited(SKILLS_TOGGLE_MAX_MS)) pros::delay(10);
+			chassis.tank(0, 0, true);
+			if (!toggleDone) ui::report("%s toggle: color NOT seen", s.x < s.y ? "left" : "bottom");
+			toggleRun++; // the toggle task stops, the intake is free again
+			pros::delay(15);
+			intake(0);
+		}
+		blackbox::finished(i);
+	}
+	blackbox::onStep(-1);
+	toggleRun++;
+	intake(0);
+	chassis.tank(0, 0, true);
+	liveResets(false);
+	if (stopped) ui::report("stopped with A at %.1f s", seconds());
+	ui::report("on: G2 %d/5, G3 %d/6, short %d/2, tall %d/5", onGoal[0], onGoal[1], onGoal[4], onGoal[2]);
+	ResetStats r = resetStats();
+	ui::report("resets: wall %d, goal/stack %d, live %d, biggest %.1f in", r.wall, r.point, r.live, r.biggest);
+}
+
+void skills188() { runPlanned(SKILLS_188, SKILLS_188_COUNT); }
+
 [[maybe_unused]] void skills128() { runRoute(SKILLS_128, sizeof(SKILLS_128) / sizeof(Step)); }
 [[maybe_unused]] void skills138() { runRoute(SKILLS_138, sizeof(SKILLS_138) / sizeof(Step)); }
 [[maybe_unused]] void skills148() { runRoute(SKILLS_148, sizeof(SKILLS_148) / sizeof(Step)); }
@@ -647,6 +796,7 @@ const AutoEntry AUTOS[] = {
 	// S1-S3 (skills 128 / 138 / 148) are OUT of the picker: their routes drive through Goal 2, Goal 3 and
 	// the tall goal (the planner ignored the goal being scored on). Re-plan them before putting them back.
 	{"A1: Qualifier AWP", awpQualifier, -63.5f, -9.0f, 270.0f},
+	{"S188: Skills 188", skills188, SKILLS_188[0].x, SKILLS_188[0].y, SKILLS_188[0].heading},
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 
