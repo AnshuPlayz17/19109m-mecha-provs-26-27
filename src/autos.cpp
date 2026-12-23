@@ -497,7 +497,7 @@ void turnedTo(float heading, bool beforeLongDrive = false) {
 }
 
 /** The claw missed: opens, pulls forward a little and backs in again, slightly deeper. True if it has it now. */
-bool grabAgain(const Step& s, int speed) {
+template <typename AnyStep> bool grabAgain(const AnyStep& s, int speed) {
 	float h = mh(s.heading) * M_PI / 180, x = mx(s.x), y = my(s.y);
 	clawOpen(false);
 	x += RETRY_OUT_IN * std::sin(h), y += RETRY_OUT_IN * std::cos(h);
@@ -648,7 +648,7 @@ mlib::Spot redSpot() {
 /** Off the field only: A stops the run. */
 bool stopPressed() { return !pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_A); }
 
-/** Drives one leg. `near` gets the inches left on the last part, every 10 ms. False if it was stopped with A. */
+/** Drives one leg. `near` runs every 10 ms with the inches left on the last part (99 before that). False if it was stopped with A. */
 template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, int i, Near near) {
 	mlib::DriveLimits limits;
 	int parts = mlib::planLeg(redSpot(), {s.x, s.y, s.heading}, from.leaves(), s.arrives(), s.leg, limits.half, legParts);
@@ -660,7 +660,7 @@ template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, 
 			auto power = follower.step(redSpot());
 			if (power.done) break;
 			chassis.tank(static_cast<int>(std::lround(power.left * 127)), static_cast<int>(std::lround(power.right * 127)), true);
-			if (k == parts - 1) near(follower.toGo());
+			near(k == parts - 1 ? follower.toGo() : 99.0f);
 			if (stopPressed()) {
 				chassis.tank(0, 0, true);
 				return false;
@@ -700,6 +700,22 @@ void runPlanned(const PlanStep* steps, int count) {
 		closedAt = pros::millis();
 	};
 	auto waitClosed = [&] { while (pros::millis() - closedAt < static_cast<std::uint32_t>(FAST_GRAB_MS)) pros::delay(5); };
+	// a stack goes from the intake into the claw while the robot already drives off
+	bool loading = false;
+	std::uint32_t loadingSince = 0;
+	double liftTo = 0; // where the cascade goes once the claw has it
+	auto finishLoading = [&] {
+		if (!loading) return;
+		if (!clawClosed()) {
+			if (clawHasPin() || pros::millis() - loadingSince >= static_cast<std::uint32_t>(SKILLS_FINISH_INTAKE_MS * (CLAW_PIN_MM > 0 ? 2 : 1))) closeClaw();
+		} else if (pros::millis() - closedAt >= static_cast<std::uint32_t>(FAST_GRAB_MS)) {
+			loading = false;
+			intake(0);
+			held = CLAW_PIN_MM == 0 || clawHasPin();
+			if (held) clawHeightTo(liftTo);
+			else ui::report("stack missed at %.1f s", seconds());
+		}
+	};
 	clearResetStats();
 	liveResets(true);
 	clawClose(false); // the preload
@@ -717,9 +733,10 @@ void runPlanned(const PlanStep* steps, int count) {
 		blackbox::onStep(i);
 		// get everything ready while driving
 		float height = 0;
-		if (s.act == 'S' && held) {
+		if (s.act == 'S' && (held || loading)) {
 			height = field::stackTop(goalHeight[s.goal], onGoal[s.goal]) + lift;
-			clawHeightTo(height);
+			liftTo = height;
+			if (!loading) clawHeightTo(height);
 		} else if (pickup) {
 			clawOpen(false);
 			if (s.act == 'W') clawHeightTo(WALL_STACK_GRAB_IN);
@@ -729,11 +746,16 @@ void runPlanned(const PlanStep* steps, int count) {
 			toggleBeside(s.x < s.y);
 		}
 		if (i > 0) stopped = !driveLeg(steps[i - 1], s, i, [&](float toGo) {
+			finishLoading();
 			// the claw starts closing as it rolls onto the stack: when the sensor sees it, or by distance until that's measured
 			if ((s.act == 'G' || s.act == 'W') && (clawHasPin() || toGo < (CLAW_PIN_MM > 0 ? 0.6f : FAST_CLOSE_IN))) closeClaw();
 		});
 		if (stopped) break;
 		blackbox::arrived(i);
+		while (loading) { // only if it got here before the claw has the stack
+			finishLoading();
+			pros::delay(5);
+		}
 		std::uint32_t there = pros::millis();
 		auto waited = [&](int ms) { return pros::millis() - there >= static_cast<std::uint32_t>(ms); };
 		// act
@@ -743,16 +765,24 @@ void runPlanned(const PlanStep* steps, int count) {
 			onGoal[s.goal]++;
 			held = false;
 		} else if (pickup) {
+			// needed: the claw has to be down to get anything (normally it already is)
+			while ((s.act == 'L' || s.act == 'I') && !cascadeAtBottom() && cascadeInches() > 1 && !waited(1000)) pros::delay(5);
 			if (s.act == 'L') {
 				while (!waited(CLAW_PIN_MM > 0 ? SKILLS_LOAD_MAX_MS : SKILLS_LOAD_MS) && !clawHasPin()) pros::delay(5);
 				if (clawHasPin()) pros::delay(LOAD_SETTLE_MS); // it has to drop all the way in
-			} else if (s.act == 'I') {
-				while (!waited(SKILLS_INTAKE_MS - FAST_GRAB_MS) && !clawHasPin()) pros::delay(5);
+			} else if (s.act == 'I') { // just until the intake has a hold of it; the rest happens on the way
+				while (!waited(INTAKE_STACK_MM > 0 ? SKILLS_INTAKE_MAX_MS : SKILLS_INTAKE_MS) && !intakeHasStack() && !clawHasPin()) pros::delay(5);
+				pointReset(mx(s.tx), my(s.ty), s.reach);
+				loading = true;
+				loadingSince = pros::millis();
+				blackbox::finished(i);
+				continue;
 			}
 			closeClaw();
 			waitClosed();
-			intake(0);
 			held = CLAW_PIN_MM == 0 || clawHasPin();
+			// a second try only if everything still fits in the minute
+			if (!held && s.act != 'L' && mlib::fits(seconds(), RETRY_S, steps[count - 1].planned - s.planned, SKILLS_END_S)) held = grabAgain(s, AWP_SPEED);
 			cascadeTo(LOAD_LIFT);
 			if (!held) ui::report("step %d: %s missed at %.1f s", i, s.act == 'L' ? "load" : "stack", seconds());
 			if (s.act == 'L') wallReset(); // standing still and square to the walls
@@ -774,7 +804,7 @@ void runPlanned(const PlanStep* steps, int count) {
 	chassis.tank(0, 0, true);
 	liveResets(false);
 	if (stopped) ui::report("stopped with A at %.1f s", seconds());
-	ui::report("on: G2 %d/5, G3 %d/6, short %d/2, tall %d/5", onGoal[0], onGoal[1], onGoal[4], onGoal[2]);
+	ui::report("on: G2 %d/5, G3 %d/5, short %d/3, tall %d/5", onGoal[0], onGoal[1], onGoal[4], onGoal[2]);
 	ResetStats r = resetStats();
 	ui::report("resets: wall %d, goal/stack %d, live %d, biggest %.1f in", r.wall, r.point, r.live, r.biggest);
 }

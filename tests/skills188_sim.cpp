@@ -13,21 +13,27 @@ static const float OBST[][3] = {{-2*T,-T,3.5},{-T,-2*T,3.5},{0,0,4.5},{-2*T,T,3.
 static const float STACKS[][2] = {{-69.5f,24},{-69.5f,-24},{-T,-T},{-2*T,-2*T},{-24,-69.5f},{24,-69.5f},{69.5f,24},{T,T},{2*T,2*T},{24,69.5f},{-24,69.5f},{69.5f,-24}};
 
 static const float CLAW_SWEEP = 2.2f; // in: how far to the side the stack may be while the open claw leaves it (PLANNED)
+// how long things take while standing still, s (PLANNED: measure on the robot)
+static const float SCORE_S = 0.2f, GRAB_S = 0.07f, LOAD_S = 0.5f, TOGGLE_S = 0.35f, START_S = 0.37f, INTAKE_S = 0.2f;
+static const float FINISH_INTAKE_S = 0.25f; // the stack goes on into the claw while it already drives off; then it can lift
+static const float UP = 30, DOWN = 40; // the cascade, in/s
 static thread_local const PlanStep* route = SKILLS_188; // docs/planner/smooth.cpp tries changed ones
 
-struct Result { float time = 0, close = 99, endOff = 0, endTurn = 0, wall = 99; int hits = 0; float sweep = 0; bool pins[4] = {}; int pinCount() const { return pins[0] + pins[1] + pins[2] + pins[3]; } };
+struct Result { float time = 0, close = 99, endOff = 0, endTurn = 0, wall = 99; int hits = 0; float sweep = 0, lift = 0; bool pins[4] = {}; int pinCount() const { return pins[0] + pins[1] + pins[2] + pins[3]; } };
 
 /** `power`: battery / motor strength (1 = normal). `lean`: one side this much stronger. `slip`: how much more it rolls than planned at the start. */
-static Result drive(float power, float lean, float startOff, bool print, bool resets = false) {
+static FILE* frames = nullptr; // the video is made from this (docs/video3d/make_188.py)
+
+static Result drive(float power, float lean, float startOff, bool print, bool resets = false, int seed = 5, float* done = nullptr, int from = 0, int to = SKILLS_188_COUNT) {
 	Result r;
 	DriveLimits lim;
 	const float k = lim.accel / lim.top;
-	double x = route[0].x + startOff, y = route[0].y, h = route[0].heading * RAD, wl = 0, wr = 0;
+	double x = route[from].x + startOff, y = route[from].y, h = route[from].heading * RAD, wl = 0, wr = 0;
 	bool gone[12] = {};
 	static thread_local Path parts[3];
 	float stepWall = 99;
 	bool leaving = false;
-	std::mt19937 rng(5);
+	std::mt19937 rng(seed);
 	std::normal_distribution<float> noise(0, 1);
 	int ticks = 0;
 	auto check = [&](int step) {
@@ -64,12 +70,17 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 		if (wall < stepWall) stepWall = wall;
 		r.wall = std::min(r.wall, wall);
 	};
-	float prev = 0;
-	for (int i = 0; i < SKILLS_188_COUNT; i++) {
+	float prev = 0, height = 0, freeAt = 0; // of the claw, and when it may start to lift
+	int on[5] = {};
+	for (int i = 0; i < from; i++) { // only part of the run: what happened before
+		if (route[i].act == 'S') on[route[i].goal]++;
+		for (int s = 0; s < 12; s++) if (std::hypot(STACKS[s][0] - route[i].tx, STACKS[s][1] - route[i].ty) < 0.3f) gone[s] = true;
+	}
+	for (int i = from; i < to; i++) {
 		const PlanStep& st = route[i];
 		float before = r.time;
 		leaving = true;
-		if (i > 0) {
+		if (i > from) {
 			Spot now {static_cast<float>(x), static_cast<float>(y), static_cast<float>(h / RAD)};
 			int n = planLeg(now, {st.x, st.y, st.heading}, route[i - 1].leaves(), st.arrives(), st.leg, lim.half, parts);
 			for (int j = 0; j < n; j++) {
@@ -92,6 +103,7 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 						x += v * std::sin(h) * 0.001, y += v * std::cos(h) * 0.001;
 					}
 					r.time += 0.01f;
+					if (frames) fprintf(frames, "F %.3f %.3f %.3f %.3f %d\n", r.time, x, y, h / RAD, i);
 					check(i);
 				}
 			}
@@ -101,23 +113,56 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 			stepWall = 99;
 			wl = wr = 0; // it stops to do something
 		}
+		if (frames) fprintf(frames, "F %.3f %.3f %.3f %.3f %d\n", r.time, x, y, h / RAD, i);
+		float there = r.time;
+		if (st.act == 'S') { // wait for the cascade if it isn't up yet
+			const float goals[5] = {3.25f, 3.25f, 8.77f, 5.77f, 5.77f};
+			height = goals[st.goal] + (on[st.goal] ? 5.9f + 6.5f * (on[st.goal] - 1) : 0) + 1.2f;
+			on[st.goal]++;
+			float ready = i > from + 1 ? freeAt + height / UP + 0.1f : 0;
+			if (ready > r.time) r.lift += ready - r.time, r.time = ready;
+		} else if (st.act != 'H') { // down again before the next pickup
+			float ready = freeAt + height / DOWN;
+			if (ready > r.time) r.lift += ready - r.time, r.time = ready;
+			height = 0;
+		}
 		prev = st.planned;
-		r.time += st.act == 'H' ? (i ? 0.35f : 0.37f) : st.act == 'S' ? 0.2f : st.act == 'I' ? 0.4f : st.act == 'L' ? 0.5f : 0.07f;
+		r.time += st.act == 'H' ? (i ? TOGGLE_S : START_S) : st.act == 'S' ? SCORE_S : st.act == 'I' ? INTAKE_S : st.act == 'L' ? LOAD_S : GRAB_S;
+		if (st.act != 'H') freeAt = r.time + (st.act == 'I' ? FINISH_INTAKE_S : 0);
+		if (done) done[i] = r.time;
+		if (frames) fprintf(frames, "E %d %c %d %.1f %.1f %.3f %.3f %.2f\n", i, st.act, st.goal, st.tx, st.ty, there, r.time, height);
 		for (int s = 0; s < 12; s++) if (std::hypot(STACKS[s][0] - st.tx, STACKS[s][1] - st.ty) < 0.3f) gone[s] = true;
 	}
 	return r;
 }
 
 #ifndef NO_MAIN
-int main(int argc, char**) {
+int main(int argc, char** argv) {
+	if (argc > 2) { // skills188_sim frames <file>
+		frames = fopen(argv[2], "w");
+		drive(1, 0, 0, false);
+		return fclose(frames);
+	}
 	bool ok = true;
 	struct { const char* name; float power, lean, start, most; bool resets = false; } runs[] = {{"as planned", 1, 0, 0, 60}, {"5% weaker", 0.95f, 0, 0, 62}, {"5% stronger", 1.05f, 0, 0, 60}, {"one side 4% stronger", 1, 0.04f, 0, 60}, {"starts 0.3 in off", 1, 0, 0.3f, 60}, {"noise and resets", 1, 0, 0, 60, true}};
 	for (auto& t : runs) {
 		Result r = drive(t.power, t.lean, t.start, argc > 1 && t.power == 1 && t.lean == 0 && t.start == 0 && !t.resets, t.resets);
 		bool good = r.hits == 0 && r.sweep < CLAW_SWEEP && r.wall > 0 && r.time < t.most && r.endOff < 1;
 		ok &= good;
-		printf("%s  188 %-22s %.2f s, goals and clusters %.2f in clear, wall %.2f, worst stop %.2f in %.1f deg off, touches %d, claw sideways %.1f, pins pushed %d\n", good ? "ok  " : "FAIL", t.name, r.time, r.close, r.wall, r.endOff, r.endTurn, r.hits, r.sweep, r.pinCount());
+		printf("%s  188 %-22s %.2f s, goals and clusters %.2f in clear, wall %.2f, worst stop %.2f in %.1f deg off, touches %d, claw sideways %.1f, pins pushed %d, waits for the lift %.1f s\n", good ? "ok  " : "FAIL", t.name, r.time, r.close, r.wall, r.endOff, r.endTurn, r.hits, r.sweep, r.pinCount(), r.lift);
 	}
-	return !ok;
+	// 200 different robots: battery, sides, start spot, noise and resets all a bit different every time
+	std::mt19937 rng(1);
+	std::uniform_real_distribution<float> any(-1, 1);
+	int clean = 0, inTime = 0, runsN = 200;
+	float slowest = 0, sum = 0;
+	for (int n = 0; n < runsN; n++) {
+		Result r = drive(1 + 0.05f * any(rng), 0.04f * any(rng), 0.3f * any(rng), false, true, n + 10);
+		clean += r.hits == 0 && r.wall > -0.15f && r.sweep < CLAW_SWEEP + 0.2f;
+		inTime += r.time < 60;
+		sum += r.time, slowest = std::max(slowest, r.time);
+	}
+	printf("%s  200 random robots: %d without touching anything, %d in time, %.2f s on average, slowest %.2f s\n", clean >= 190 && inTime >= 190 ? "ok  " : "FAIL", clean, inTime, sum / runsN, slowest);
+	return !ok || clean < 190 || inTime < 190;
 }
 #endif

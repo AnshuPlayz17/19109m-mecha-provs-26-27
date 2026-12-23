@@ -143,7 +143,9 @@ constexpr double SCORE_CLEAR_IN = 1.0;        // PLANNED: lift the held piece th
 constexpr double HELD_PIECE_BELOW_CLAW_IN = 0; // MEASURE: how far the bottom of a held piece hangs below the bottom of the claw, in
 constexpr double WALL_STACK_GRAB_IN = 0;      // MEASURE: claw height (bottom of the claw above the floor) that grabs the top cup + pin of a wall stack, in
 // The 188 run (S188): tuned in tests/skills188_sim.cpp, so change these only together with that test
-constexpr int SKILLS_INTAKE_MS = 400;         // PLANNED: after reaching a stack, how long the intake gets to bring it to the claw
+constexpr int SKILLS_INTAKE_MS = 200;         // PLANNED: at a stack, how long until the intake has a hold of it (sooner if a sensor sees it)
+constexpr int SKILLS_INTAKE_MAX_MS = 400;     // PLANNED: with INTAKE_STACK_MM measured: longest wait for the sensor to see it
+constexpr int SKILLS_FINISH_INTAKE_MS = 130;  // PLANNED: then it drives off, and this long after that the stack is in the claw (sooner if the claw sees it)
 constexpr int SKILLS_LOAD_MS = 400;           // PLANNED: how long to wait for a load while CLAW_PIN_MM isn't measured
 constexpr int SKILLS_LOAD_MAX_MS = 1500;      // PLANNED: with the sensor: give up on a load after this
 constexpr int SKILLS_TOGGLE_MAX_MS = 800;     // PLANNED: longest wait for the opticals to see our color

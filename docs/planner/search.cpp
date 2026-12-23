@@ -1,6 +1,3 @@
-// Skills planner, step 1: tries orders and drives for the 188 run (positions every 5 degrees, no crashes allowed).
-// g++ -O3 -march=native -ffast-math -pthread -DFINE=72 search.cpp -o search && CAP=5 SCORE=.2 ./search 85 31 order.txt [start_orders.seq]
-// CAP = the most pieces allowed on the tall goal
 #include <bits/stdc++.h>
 #include <thread>
 using namespace std; typedef double D; typedef float F; const D PI=M_PI,W=71.4,T=23.8,HT=5.5;
@@ -67,7 +64,7 @@ int kind(int n){return n<LOADN?(n/NH)%2:n==LOADN?0:2;} // 0 arrive backwards, 1/
 Best *GP,*PG,*TP; // goal->pick, pick->goal, toggle->pick
 template<class Fn>void par(int n,Fn f){atomic<int>q{0};vector<thread>v;for(int k=0;k<4;k++)v.emplace_back([&]{for(int i;(i=q++)<n;)f(i);});for(auto&t:v)t.join();}
 D env(const char*n,D d){const char*v=getenv(n);return v?atof(v):d;}
-const D UPV=env("UPV",30),DNV=UPV*4/3,SCORE=env("SCORE",.30),GRAB=.07,INTK=.40,LOADT=.50,TOG=.35;
+const D UPV=env("UPV",30),DNV=UPV*4/3,SCORE=env("SCORE",.30),GRAB=.07,INTK=env("INTK",.40),LOADT=.50,TOG=.35;
 D top(int g,int n){return GH[g]+(n?5.9+6.5*(n-1):0)+1.2;}
 struct Seq{int n=17;int pc[17],g[18];int tog;}; // pc: 0..11 stack, 12 bare load, 13 stack load; g[0] preload
 int lastPick[17],lastGoal[18];int usedTog;
@@ -83,8 +80,9 @@ F eval(const Seq&q,bool keep=false){static thread_local F f[18][NH],pk[17][2*NH]
  F r=999;int ri=0;for(int i=0;i<NH;i++)if(f[17][i]<90){P p=GPp[prev*NH+i];D rem=(fabs(p.x)+fabs(p.y)-T)/1.41421+2;F t=f[17][i]+(rem>0?prof(rem)+.1:0);if(t<r)r=t,ri=i;}
  if(keep){int i=ri;for(int k=16;k>=0;k--){lastGoal[k+1]=i;int j=bp[k+1][i];int s=q.pc[k];lastPick[k]=(s<12?s*2*NH:LOADN)+j;if(k==q.tog)usedTog=bt[k][j];i=bg[k][j];}lastGoal[0]=i;}
  return r;}
+const int CAPG=(int)env("CAPG",6);
 const int CAP=(int)env("CAP",6);
-bool okSeq(const Seq&q){int c[NG]={0};for(int k=0;k<18;k++){int g=q.g[k];bool bare=k==0||q.pc[k-1]==12;if((c[g]==0)!=bare)return 0;if(++c[g]>(g==2?CAP:6))return 0;}return 1;}
+bool okSeq(const Seq&q){int c[NG]={0};for(int k=0;k<18;k++){int g=q.g[k];bool bare=k==0||q.pc[k-1]==12;if((c[g]==0)!=bare)return 0;if(++c[g]>(g==2?CAP:CAPG))return 0;}return 1;}
 int main(int ac,char**av){mkprof();D secs=atof(av[1]);int fixed=ac>2?atoi(av[2]):0; // fixed: bit mask of goals allowed
  if(!fixed)fixed=31;auto t0=chrono::steady_clock::now();auto el=[&]{return chrono::duration<D>(chrono::steady_clock::now()-t0).count();};
  auto fix=[&](P p){int pen=0;return hits(p.x,p.y,p.h,pen);};
@@ -98,7 +96,7 @@ int main(int ac,char**av){mkprof();D secs=atof(av[1]);int fixed=ac>2?atoi(av[2])
  par(NP,[&](int n){if(PO[n]&&(n<TOGN||n==STARTN))for(int a=0;a<NG*NH;a++)if(GO_[a])leg(PP[n],GPp[a],kind(n)?-1:1,-1,0,PG[n*NG*NH+a]);});
  par(5*NP,[&](int i){int n=i%NP;if(n<TOGN&&PO[n])leg(PP[TOGN+i/NP],PP[n],-1,kind(n)?1:-1,0,TP[i]);});
  printf("tables %.0f s\n",el());fflush(stdout);
- vector<pair<F,Seq>> res(4);par(4,[&](int w){mt19937 r(w*77+7);auto R=[&](int n){return (int)(r()%n);};auto U=[&]{return r()/4294967296.;};pair<F,Seq>best;best.first=9999;
+ vector<pair<F,Seq>> res(4);par(4,[&](int w){mt19937 r(w*77+(int)env("SEED",7));auto R=[&](int n){return (int)(r()%n);};auto U=[&]{return r()/4294967296.;};pair<F,Seq>best;best.first=9999;
   int st=0;while(el()<secs){D T0=el(),TE=min(secs,T0+max(12.,(secs-T0)/2));Seq q;// user's order as the first start
    int o[17]={0,1,2,3,12,4,13,13,13,13,13,12,5,6,7,8,9},g[18]={0,0,0,0,0,1,1,1,1,1,1,0,2,2,2,2,2,2};copy(o,o+17,q.pc);copy(g,g+18,q.g);q.tog=12;
    if(fixed!=31&&!(fixed&4))for(auto&x:q.g)if(x==2)x=(fixed&16)?4:3; if(ac>4){ifstream f(av[4]);vector<Seq>v;Seq a;while(f>>a.tog){for(int&x:a.pc)f>>x;for(int&x:a.g)f>>x;v.push_back(a);}q=v[(w+st)%v.size()];}F c=eval(q);if(w==0&&st==0)printf("old order, new planner: %.2f\n",c);if(st++||w){if(best.first<900&&R(2))q=best.second,c=best.first;}
