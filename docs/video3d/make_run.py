@@ -2,8 +2,12 @@
 g++ -std=c++20 -O2 -DRUN=183 tests/skills_sim.cpp -o sim && ./sim frames run.txt && python3 docs/video3d/make_run.py 183 run.txt docs/video3d/r183s.json"""
 import bisect, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); FPS = 60
-D = json.load(open(os.path.join(HERE, "r188y.json"))) # the field
-notes = re.findall(r"^\t\{'.*// (.*)$", open(os.path.join(HERE, "..", "..", "include", f"skills{sys.argv[1]}.hpp")).read(), re.M)
+RUN = sys.argv[1]
+INFO = {"183": ("Skills 183 · safe run", ""), "188": ("Skills 188 · max 5 per goal", ""), "A1": ("A1 · AWP alone", "7 halves on 3 goals · both toggles"), "A2": ("A2 · AWP + 6th piece", "7 halves on 3 goals, 6th piece on the way"),
+        "A3": ("A3 · Bottom side", "6 halves on 2 goals · bottom toggle"), "A4": ("A4 · Left side", "6 halves on 2 goals · left toggle"), "A5": ("A5 · Short safe", "4 halves on 2 goals · left toggle")}[RUN]
+MATCH = RUN[0] == "A"
+D = json.load(open(os.path.join(HERE, "rawp.json" if MATCH else "r188y.json"))) # the field
+notes = re.findall(r"^\t\{'.*// (.*)$", open(os.path.join(HERE, "..", "..", "include", "routes", f"{RUN}.hpp")).read(), re.M)
 F, E = [], []
 for l in open(sys.argv[2]):
     q = l.split()
@@ -12,10 +16,10 @@ for l in open(sys.argv[2]):
 GOAL = ["G2", "G3", "TALL", "LS", "BR"]; NAME = ["Red Goal 2", "Red Goal 3", "the tall goal", "the left short goal", "the bottom-right short goal"]
 WHERE = {"A": "wall stack by the left short goal", "C": "wall stack beside Red Goal 2", "B": "wall stack under Red Goal 3", "D": "bottom wall stack on the blue side", "FS": "red line stack", "CS": "red corner line stack",
          "FS2": "blue line stack", "CS2": "blue corner line stack", "T": "top wall stack (left)", "T2": "top wall stack (right)", "R2": "right wall stack (top)", "X0": "right wall stack (bottom)"}
-total = E[-1]["b"]; last = [e["goal"] for e in E]; on = {}; ev, carry, lift, steps = [], [(0, 1)], [(0, 1.5)], []; kind = 1; worth = 10; loads = 0
+total = E[-1]["b"]; last = [e["goal"] for e in E] + [3, 4] * MATCH; on = {3: 1, 4: 1} if MATCH else {}; ev, carry, lift, steps = [], [(0, 1)], [(0, 1.5)], []; kind = 1; worth = 10; loads = 0
 for e, note in zip(E, notes):
     if e["act"] == "H":
-        ev.append({"t": e["b"], "type": "toggle", "which": "L" if e["i"] == 0 else "B"}); steps.append("Preload in the claw, intake flips the left wall toggle" if e["i"] == 0 else "Bottom wall toggle: intake flips it red")
+        ev.append({"t": e["b"], "type": "toggle", "which": "L" if (e["i"] == 0) != (RUN == "A3") else "B"}); steps.append(f"Preload in the claw, intake flips the {'bottom' if RUN == 'A3' else 'left'} toggle" if e["i"] == 0 else "Bottom wall toggle: intake flips it red")
     elif e["act"] == "S":
         g = e["goal"]; n = on.get(g, 0); on[g] = n + 1; t = e["b"] - .06; assert (n == 0) == (kind == 1), "a bare pin goes first"
         a = max(lift[-1][0], e["b"] - .2 - e["up"] / 30 - .1); lift += [(a, lift[-1][1]), (max(a, e["b"] - .2), e["up"]), (t, e["up"] - 1.2), (e["b"] + e["up"] / 40, 0)]
@@ -24,7 +28,8 @@ for e, note in zip(E, notes):
         t = e["b"] - .03; key = note.split()[-1] if e["act"] != "L" else None; pin = e["act"] == "C"; kind = 1 if pin or "BARE" in note else 2; worth = 5 if pin else 10; loads += e["act"] == "L"
         ev.append({"t": t, "type": "pickup", "target": key, "kind": kind, "act": "load" if e["act"] == "L" else "intake" if e["act"] in "IC" else "grab"}); carry.append((t, kind))
         steps.append(f"Loader: load {loads} ({'bare pin' if kind == 1 else 'stack'})" if e["act"] == "L" else "Drive forward, INTAKE a pin from the " + ("right" if key[1] == "B" else "left") + " cluster" if pin else ("Drive forward, INTAKE the " if e["act"] == "I" else "Back onto the ") + WHERE[key])
-assert len(steps) == len(notes) and loads <= 7 and abs(F[-1][1]) + abs(F[-1][2]) < 23.8
+assert len(steps) == len(notes) and loads <= 7 and (MATCH or abs(F[-1][1]) + abs(F[-1][2]) < 23.8)
+if MATCH: total = min(total, 15); ev = [e for e in ev if e["t"] <= total] # the field cuts it off
 def mix(P, q):
     k = bisect.bisect_right([p[0] for p in P], q); lo, hi = P[max(0, k - 1)], P[min(k, len(P) - 1)]
     u = 0 if hi[0] <= lo[0] else (q - lo[0]) / (hi[0] - lo[0]); return [a + (b - a) * min(1, max(0, u)) for a, b in zip(lo[1:4], hi[1:4])], (hi if u > 0 else lo)
@@ -32,6 +37,10 @@ fr = {k: [] for k in ("x", "y", "h", "lift", "carry", "step")}; T = [f[0] for f 
 for f in range(int(total * FPS) + 2):
     q = min(f / FPS, total - 1e-6); (x, y, h), _ = mix(F[max(0, bisect.bisect_right(T, q) - 2):bisect.bisect_right(T, q) + 2], q); (z,), _ = mix(lift, q)
     for k, v in zip(fr, (round(x, 3), round(y, 3), round(h, 2), round(max(0, z), 2), [c for w, c in carry if w <= q][-1], min(len(E) - 1, bisect.bisect_right(EB, q)))): fr[k].append(v)
-ev.append({"t": total, "type": "park", "pts": 8}); pts = sum(e.get("pts", 0) for e in ev)
-D.update(title={"183": "Skills 183 · safe run", "188": "Skills 188 · max 5 per goal"}[sys.argv[1]], total=total, frames=fr, events=sorted(ev, key=lambda e: e["t"]), steps=steps)
+if not MATCH: ev.append({"t": total, "type": "park", "pts": 8})
+pts = sum(e.get("pts", 0) for e in ev)
+D.update(title=INFO[0], total=total, frames=fr, events=sorted(ev, key=lambda e: e["t"]), steps=steps)
+if MATCH: # the partner of A1 and A2 only leaves the wall; for the others it works on its own side (not drawn)
+    D.update(limit=15.0, phase="AUTONOMOUS", summary=INFO[1]); P = D.pop("partner")
+    if RUN in ("A1", "A2"): y = P["y"]; n = len(fr["x"]); D["partner"] = {**P, "y": (y + [y[-1]] * n)[:n]}
 json.dump(D, open(sys.argv[3], "w")); print(round(total, 2), "s,", pts, "points,", {GOAL[k]: v for k, v in on.items()}, "loads", loads)

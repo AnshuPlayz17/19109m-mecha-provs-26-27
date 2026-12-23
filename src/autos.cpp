@@ -7,8 +7,7 @@
 #include "robot.hpp"
 #include "field.hpp"
 #include "config.hpp"
-#include "skills183.hpp"
-#include "skills188.hpp"
+#include "routes/all.hpp"
 #include "ui.hpp"
 
 using namespace cfg;
@@ -635,7 +634,7 @@ void runFast(const Step* steps, int count, int speed) {
 }
 
 // ============================================================================
-// The planned skills runs: drives the planner's own curves (mlib's PathFollower), because they pass goals by half an inch
+// The planned runs (skills and match autos, include/routes/): drives the planner's own curves (mlib's PathFollower), because they pass goals by half an inch
 // ============================================================================
 
 mlib::Path legParts[3]; // not made while running: the field can stop the auto at any moment
@@ -650,9 +649,9 @@ mlib::Spot redSpot() {
 bool stopPressed() { return !pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_A); }
 
 /** Drives one leg. `near` runs every 10 ms with the inches left on the last part (99 before that). False if it was stopped with A. */
-template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, int i, float grip, Near near) {
+template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, int i, const PlannedRun& run, Near near) {
 	mlib::DriveLimits limits;
-	limits.grip = grip;
+	limits.grip = run.grip, limits.cruise = run.cruise;
 	int parts = mlib::planLeg(redSpot(), {s.x, s.y, s.heading}, from.leaves(), s.arrives(), s.leg, limits.half, legParts);
 	for (int k = 0; k < parts; k++) {
 		mlib::PathFollower follower(legParts[k], limits);
@@ -678,11 +677,15 @@ template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, 
 	return true;
 }
 
-/** Runs a planned skills route (goals start empty). `grip`: how fast it takes curves. Missed pieces are skipped, and it stays parked if time runs out. */
-void runPlanned(const PlanStep* steps, int count, float grip) {
+/** Runs a planned route. Missed pieces are skipped, and in skills it stays parked if time runs out. */
+void runPlanned(const PlannedRun& run) {
+	const PlanStep* steps = run.steps;
+	const int count = run.count;
+	const float latest = run.match ? AUTO_LATEST_S : SKILLS_END_S; // everything has to be done by then
+	const int atStart[5] = {0, 0, 0, run.match, run.match}; // in a match the short goals start with a pin
 	const float goalHeight[5] = {field::ALLIANCE_GOAL_HEIGHT, field::ALLIANCE_GOAL_HEIGHT, field::TALL_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT};
 	const float lift = SCORE_CLEAR_IN + HELD_PIECE_BELOW_CLAW_IN;
-	int onGoal[5] = {0, 0, 0, 0, 0};
+	int onGoal[5] = {0, 0, 0, run.match, run.match};
 	// can the cascade reach every piece? If not, the robot would drive a stack into the ones already on the goal
 	float highest = 0;
 	for (int i = 0; i < count; i++) if (steps[i].act == 'S') highest = std::max(highest, field::stackTop(goalHeight[steps[i].goal], onGoal[steps[i].goal]++) + lift);
@@ -691,7 +694,7 @@ void runPlanned(const PlanStep* steps, int count, float grip) {
 		return;
 	}
 	int planned[5];
-	for (int g = 0; g < 5; g++) planned[g] = onGoal[g], onGoal[g] = 0;
+	for (int g = 0; g < 5; g++) planned[g] = onGoal[g], onGoal[g] = atStart[g];
 
 	std::uint32_t start = pros::millis();
 	auto seconds = [&] { return (pros::millis() - start) / 1000.0f; };
@@ -730,7 +733,7 @@ void runPlanned(const PlanStep* steps, int count, float grip) {
 		bool pickup = s.act == 'G' || s.act == 'W' || intakes || s.act == 'L';
 		// on the tall goal it is parked: only leave if there's time to get back
 		if (pickup && i > 0 && i + 1 < count && steps[i - 1].goal == 2 && steps[i + 1].goal == 2 &&
-		    seconds() + (steps[i + 1].planned - steps[i - 1].planned) > SKILLS_END_S) {
+		    seconds() + (steps[i + 1].planned - steps[i - 1].planned) > latest) {
 			ui::report("step %d: no time at %.1f s, stays parked", i, seconds());
 			break;
 		}
@@ -749,7 +752,7 @@ void runPlanned(const PlanStep* steps, int count, float grip) {
 		} else if (s.act == 'H') {
 			toggleBeside(s.x < s.y);
 		}
-		if (i > 0) stopped = !driveLeg(steps[i - 1], s, i, grip, [&](float toGo) {
+		if (i > 0) stopped = !driveLeg(steps[i - 1], s, i, run, [&](float toGo) {
 			finishLoading();
 			// the claw starts closing as it rolls onto the stack: when the sensor sees it, or by distance until that's measured
 			if ((s.act == 'G' || s.act == 'W') && (clawHasPin() || toGo < (CLAW_PIN_MM > 0 ? 0.6f : FAST_CLOSE_IN))) closeClaw();
@@ -786,14 +789,18 @@ void runPlanned(const PlanStep* steps, int count, float grip) {
 			waitClosed();
 			held = CLAW_PIN_MM == 0 || clawHasPin();
 			// a second try only if everything still fits in the minute
-			if (!held && s.act != 'L' && mlib::fits(seconds(), RETRY_S, steps[count - 1].planned - s.planned, SKILLS_END_S)) held = grabAgain(s, AWP_SPEED);
+			if (!held && s.act != 'L' && mlib::fits(seconds(), RETRY_S, steps[run.must - 1].planned - s.planned, latest)) held = grabAgain(s, AWP_SPEED);
 			cascadeTo(LOAD_LIFT);
 			if (!held) ui::report("step %d: %s missed at %.1f s", i, s.act == 'L' ? "load" : "stack", seconds());
 			if (s.act == 'L') wallReset(); // standing still and square to the walls
 			else if (held) pointReset(mx(s.tx), my(s.ty), s.reach);
 		} else if (s.act == 'H') {
 			chassis.tank(25, 25, true); // a light push into the toggle
-			while (!toggleDone && !waited(SKILLS_TOGGLE_MAX_MS)) pros::delay(10);
+			// needed: until the opticals see our color. If they never do, it gives up in time to still finish the rest
+			int toggles = 0;
+			for (int k = i; k < run.must; k++) toggles += steps[k].act == 'H';
+			int most = std::min(SKILLS_TOGGLE_MAX_MS, static_cast<int>(1000 * mlib::longestWait(seconds(), steps[run.must - 1].planned - s.planned, latest, std::max(1, toggles), TOGGLE_MIN_WAIT_S)));
+			while (!toggleDone && !waited(most)) pros::delay(10);
 			chassis.tank(0, 0, true);
 			if (!toggleDone) ui::report("%s toggle: color NOT seen", s.x < s.y ? "left" : "bottom");
 			toggleRun++; // the toggle task stops, the intake is free again
@@ -813,13 +820,19 @@ void runPlanned(const PlanStep* steps, int count, float grip) {
 	ui::report("resets: wall %d, goal/stack %d, live %d, biggest %.1f in", r.wall, r.point, r.live, r.biggest);
 }
 
-void skills183() { runPlanned(SKILLS_183, SKILLS_183_COUNT, SKILLS_183_GRIP); }
-void skills188() { runPlanned(SKILLS_188, SKILLS_188_COUNT, SKILLS_188_GRIP); }
+void skills183() { runPlanned(RUN_183); }
+void skills188() { runPlanned(RUN_188); }
+void soloAwp() { runPlanned(RUN_A1); }
+void mostPoints() { runPlanned(RUN_A2); }
+void bottomSide() { runPlanned(RUN_A3); }
+void leftSide() { runPlanned(RUN_A4); }
+void shortSafe() { runPlanned(RUN_A5); }
 
 [[maybe_unused]] void skills128() { runRoute(SKILLS_128, sizeof(SKILLS_128) / sizeof(Step)); }
 [[maybe_unused]] void skills138() { runRoute(SKILLS_138, sizeof(SKILLS_138) / sizeof(Step)); }
 [[maybe_unused]] void skills148() { runRoute(SKILLS_148, sizeof(SKILLS_148) / sizeof(Step)); }
-void awpQualifier() { runFast(AWP_QUALIFIER, sizeof(AWP_QUALIFIER) / sizeof(Step), AWP_SPEED); }
+// the old A1 (LemLib moves, same order as the new one), kept in case the new one has a problem
+[[maybe_unused]] void awpQualifier() { runFast(AWP_QUALIFIER, sizeof(AWP_QUALIFIER) / sizeof(Step), AWP_SPEED); }
 
 } // namespace
 
@@ -830,9 +843,13 @@ const AutoEntry AUTOS[] = {
 	{"T3: Tune drive", tuneTest, 0, 0, 0},
 	// S1-S3 (skills 128 / 138 / 148) are OUT of the picker: their routes drive through Goal 2, Goal 3 and
 	// the tall goal (the planner ignored the goal being scored on). Re-plan them before putting them back.
-	{"A1: Qualifier AWP", awpQualifier, -63.5f, -9.0f, 270.0f},
-	{"S183: Skills 183 safe", skills183, SKILLS_183[0].x, SKILLS_183[0].y, SKILLS_183[0].heading},
-	{"S188: Skills 188", skills188, SKILLS_188[0].x, SKILLS_188[0].y, SKILLS_188[0].heading},
+	{"A1: AWP alone", soloAwp, STEPS_A1[0].x, STEPS_A1[0].y, STEPS_A1[0].heading},
+	{"A2: AWP + 6th piece", mostPoints, STEPS_A2[0].x, STEPS_A2[0].y, STEPS_A2[0].heading},
+	{"A3: Bottom side", bottomSide, STEPS_A3[0].x, STEPS_A3[0].y, STEPS_A3[0].heading},
+	{"A4: Left side", leftSide, STEPS_A4[0].x, STEPS_A4[0].y, STEPS_A4[0].heading},
+	{"A5: Short safe", shortSafe, STEPS_A5[0].x, STEPS_A5[0].y, STEPS_A5[0].heading},
+	{"S183: Skills 183 safe", skills183, STEPS_183[0].x, STEPS_183[0].y, STEPS_183[0].heading},
+	{"S188: Skills 188", skills188, STEPS_188[0].x, STEPS_188[0].y, STEPS_188[0].heading},
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 

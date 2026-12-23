@@ -1,5 +1,6 @@
 #include <bits/stdc++.h>
 #include <thread>
+#include "../../include/zone.hpp"
 using namespace std; typedef double D; typedef float F; const D PI=M_PI,W=71.4,T=23.8,HT=5.5;
 D rad(D a){return a*PI/180;} D wrap(D a){a=fmod(a+180,360);if(a<0)a+=360;return a-180;}
 struct P{D x,y,h;};
@@ -20,7 +21,8 @@ thread_local D SL=0; const D MG=.6,MS=.5; // clearance to goals / stacks
 thread_local int TG=-1; // the stack this drive picks up: only the claw or the middle of the intake may touch it
 int target(P b){for(int i=0;i<NS;i++){D dx=SX[i]-b.x,dy=SY[i]-b.y,s=sin(rad(b.h)),c=cos(rad(b.h)),l=dx*s+dy*c;if(fabs(dx*c-dy*s)<1e-6&&(fabs(l-9.45)<1e-6||fabs(l+11.35)<1e-6))return i;}return -1;}
 thread_local bool LV=0; // leaving a goal: the claw is still around the stack on it
-int hits(D x,D y,D h,int&pen){D c=cos(rad(h)),s=sin(rad(h));if(W-fabs(x)-6.5*fabs(c)-7.25*fabs(s)<.15-SL||W-fabs(y)-6.5*fabs(s)-7.25*fabs(c)<.15-SL)return -1;
+const int ZONE=getenv("ZONE")?atoi(getenv("ZONE")):0; // match autos: include/zone.hpp
+int hits(D x,D y,D h,int&pen){D c=cos(rad(h)),s=sin(rad(h));if(ZONE&&zone::over(ZONE,x,y,c,s)>SL)return -1;if(W-fabs(x)-6.5*fabs(c)-7.25*fabs(s)<.15-SL||W-fabs(y)-6.5*fabs(s)-7.25*fabs(c)<.15-SL)return -1;
  for(int q=-1;q<2;q+=2){D px=x-12.95*s+q*c,py=y-12.95*c-q*s;if(fabs(px)>W+.05+SL||fabs(py)>W+.05+SL)return -1;}
  for(int i=0;i<9;i++){D dx=OX[i]-x,dy=OY[i]-y;if(dx*dx+dy*dy>400)continue;if(rgap(dx,dy,c,s,6.5,7.25,-7.25)<OR[i]+MG-.02-SL)return -1;D l=dx*s+dy*c,a=fabs(dx*c-dy*s);if(LV&&l<-8&&l>-13&&a>1.6+3*SL&&a<4)return -1;}
  for(int i=0;i<4;i++){D dx=CXs[i]-x,dy=CYs[i]-y;if(dx*dx+dy*dy>300)continue;if(rgap(dx,dy,c,s,6.5,7.25,-7.25)<6-SL)return -1;}
@@ -57,14 +59,14 @@ struct Sol{vector<Nd>n;vector<Mv>m;};
 int lv(const Nd&n){return (n.ty=='P'&&n.mode)||n.ty=='T'||n.ty=='S'?-1:1;} int ar(const Nd&n){return n.ty=='T'||(n.ty=='P'&&n.mode)?1:-1;}
 struct Ev{vector<D>w,act,lt;}; vector<int> goneAt(const Sol&s){vector<int>g;int m=0;for(auto&n:s.n){if(n.ty=='P')m|=1<<n.id;g.push_back(m);}return g;}
 D mtime(Sol&s,int i,const vector<int>&g){D t;int p;P a=pose(s.n[i]),b=pose(s.n[i+1]);int gg=g[i+1];if(s.n[i+1].ty=='G'||1)return mv(a,b,lv(s.n[i]),ar(s.n[i+1]),s.m[i],gg,t,p)?t:99;}
-D total(Sol&s,const vector<D>&mt,Ev*e=0){int c[NG]={0};D t=0,down=0;for(size_t i=0;i<s.n.size();i++){auto&n=s.n[i];D act=n.ty=='S'?.37:n.ty=='G'?SCORE:n.ty=='L'?LOADT:n.ty=='T'?TOG:n.mode?INTK:GRAB;D need=0;
-  if(n.ty=='G'){need=top(n.id,c[n.id])/UPV+.1;if(i&&s.n[i-1].ty=='S')need=0;down=top(n.id,c[n.id]++)/DNV;}else if(n.ty=='P'||n.ty=='L'){need=down-(i&&s.n[i-1].ty=='T'?mt[i-2]+TOG:0);}
+D total(Sol&s,const vector<D>&mt,Ev*e=0){int c[NG]={0};if(ZONE)c[3]=c[4]=1;D t=0,down=0;/* in a match the short goals start with a pin */for(size_t i=0;i<s.n.size();i++){auto&n=s.n[i];D act=n.ty=='S'?.37:n.ty=='G'?SCORE:n.ty=='L'?LOADT:n.ty=='T'?TOG:n.mode?INTK:GRAB;D need=0;
+  if(n.ty=='G'){need=top(n.id,c[n.id])/UPV+.1;if(i&&s.n[i-1].ty=='S')need=0;if(i>1&&s.n[i-1].ty=='T')need-=mt[i-2]+TOG;down=top(n.id,c[n.id]++)/DNV;}else if(n.ty=='P'||n.ty=='L'){need=down-(i&&s.n[i-1].ty=='T'?mt[i-2]+TOG:0);}
   D w=i?max(mt[i-1],need):0;t+=w+act;if(e){e->w.push_back(i?w-mt[i-1]:0);e->act.push_back(act);}}
- P p=pose(s.n.back());D rem=(fabs(p.x)+fabs(p.y)-T)/1.41421+2;return t+(rem>0?prof(rem)+.1:0);}
+ P p=pose(s.n.back());D rem=(fabs(p.x)+fabs(p.y)-T)/1.41421+2;return t+(rem>0&&!ZONE?prof(rem)+.1:0);}
 int main(int ac,char**av){mkprof();D secs=atof(av[1]);string tag=av[2];Sol s0;s0.n.push_back({'S',0,0,270});{ifstream f(av[3]);D x;f>>x;string ty,a;while(f>>ty){if(ty=="T"){int z;f>>z;s0.n.push_back({'T',0,0,-8.+4*z});}else if(ty=="G"){D h;f>>a>>h;int g=0;while(a!=GN[g])g++;s0.n.push_back({'G',g,0,h});}else{int m;D h;f>>a>>m>>h;if(a[0]=='L')s0.n.push_back({'L',a=="Lbare",0,h});else{int k=0;while(a!=SN[k])k++;s0.n.push_back({'P',k,m,h});}}}}
  int N=s0.n.size();s0.m.resize(N-1);{Sol&q=s0;(void)q;}auto g=goneAt(s0);auto t0=chrono::steady_clock::now();auto el=[&]{return chrono::duration<D>(chrono::steady_clock::now()-t0).count();};
  // first guess per move: small grid
- auto seed=[&](Sol&s,int i,mt19937&r,int tries){auto R=[&](D a,D b){return a+(b-a)*(r()/4294967296.);};D best=mtime(s,i,g);P a=pose(s.n[i]),b=pose(s.n[i+1]);int sd=ar(s.n[i+1]);if(tries>1000)for(D e:{0.,3.,5.,8.,12.})for(D dl:{0.,-30.,30.})for(int q=0;q<6;q++)for(D k1:{.1,.2,.3,.45,.6})for(D k2:{.1,.2,.3,.45,.6}){Mv o=s.m[i],m;m.e=e;m.del=dl;D hr=a.h+(e>0?dl:0),lx=lv(s.n[i])*e;D qx=a.x+lx*sin(rad(a.h+dl/2)),qy=a.y+lx*cos(rad(a.h+dl/2)),ch=atan2(b.x-qx,b.y-qy)*180/PI+(sd<0?180:0);(void)hr;m.spin=q>0;m.to=q==1?ch:q==2?b.h:q==3?ch+18:q==4?ch-18:ch+wrap(b.h-ch)/2;m.k1=k1;m.k2=k2;s.m[i]=m;D t=mtime(s,i,g);if(t<best)best=t;else s.m[i]=o;}
+ auto seed=[&](Sol&s,int i,mt19937&r,int tries){auto R=[&](D a,D b){return a+(b-a)*(r()/4294967296.);};D best=mtime(s,i,g);P a=pose(s.n[i]),b=pose(s.n[i+1]);int sd=ar(s.n[i+1]);if(tries>1000)for(D e:{0.,3.,5.,8.,12.})for(D dl:{0.,-30.,30.})for(int q=0;q<6;q++)for(D k1:{.1,.15,.2,.28,.35,.42,.6})for(D k2:{.1,.15,.2,.28,.35,.42,.6}){Mv o=s.m[i],m;m.e=e;m.del=dl;D hr=a.h+(e>0?dl:0),lx=lv(s.n[i])*e;D qx=a.x+lx*sin(rad(a.h+dl/2)),qy=a.y+lx*cos(rad(a.h+dl/2)),ch=atan2(b.x-qx,b.y-qy)*180/PI+(sd<0?180:0);(void)hr;m.spin=q>0;m.to=q==1?ch:q==2?b.h:q==3?ch+18:q==4?ch-18:ch+wrap(b.h-ch)/2;m.k1=k1;m.k2=k2;s.m[i]=m;D t=mtime(s,i,g);if(t<best)best=t;else s.m[i]=o;}
  for(int k=0;k<tries;k++){Mv o=s.m[i],m;m.e=r()%3?R(0,14):0;m.del=r()%2?R(-90,90):0;m.spin=r()%4>0;D ch=atan2(b.x-a.x,b.y-a.y)*180/PI+(sd<0?180:0);m.to=(r()%2?ch:b.h)+R(-40,40);m.k1=R(.08,.6);m.k2=R(.08,.6);s.m[i]=m;D t=mtime(s,i,g);if(t<best)best=t;else s.m[i]=o;}return best;};
  vector<pair<D,Sol>>res(4);mutex M;pair<D,Sol>GB;GB.first=1e9;vector<thread>v;for(int w=0;w<4;w++)v.emplace_back([&,w]{mt19937 r(w+1);auto U=[&]{return r()/4294967296.;};normal_distribution<D>G(0,1);Sol s=s0;vector<D>mt(N-1);for(int i=0;i<N-1;i++)mt[i]=seed(s,i,r,9000);D c=total(s,mt);res[w]={c,s};D T0=el();double nx=T0;
   while(el()<secs){if(el()>nx){nx+=(secs-T0)/7;lock_guard<mutex>l(M);if(res[w].first<GB.first)GB=res[w];if(GB.first<c){s=GB.second;c=GB.first;for(int i=0;i<N-1;i++)mt[i]=mtime(s,i,g);}}for(int rep=0;rep<200;rep++){D fr=max(0.,(secs-el())/(secs-T0)),te=.002+.05*fr*fr,sc=.15+fr;Sol&S=s;int i=r()%(N-1);

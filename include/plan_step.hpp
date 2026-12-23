@@ -3,7 +3,9 @@
 #include "mlib/geometry.hpp"
 #include "mlib/path.hpp"
 
-/** One stop of a planned skills run (include/skills183.hpp, include/skills188.hpp). No PROS in here, so the tests drive the same routes. */
+#include "zone.hpp"
+
+/** One stop of a planned run (include/routes/). No PROS in here, so the tests drive the same routes. */
 struct PlanStep {
 		char act; // H toggle, S score, G grab a line stack (claw), W grab a wall stack (claw), I intake a stack, C intake a cluster pin, L match load
 		float x, y, heading; // where the robot stops
@@ -14,4 +16,16 @@ struct PlanStep {
 		/** Which way it leaves / arrives: 1 forwards, -1 backwards. */
 		int leaves() const { return act == 'H' || act == 'I' || act == 'C' ? -1 : 1; }
 		int arrives() const { return act == 'H' || act == 'I' || act == 'C' ? 1 : -1; }
+};
+
+/** A whole planned run. */
+struct PlannedRun {
+		const char* name;
+		const PlanStep* steps;
+		int count;
+		float grip;   // in/s^2 sideways: how fast it takes curves
+		float cruise; // in/s: never faster than this
+		bool match;   // 15 s match auto (the short goals start with a pin), not a 60 s skills run
+		int must;     // this many steps have to fit in the time; what's after that is extra (A2)
+		int zones;    // where it may not go (include/zone.hpp); only for the planner and the tests
 };

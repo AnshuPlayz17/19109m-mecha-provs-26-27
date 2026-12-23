@@ -1,6 +1,6 @@
 // Skills planner, step 3: changes the curves and the angles at the goals until the SIMULATED robot
 // (tests/skills_sim.cpp) is quick and keeps its distance from everything, also with noise, a weak battery or one strong side.
-// g++ -std=c++20 -O3 -pthread smooth.cpp -o smooth && ./smooth 60 4 > skills188.legs && python3 make_code.py 188   (seconds, threads; add -DRUN=183 to g++ for the 183)
+// g++ -std=c++20 -O3 -pthread smooth.cpp -o smooth && ./smooth 60 4 > 188.legs && python3 make_code.py 188   (seconds, threads; add -DRUN=183 to g++ for the 183)
 #define NO_MAIN
 #include "../../tests/skills_sim.cpp"
 #include <chrono>
@@ -29,7 +29,7 @@ int main(int, char** v) {
 			for (int k = 0; k < n; k++) {
 				Result a = drive(robots[k].power, robots[k].lean, robots[k].start, false, robots[k].seed > 0, robots[k].seed, nullptr, from, to, grips[k]);
 				c += a.time + (a.hits > 0 ? 4 + 0.05 * a.hits : 0) + 6 * std::max(0.0f, 0.45f - a.close) + 6 * std::max(0.0f, 0.30f - a.wall) + 4 * std::max(0.0f, a.sweep - 1.7f) +
-				     std::max(0.0f, a.endOff - 0.5f) + 0.1 * std::max(0.0f, a.endTurn - 4) + 0.3 * a.pinCount();
+				     std::max(0.0f, a.endOff - 0.5f) + 0.1 * std::max(0.0f, a.endTurn - 4) + 0.3 * a.pinCount() + 6 * std::max(0.0f, a.over);
 			}
 			return c / n;
 		};
@@ -53,7 +53,7 @@ int main(int, char** v) {
 					case 5: if (u(r) < 0.1) { l.spin = !l.spin; l.face = q[i].heading + g(r) * 20; } break;
 					default: { // another angle at the goal or stack
 						if (q[i].act == 'L') break;
-						if (q[i].act == 'H') { q[i].x = std::clamp(q[i].x + g(r) * size, -9.0f, 9.0f); break; }
+						if (q[i].act == 'H') { if (q[i].y > -60) break; q[i].x = std::clamp(q[i].x + g(r) * size, -9.0f, 9.0f); break; }
 						float turn = g(r) * 4 * size;
 						Spot at = fromTouching(q[i].tx, q[i].ty, q[i].reach, q[i].heading + turn);
 						q[i].x = at.x, q[i].y = at.y, q[i].heading = static_cast<float>(wrap(at.heading));

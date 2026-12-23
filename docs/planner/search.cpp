@@ -1,5 +1,6 @@
 #include <bits/stdc++.h>
 #include <thread>
+#include "../../include/zone.hpp"
 using namespace std; typedef double D; typedef float F; const D PI=M_PI,W=71.4,T=23.8,HT=5.5;
 D rad(D a){return a*PI/180;} D wrap(D a){a=fmod(a+180,360);if(a<0)a+=360;return a-180;}
 struct P{D x,y,h;};
@@ -8,6 +9,9 @@ D OX[]={-2*T,-T,0,-2*T,T,-T,2*T,T,2*T},OY[]={-T,-2*T,0,T,-2*T,2*T,-T,2*T,T},OR[]
 const int NS=12,NK_=8; const char*SN[]={"A","C","FS","CS","B","D","R2","FS2","CS2","T2","T","X0","KBW","KBE","KBS","KBN","KLW","KLE","KLS","KLN"}; // K..: cluster pins (KB right, KL left cluster), worth 5
 D SX[]={-69.5,-69.5,-T,-2*T,-24,24,69.5,T,2*T,24,-24,69.5,T-5,T+5,T,T,-T-5,-T+5,-T,-T},SY[]={24,-24,-T,-2*T,-69.5,-69.5,24,T,2*T,69.5,69.5,-24,-T,-T,-T-5,-T+5,T,T,T-5,T+5};
 D CXs[]={-T,T,-2*T,2*T},CYs[]={T,-T,2*T,-2*T}; D MX[]={-T,0,T,0},MY[]={0,-T,0,T};
+#ifndef STRICT // 1: check every move as finely as refine.cpp does (slower)
+#define STRICT 0
+#endif
 #ifndef FINE
 #define FINE 36
 #endif
@@ -20,7 +24,8 @@ const D MG=.6,MS=.5; // clearance to goals / stacks
 thread_local int TG=-1; // the stack this drive picks up: only the claw or the middle of the intake may touch it
 int target(P b){for(int i=0;i<NS;i++){D dx=SX[i]-b.x,dy=SY[i]-b.y,s=sin(rad(b.h)),c=cos(rad(b.h)),l=dx*s+dy*c;if(fabs(dx*c-dy*s)<1e-6&&(fabs(l-9.45)<1e-6||fabs(l+11.35)<1e-6))return i;}return -1;}
 thread_local bool LV=0; // leaving a goal: the claw is still around the stack on it
-int hits(D x,D y,D h,int&pen){D c=cos(rad(h)),s=sin(rad(h));if(W-fabs(x)-6.5*fabs(c)-7.25*fabs(s)<.15||W-fabs(y)-6.5*fabs(s)-7.25*fabs(c)<.15)return -1;
+const int ZONE=getenv("ZONE")?atoi(getenv("ZONE")):0; // match autos: include/zone.hpp
+int hits(D x,D y,D h,int&pen){D c=cos(rad(h)),s=sin(rad(h));if(ZONE&&zone::over(ZONE,x,y,c,s)>0)return -1;if(W-fabs(x)-6.5*fabs(c)-7.25*fabs(s)<.15||W-fabs(y)-6.5*fabs(s)-7.25*fabs(c)<.15)return -1;
  for(int q=-1;q<2;q+=2){D px=x-12.95*s+q*c,py=y-12.95*c-q*s;if(fabs(px)>W+.05||fabs(py)>W+.05)return -1;}
  for(int i=0;i<9;i++){D dx=OX[i]-x,dy=OY[i]-y;if(dx*dx+dy*dy>400)continue;if(rgap(dx,dy,c,s,6.5,7.25,-7.25)<OR[i]+MG-.02)return -1;D l=dx*s+dy*c,a=fabs(dx*c-dy*s);if(LV&&l<-8&&l>-13&&a>1.6&&a<4)return -1;}
  for(int i=0;i<4;i++){D dx=CXs[i]-x,dy=CYs[i]-y;if(dx*dx+dy*dy>300)continue;if(rgap(dx,dy,c,s,6.5,7.25,-7.25)<6)return -1;}
@@ -31,12 +36,12 @@ const D GRIP=getenv("GRIP")?atof(getenv("GRIP")):50;
 struct Slow{int n=0;D l[330],m[330];void add(D ds,D dh){D dl=ds+HT*dh;if(dl<1e-6||n>=330)return;D kk=ds*dh/(HT*0+dl*dl);l[n]=dl;m[n++]=kk<1e-6?74:min(74.,sqrt(GRIP/kk));}
  D extra(){bool any=0;for(int i=0;i<n;i++)any|=m[i]<73;if(!any)return 0;auto run=[&](bool lim){static thread_local D v[331];const D k=190/74.;v[n]=0;for(int i=n-1;i>=0;i--){D c=lim?min(m[i],i?m[i-1]:74.):74.;v[i]=min(c,sqrt(v[i+1]*v[i+1]+380*l[i]));}
   D u=0,t=0;for(int i=0;i<n;i++){D w=min(v[i+1],sqrt(u*u+2*k*max(2.,74-u)*l[i]));if(i==n-1)w=0;D a=(u+w)/2;D peak=a;if(a<3)peak=sqrt(l[i]*95);t+=l[i]/max(peak,3.);u=w;}return t;};return max(0.,run(1)-run(0));}};
-struct Opt{F t;short mask;char e,sp,k,s;};
+struct Opt{F t;short mask;char e,sp,k,s;}; // k: both ends of the curve the same
 struct Best{Opt o[3];Best(){for(auto&q:o)q.t=99;}
  F worst(int m){for(auto&q:o)if((q.mask&~m)==0)return q.t;return 99;}
  void add(Opt n){for(auto&q:o)if((q.mask&~n.mask)==0&&q.t<=n.t)return;for(int i=0;i<3;i++)if(n.t<o[i].t){for(int j=2;j>i;j--)o[j]=o[j-1];o[i]=n;return;}}};
 #if FINE>40
-const int NE=5,NK=4,NSP=5;const D EA[]={0,3,5,8,12},KK[]={.15,.28,.42,.6};
+const int NE=6,NK=5,NSP=5;const D EA[]={0,2,4,6,9,13},KK[]={.12,.2,.3,.42,.6};
 #else
 const int NE=4,NK=3,NSP=3;const D EA[]={0,3,6.5,11},KK[]={.2,.35,.55};
 #endif
@@ -50,14 +55,14 @@ bool path(P a,P b,int leave,int s,int ei,int sp,int ki,D&t,int&mask,int&pen,D ca
  D to=sp==0?c.h:sp==1?chord:sp==2?b.h:chord+(sp==3?18:-18);D dh=wrap(to-c.h);if(sp&&fabs(dh)<4)return 0;
  bool chain=!sp&&leave==s&&ei;D t1=0,t2=0;
  if(ei&&!chain){t1=prof(e);if(tr)for(int i=0;i<=20;i++)rec(a.x+sh*leave*e*i/20,a.y+ch*leave*e*i/20,a.h,-1);}
- if(sp){D l=HT*rad(fabs(dh));t2=prof(l);if(t1+t2+prof(C)>cap)return 0;int q=max(1,(int)(fabs(dh)/(tr?3:13)));for(int i=1;i<=q;i++){int m=hits(c.x,c.y,c.h+dh*i/q,pen);if(m<0)return 0;mask|=m;}c.h=to;if(tr){tr->push_back({0,0,0,-2});for(int i=0;i<=20;i++)rec(c.x,c.y,to-dh+dh*i/20,-1);}}
+ if(sp){D l=HT*rad(fabs(dh));t2=prof(l);if(t1+t2+prof(C)>cap)return 0;int q=max(1,(int)(fabs(dh)/(tr?3:STRICT?6:13)));for(int i=1;i<=q;i++){int m=hits(c.x,c.y,c.h+dh*i/q,pen);if(m<0)return 0;mask|=m;}c.h=to;if(tr){tr->push_back({0,0,0,-2});for(int i=0;i<=20;i++)rec(c.x,c.y,to-dh+dh*i/20,-1);}}
  if(t1+t2+prof(C)>cap)return 0;
  Slow sl;if(chain)sl.add(e,0);D qx=s*sin(rad(c.h)),qy=s*cos(rad(c.h)),ex=s*sin(rad(b.h)),ey=s*cos(rad(b.h));if((qx*cx+qy*cy)<.1*C||(ex*cx+ey*cy)<.1*C)return 0;
- D d=KK[ki]*C,x1=c.x+qx*d,y1=c.y+qy*d,x2=b.x-ex*d,y2=b.y-ey*d,px=c.x,py=c.y,ph=c.h;int N=tr?160:max(8,min(30,(int)(C/2.6)));
+ D d=KK[ki]*C,x1=c.x+qx*d,y1=c.y+qy*d,x2=b.x-ex*d,y2=b.y-ey*d,px=c.x,py=c.y,ph=c.h;int N=tr?160:max(8,min(STRICT?60:30,(int)(C/(STRICT?1.4:2.6))));
  if(tr&&(t1||t2))tr->push_back({0,0,0,-2});if(chain&&tr)for(int i=0;i<=20;i++)rec(a.x+sh*leave*e*i/20,a.y+ch*leave*e*i/20,a.h,-1);
  if(tr)rec(c.x,c.y,c.h,-1);
  for(int i=1;i<=N;i++){D u=(D)i/N,v=1-u,w0=v*v*v,w1=3*v*v*u,w2=3*v*u*u,w3=u*u*u,x=w0*c.x+w1*x1+w2*x2+w3*b.x,y=w0*c.y+w1*y1+w2*y2+w3*b.y;D tx=v*v*(x1-c.x)+2*v*u*(x2-x1)+u*u*(b.x-x2),ty=v*v*(y1-c.y)+2*v*u*(y2-y1)+u*u*(b.y-y2);D h=ph+wrap(atan2(s*tx,s*ty)*180/PI-ph);
-  L+=hypot(x-px,y-py)+HT*rad(fabs(h-ph));sl.add(hypot(x-px,y-py),rad(fabs(h-ph)));int m=hits(x,y,h,pen);if(m<0)return 0;mask|=m;px=x;py=y;ph=h;rec(x,y,h,-1);}
+  if(STRICT&&fabs(h-ph)>1.5&&fabs(h-ph)>hypot(x-px,y-py)*11)return 0;L+=hypot(x-px,y-py)+HT*rad(fabs(h-ph));sl.add(hypot(x-px,y-py),rad(fabs(h-ph)));int m=hits(x,y,h,pen);if(m<0)return 0;mask|=m;px=x;py=y;ph=h;rec(x,y,h,-1);}
  t=t1+t2+prof(L+(chain?e:0))+.3*__builtin_popcount(pen);if(t<cap)t+=sl.extra();return t<cap;}
 void leg(P a,P b,int leave,int s,int e0,Best&B,bool lvg=0){LV=lvg;for(int sp=0;sp<NSP;sp++)for(int ei=e0;ei<NE;ei++){if(!sp&&ei>e0&&leave!=s&&0)continue;for(int k=0;k<NK;k++){D t;int m,p;if(path(a,b,leave,s,ei,sp,k,t,m,p,B.o[2].t))B.add({(F)t,(short)m,(char)ei,(char)sp,(char)k,(char)s});}}}
 P gp(int g,D h){D r=g==2?12.35:11.35;return{GX[g]+r*sin(rad(h)),GY[g]+r*cos(rad(h)),h};}

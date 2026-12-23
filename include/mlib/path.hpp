@@ -21,6 +21,7 @@ struct Leg {
 /** What the drivetrain can do. */
 struct DriveLimits {
 		float top = 74;      // in/s at full power
+		float cruise = 74;   // in/s: never plans to go faster than this
 		float accel = 190;   // in/s^2 from standing still at full power
 		float brake = 190;   // in/s^2 it plans to slow down with
 		float grip = 55;     // in/s^2 sideways before it slides in a curve (all omni wheels slide early); it slows down for that
@@ -122,7 +123,7 @@ class PathFollower {
 				at = i;
 				Split s = split(path[i].travel);
 				float drive = std::abs(s.left + s.right) / 2, turn = std::abs(s.left - s.right) / 2 / lim.half;
-				most[i] = std::min(lim.top, std::sqrt(lim.grip / std::max(1e-4f, drive * turn)));
+				most[i] = std::min(std::min(lim.top, lim.cruise), std::sqrt(lim.grip / std::max(1e-4f, drive * turn)));
 				if (i + 1 < path.count()) most[i] = std::min(most[i], std::sqrt(most[i + 1] * most[i + 1] + 2 * lim.brake * (path[i + 1].travel - path[i].travel)));
 				else most[i] = 0;
 			}
@@ -153,6 +154,11 @@ class PathFollower {
 			now.heading += (left - right) / 2 / lim.half / static_cast<float>(RAD) * lim.lag;
 
 			while (at + 1 < path.count() && away(at + 1, now) <= away(at, now)) at++;
+			// after sliding, a point a bit further on can be closer although the next one isn't: don't get stuck on this one
+			for (int i = at + 1, from = at; i < path.count() && path[i].travel < path[from].travel + 2.5f; i++) if (away(i, now) < away(at, now)) at = i;
+			// and it can't be further back on the path than what it has rolled
+			rolled += speed * dt;
+			while (at + 1 < path.count() && path[at].travel < rolled - 2.5f) at++;
 			const auto& p = path[at];
 			float toGo = path.length() - p.travel;
 
@@ -202,6 +208,7 @@ class PathFollower {
 		};
 		/** How the two sides share the speed there (averaged over an inch, so the start of a curve isn't a jump). */
 		Split split(float travel) const {
+			travel = std::min(travel, path.length()); // a fast robot looks past the end, and there's only garbage there
 			int a = at, b;
 			while (a > 0 && path[a].travel > travel - 0.5f) a--;
 			b = std::max(a + 1, std::min(at, path.count() - 1));
@@ -222,7 +229,7 @@ class PathFollower {
 		DriveLimits lim;
 		float within, endSpeed, dt;
 		int stillSteps, still = 0, at = 0;
-		float ref = 0, left = 0, right = 0;
+		float ref = 0, left = 0, right = 0, rolled = 0;
 		bool first = true;
 		Spot last;
 };

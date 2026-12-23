@@ -272,7 +272,7 @@ function render(t, mode) { // t = seconds into the run (can be < 0 for the intro
   document.getElementById('now').textContent = t < 0 ? 'Get ready' : (t > D.total ? (D.limit <= 15 ? 'Done' : 'Done: parked') : D.steps[step]);
   // intro / outro card
   const card = document.getElementById('card');
-  if (t < 0) { card.style.opacity = 1 - smooth((t + 0.6) / 0.6); card.style.background = `rgba(13,15,19,${0.85 * (1 - smooth((t + 0.6) / 0.6))})`; document.getElementById('cardk').textContent = '19109M · ROBOT SKILLS'; document.getElementById('cardv').textContent = D.title.replace(/[^0-9]/g, ''); document.getElementById('cards').textContent = D.title; }
+  if (t < 0) { card.style.opacity = 1 - smooth((t + 0.6) / 0.6); card.style.background = `rgba(13,15,19,${0.85 * (1 - smooth((t + 0.6) / 0.6))})`; document.getElementById('cardk').textContent = D.limit <= 15 ? '19109M · AUTONOMOUS' : '19109M · ROBOT SKILLS'; document.getElementById('cardv').textContent = D.limit <= 15 ? D.title.slice(0, 2) : D.title.replace(/[^0-9]/g, ''); document.getElementById('cards').textContent = D.title; }
   else if (t > D.total + 0.8) { const a = smooth((t - D.total - 0.8) / 0.6); card.style.opacity = a; card.style.background = `rgba(13,15,19,${0.8 * a})`; document.getElementById('cardk').textContent = 'FINAL SCORE'; document.getElementById('cardv').textContent = score; document.getElementById('cards').textContent = D.summary ? `${D.summary} · ${D.total.toFixed(1)} s` : `${D.title} · ${D.total.toFixed(1)} s`; }
   else { card.style.opacity = 0; }
   return score;

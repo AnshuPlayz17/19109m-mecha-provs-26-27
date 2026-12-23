@@ -1,7 +1,7 @@
 """Puts the route, the partner robot and the live gap between them into docs/awp-route.html
-(run docs/video3d/make_awp.py first): python3 docs/make_awp_page.py"""
+(run docs/video3d/make_run.py A1 first): python3 docs/make_awp_page.py"""
 import json, math, os, re
-HERE = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(os.path.join(HERE, "video3d", "rawp.json"))); F, P = D["frames"], D["partner"]
+HERE = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(os.path.join(HERE, "video3d", "rA1.json"))); F, P = D["frames"], D["partner"]
 def rect(x, y, h, w, l):
     s, c = math.sin(math.radians(h)), math.cos(math.radians(h)); return [(x + a * c + b * s, y - a * s + b * c) for a, b in ((-w, -l), (w, -l), (w, l), (-w, l))]
 def seg(p, a, b):

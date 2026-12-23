@@ -189,8 +189,25 @@ static void sameAsBefore() {
 	printf("      differences: %d, %d, %d\n", badGap, badWall, badDrive);
 }
 
+static void path() {
+	static Path p; // used again and again on the robot, so old points are still behind the end
+	p.start({0, 0, 0}, 1);
+	for (int i = 1; i <= 300; i++) p.add(0, 0, static_cast<float>(i * 3), 5.5f); // a turn on the spot
+	p.start({0, 0, 0}, 1);
+	for (int i = 1; i <= 40; i++) p.add(0, i * 0.3f, 0, 5.5f);
+	PathFollower f(p, DriveLimits {});
+	float y = 0, worst = 0;
+	for (int i = 0; i < 60; i++) { // comes in much too fast and rolls past the end
+		auto power = f.step({0, y, 0});
+		if (power.done) break;
+		worst = std::max(worst, std::abs(power.left - power.right));
+		y += 0.6f;
+	}
+	check("straight path, rolls past the end too fast: it doesn't start to spin", worst < 0.05f);
+}
+
 int main() {
-	geometry(), motion(), sensors(), timing(), stack(), recorder(), sameAsBefore();
+	geometry(), motion(), sensors(), timing(), stack(), recorder(), path(), sameAsBefore();
 	printf("\n%d passed, %d failed\n", passed, failed);
 	return failed != 0;
 }

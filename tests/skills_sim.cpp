@@ -1,22 +1,19 @@
-// Drives a whole skills route on a computer (188, or 183 with -DRUN=183): the robot's real route table and path follower, a simple model of the
+// Drives a whole skills route on a computer (188 by default, others with -DRUN=183, -DRUN=A1 ...): the robot's real route table and path follower, a simple model of the
 // drivetrain, and a crash check against the goals, walls, clusters and stacks still on the field.
 #ifndef RUN
 #define RUN 188
 #endif
-#if RUN == 183
-#include "../include/skills183.hpp"
-#define ROUTE SKILLS_183
-static constexpr int ROUTE_COUNT = SKILLS_183_COUNT;
-static constexpr float ROUTE_GRIP = SKILLS_183_GRIP;
-// the safe run has to work on worse robots: battery 8% down, wheels that slide 30% easier, start 0.4 in off
-static const float WEAK = 0.08f, STRONG = 0.05f, LESS_GRIP = 0.3f, START_OFF = 0.4f;
-#else
-#include "../include/skills188.hpp"
-#define ROUTE SKILLS_188
-static constexpr int ROUTE_COUNT = SKILLS_188_COUNT;
-static constexpr float ROUTE_GRIP = SKILLS_188_GRIP;
-static const float WEAK = 0.05f, STRONG = 0.05f, LESS_GRIP = 0.25f, START_OFF = 0.3f;
-#endif
+#include "../include/routes/all.hpp"
+#define JOIN2(a, b) a##b
+#define JOIN(a, b) JOIN2(a, b)
+static constexpr PlannedRun PLAN = JOIN(RUN_, RUN);
+#define ROUTE PLAN.steps
+static constexpr int ROUTE_COUNT = PLAN.count;
+static constexpr float LIMIT = PLAN.match ? 15 : 60; // s
+// how different the 200 test robots are: weaker / stronger battery, how much easier the wheels slide, start spot (in)
+struct Spread { float weak, strong, slide, start; };
+static constexpr Spread SPREAD = PLAN.cruise < 74 ? Spread {0.12f, 0.05f, 0.4f, 0.5f} : PLAN.grip < 40 ? Spread {0.08f, 0.05f, 0.4f, 0.4f} : PLAN.grip < 50 ? Spread {0.08f, 0.05f, 0.3f, 0.4f} : Spread {0.05f, 0.05f, 0.25f, 0.3f};
+static constexpr float WEAK = SPREAD.weak, STRONG = SPREAD.strong, LESS_GRIP = SPREAD.slide, START_OFF = SPREAD.start;
 
 #include <cstdio>
 #include <cstdlib>
@@ -35,7 +32,7 @@ static const float FINISH_INTAKE_S = 0.25f; // the stack goes on into the claw w
 static const float UP = 30, DOWN = 40; // the cascade, in/s
 static thread_local const PlanStep* route = ROUTE; // docs/planner/smooth.cpp tries changed ones
 
-struct Result { float time = 0, close = 99, endOff = 0, endTurn = 0, wall = 99; int hits = 0; float sweep = 0, lift = 0; bool pins[4] = {}; int pinCount() const { return pins[0] + pins[1] + pins[2] + pins[3]; } };
+struct Result { float time = 0, close = 99, endOff = 0, endTurn = 0, wall = 99; int hits = 0; float sweep = 0, lift = 0; bool pins[4] = {}; float over = -99, must = 0; /* must: when the part that has to fit was done */ int pinCount() const { return pins[0] + pins[1] + pins[2] + pins[3]; } };
 
 /** `power`: battery / motor strength (1 = normal). `lean`: one side this much stronger. `slip`: how much more it rolls than planned at the start. */
 static float slide = 60; // in/s^2: how hard the wheels hold it from sliding sideways in a curve. All omni: low (PLANNED, 0.15 g)
@@ -45,7 +42,7 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 	const double hold = slide * gripScale;
 	Result r;
 	DriveLimits lim;
-	lim.grip = ROUTE_GRIP;
+	lim.grip = PLAN.grip, lim.cruise = PLAN.cruise;
 	const float k = lim.accel / lim.top;
 	double x = route[from].x + startOff, y = route[from].y, h = route[from].heading * RAD, wl = 0, wr = 0, drift = 0;
 	bool gone[12] = {};
@@ -84,13 +81,18 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 			bool mine = std::hypot(STACKS[i][0] - route[step].tx, STACKS[i][1] - route[step].ty) < 0.3f;
 			if (g < 0 && !(mine && side < 3.5)) { r.hits++; if (print) printf("  step %d touches stack %d by %.2f\n", step, i, -g); }
 		}
+		if (PLAN.zones) {
+			float o = static_cast<float>(zone::over(PLAN.zones, x, y, c, s));
+			r.over = std::max(r.over, o);
+			if (o > 0.4f) { r.hits++; if (print) printf("  step %d leaves its zone by %.2f\n", step, o); }
+		}
 		float wall = static_cast<float>(W - std::max(std::abs(x) + 6.5 * std::abs(c) + 7.25 * std::abs(s), std::abs(y) + 6.5 * std::abs(s) + 7.25 * std::abs(c)));
 		if (route[step].act == 'H' || (step && route[step - 1].act == 'H')) wall = 99; // at a toggle it's meant to push on the wall
 		if (wall < stepWall) stepWall = wall;
 		r.wall = std::min(r.wall, wall);
 	};
 	float prev = 0, height = 0, freeAt = 0; // of the claw, and when it may start to lift
-	int on[5] = {};
+	int on[5] = {0, 0, 0, PLAN.match, PLAN.match}; // in a match the short goals start with a pin
 	for (int i = 0; i < from; i++) { // only part of the run: what happened before
 		if (route[i].act == 'S') on[route[i].goal]++;
 		for (int s = 0; s < 12; s++) if (std::hypot(STACKS[s][0] - route[i].tx, STACKS[s][1] - route[i].ty) < 0.3f) gone[s] = true;
@@ -151,6 +153,7 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 		prev = st.planned;
 		r.time += st.act == 'H' ? (i ? TOGGLE_S : START_S) : st.act == 'S' ? SCORE_S : st.act == 'I' ? INTAKE_S : st.act == 'C' ? PIN_S : st.act == 'L' ? LOAD_S : GRAB_S;
 		if (st.act != 'H') freeAt = r.time + (st.act == 'I' || st.act == 'C' ? FINISH_INTAKE_S : 0);
+		if (i < PLAN.must) r.must = r.time;
 		if (done) done[i] = r.time;
 		if (frames) fprintf(frames, "E %d %c %d %.1f %.1f %.3f %.3f %.2f\n", i, st.act, st.goal, st.tx, st.ty, there, r.time, height);
 		for (int s = 0; s < 12; s++) if (std::hypot(STACKS[s][0] - st.tx, STACKS[s][1] - st.ty) < 0.3f) gone[s] = true;
@@ -173,26 +176,28 @@ int main(int argc, char** argv) {
 		return fclose(frames);
 	}
 	bool ok = true;
-	struct { const char* name; float power, lean, start, most; bool resets = false; } runs[] = {{"as planned", 1, 0, 0, 60}, {"5% weaker", 0.95f, 0, 0, 62}, {"5% stronger", 1.05f, 0, 0, 60}, {"one side 4% stronger", 1, 0.04f, 0, 60}, {"starts 0.3 in off", 1, 0, 0.3f, 60}, {"noise and resets", 1, 0, 0, 60, true}};
+	struct { const char* name; float power, lean, start, most; bool resets = false; } runs[] = {{"as planned", 1, 0, 0, LIMIT}, {"5% weaker", 0.95f, 0, 0, PLAN.match ? LIMIT : 62}, {"5% stronger", 1.05f, 0, 0, LIMIT}, {"one side 4% stronger", 1, 0.04f, 0, LIMIT}, {"starts 0.3 in off", 1, 0, 0.3f, LIMIT}, {"noise and resets", 1, 0, 0, LIMIT, true}};
 	for (auto& t : runs) {
 		Result r = drive(t.power, t.lean, t.start, argc > 1 && t.power == 1 && t.lean == 0 && t.start == 0 && !t.resets, t.resets);
-		bool good = r.hits == 0 && r.sweep < CLAW_SWEEP && r.wall > 0 && r.time < t.most && r.endOff < 1;
+		if (PLAN.match && r.over > -5) printf("      %.2f in inside its zone\n", -r.over);
+		bool good = r.hits == 0 && r.sweep < CLAW_SWEEP && r.wall > 0 && r.must < t.most && r.endOff < 1;
 		ok &= good;
-		printf("%s  %d %-22s %.2f s, goals and clusters %.2f in clear, wall %.2f, worst stop %.2f in %.1f deg off, touches %d, claw sideways %.1f, pins pushed %d, waits for the lift %.1f s\n", good ? "ok  " : "FAIL", RUN, t.name, r.time, r.close, r.wall, r.endOff, r.endTurn, r.hits, r.sweep, r.pinCount(), r.lift);
+		printf("%s  %s %-22s %.2f s, goals and clusters %.2f in clear, wall %.2f, worst stop %.2f in %.1f deg off, touches %d, claw sideways %.1f, pins pushed %d, waits for the lift %.1f s\n", good ? "ok  " : "FAIL", PLAN.name, t.name, r.time, r.close, r.wall, r.endOff, r.endTurn, r.hits, r.sweep, r.pinCount(), r.lift);
 	}
 	// 200 different robots: battery, sides, start spot, noise and resets all a bit different every time
 	std::mt19937 rng(1);
-	int clean = 0, inTime = 0, runsN = 200;
+	int clean = 0, inTime = 0, all = 0, runsN = 200;
 	float slowest = 0, sum = 0;
 	for (int n = 0; n < runsN; n++) {
 		float power, lean, off, grip;
 		randomRobot(rng, power, lean, off, grip);
 		Result r = drive(power, lean, off, false, true, n + 10, nullptr, 0, ROUTE_COUNT, grip);
 		clean += r.hits == 0 && r.wall > -0.15f && r.sweep < CLAW_SWEEP + 0.2f;
-		inTime += r.time < 60;
+		inTime += r.must < LIMIT, all += r.time < LIMIT;
 		sum += r.time, slowest = std::max(slowest, r.time);
 	}
-	printf("%s  %d 200 random robots: %d without touching anything, %d in time, %.2f s on average, slowest %.2f s\n", clean >= 190 && inTime >= 190 ? "ok  " : "FAIL", RUN, clean, inTime, sum / runsN, slowest);
+	printf("%s  %s 200 random robots: %d without touching anything, %d in time, %.2f s on average, slowest %.2f s\n", clean >= 190 && inTime >= 190 ? "ok  " : "FAIL", PLAN.name, clean, inTime, sum / runsN, slowest);
+	if (PLAN.must < ROUTE_COUNT) printf("      and the extra at the end fits in %d of them\n", all);
 	return !ok || clean < 190 || inTime < 190;
 }
 #endif

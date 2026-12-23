@@ -1,12 +1,11 @@
 #pragma once
 
-#include "plan_step.hpp"
+#include "../plan_step.hpp"
 
-// The 188 skills route. MADE BY docs/planner/make_code.py from docs/planner/skills188.plan: change the plan, not this file.
+// The 188 route. MADE BY docs/planner/make_code.py from docs/planner/188.plan and .legs: change those, not this file.
 // 5 on Goal 2, 5 on Goal 3, 3 on the bottom-right short goal, 5 on the tall goal, park. Red side.
 
-inline constexpr float SKILLS_188_GRIP = 55; // in/s^2 sideways: how fast it takes curves
-inline constexpr PlanStep SKILLS_188[] = {
+inline constexpr PlanStep STEPS_188[] = {
 	{'H', -63.50f, -9.00f, -90.00f, -1, 0.0f, 0.0f, 0.00f, 0.37f, {0.00f, 0.0f, false, 0.0f, 0.300f, 0.300f}}, // left toggle (start)
 	{'S', -54.78f, -15.01f, -39.23f, 0, -47.6f, -23.8f, 11.35f, 1.19f, {0.00f, -65.2f, false, -101.6f, 0.285f, 0.302f}}, // G2 piece 1
 	{'W', -61.26f, -16.19f, 46.55f, -1, -69.5f, -24.0f, 11.35f, 2.30f, {5.70f, -16.4f, false, 94.8f, 0.251f, 0.514f}}, // stack C
@@ -45,4 +44,4 @@ inline constexpr PlanStep SKILLS_188[] = {
 	{'I', 19.06f, 61.44f, 31.52f, -1, 24.0f, 69.5f, -9.45f, 55.03f, {0.45f, -0.2f, false, -75.2f, 0.280f, 0.160f}}, // stack T2
 	{'S', 2.52f, 12.09f, 11.80f, 2, 0.0f, 0.0f, 12.35f, 56.76f, {43.20f, 6.9f, false, 10.2f, 0.425f, 0.349f}}, // TALL piece 5
 };
-inline constexpr int SKILLS_188_COUNT = sizeof(SKILLS_188) / sizeof(PlanStep);
+inline constexpr PlannedRun RUN_188 {"188", STEPS_188, sizeof(STEPS_188) / sizeof(PlanStep), 55, 74, false, 37, 0};
