@@ -1,24 +1,11 @@
 #pragma once
 
-#include "mlib/geometry.hpp"
-#include "mlib/path.hpp"
+#include "plan_step.hpp"
 
 // The 188 skills route. MADE BY docs/planner/make_code.py from docs/planner/skills188.plan: change the plan, not this file.
 // 5 on Goal 2, 5 on Goal 3, 3 on the bottom-right short goal, 5 on the tall goal, park. Red side.
-// No PROS in here, so tests/skills188_sim.cpp drives the same route on a computer.
 
-struct PlanStep {
-		char act; // H toggle, S score, G grab a line stack (claw), W grab a wall stack (claw), I intake a stack, L match load
-		float x, y, heading; // where the robot stops
-		int goal; // 0 Goal 2, 1 Goal 3, 2 tall, 3 left short, 4 bottom-right short
-		float tx, ty, reach; // what it touches there, and how far that is from the robot's middle (+ behind, - in front)
-		float planned; // s: when this step should be finished
-		mlib::Leg leg; // how to drive here
-		/** Which way it leaves / arrives: 1 forwards, -1 backwards. */
-		int leaves() const { return act == 'H' || act == 'I' ? -1 : 1; }
-		int arrives() const { return act == 'H' || act == 'I' ? 1 : -1; }
-};
-
+inline constexpr float SKILLS_188_GRIP = 55; // in/s^2 sideways: how fast it takes curves
 inline constexpr PlanStep SKILLS_188[] = {
 	{'H', -63.50f, -9.00f, -90.00f, -1, 0.0f, 0.0f, 0.00f, 0.37f, {0.00f, 0.0f, false, 0.0f, 0.300f, 0.300f}}, // left toggle (start)
 	{'S', -54.78f, -15.01f, -39.23f, 0, -47.6f, -23.8f, 11.35f, 1.19f, {0.00f, -65.2f, false, -101.6f, 0.285f, 0.302f}}, // G2 piece 1

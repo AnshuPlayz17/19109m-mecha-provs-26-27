@@ -1,30 +1,30 @@
 // Skills planner, step 3: changes the curves and the angles at the goals until the SIMULATED robot
-// (tests/skills188_sim.cpp) is quick and keeps its distance from everything, also with noise, a weak battery or one strong side.
-// g++ -std=c++20 -O3 -pthread smooth.cpp -o smooth && ./smooth 60 4 > skills188.legs && python3 make_code.py   (seconds, threads)
+// (tests/skills_sim.cpp) is quick and keeps its distance from everything, also with noise, a weak battery or one strong side.
+// g++ -std=c++20 -O3 -pthread smooth.cpp -o smooth && ./smooth 60 4 > skills188.legs && python3 make_code.py 188   (seconds, threads; add -DRUN=183 to g++ for the 183)
 #define NO_MAIN
-#include "../../tests/skills188_sim.cpp"
+#include "../../tests/skills_sim.cpp"
 #include <chrono>
 #include <mutex>
 #include <thread>
 #include <vector>
 int main(int, char** v) {
-	const int N = SKILLS_188_COUNT;
+	const int N = ROUTE_COUNT;
 	double secs = atof(v[1]);
 	auto t0 = std::chrono::steady_clock::now();
 	auto el = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); };
 	std::mutex m;
-	std::vector<PlanStep> best(SKILLS_188, SKILLS_188 + N);
+	std::vector<PlanStep> best(ROUTE, ROUTE + N);
 	double bestCost = 1e9;
 	auto run = [&](int seed) {
 		std::mt19937 r(seed);
 		std::normal_distribution<float> g(0, 1);
 		std::uniform_real_distribution<double> u(0, 1);
-		std::vector<PlanStep> q(SKILLS_188, SKILLS_188 + N);
+		std::vector<PlanStep> q(ROUTE, ROUTE + N);
 		route = q.data();
 		auto cost = [&](int from, int to, bool more) { // average over different robots
 			double c = 0;
-			const struct { float power, lean, start; int seed; } robots[] = {{1, 0, 0, 0}, {0.96f, 0.03f, 0.2f, 7}, {1.04f, -0.03f, -0.2f, 8}, {1, 0.03f, -0.2f, 9}, {0.95f, -0.04f, 0.2f, 10}, {1.05f, 0.04f, 0.1f, 11}, {0.98f, -0.02f, 0, 12}, {1.02f, 0.02f, 0, 13}};
-			const float grips[] = {1, 0.8f, 1.2f, 0.9f, 1.1f, 0.78f, 1.22f, 1};
+			const struct { float power, lean, start; int seed; } robots[] = {{1, 0, 0, 0}, {0.96f, 0.03f, 0.2f, 7}, {1.04f, -0.03f, -0.2f, 8}, {1, 0.03f, -0.2f, 9}, {1 - WEAK, -0.04f, 0.2f, 10}, {1.05f, 0.04f, 0.1f, 11}, {0.98f, -0.02f, 0, 12}, {1.02f, 0.02f, 0, 13}};
+			const float grips[] = {1, 1.05f - LESS_GRIP, 1.2f, 0.9f, 1.1f, 1.02f - LESS_GRIP, 1.22f, 1};
 			int n = more ? 8 : 4;
 			for (int k = 0; k < n; k++) {
 				Result a = drive(robots[k].power, robots[k].lean, robots[k].start, false, robots[k].seed > 0, robots[k].seed, nullptr, from, to, grips[k]);
@@ -72,7 +72,7 @@ int main(int, char** v) {
 	std::vector<std::thread> t;
 	for (int k = 0; k < atoi(v[2]); k++) t.emplace_back(run, k + 1);
 	for (auto& x : t) x.join();
-	float done[SKILLS_188_COUNT];
+	float done[ROUTE_COUNT];
 	route = best.data();
 	drive(1, 0, 0, false, false, 5, done);
 	for (int i = 0; i < N; i++) {
@@ -81,10 +81,10 @@ int main(int, char** v) {
 	}
 	int clean = 0; // the same 200 robots as the test
 	std::mt19937 rng(1);
-	std::uniform_real_distribution<float> any(-1, 1);
 	for (int n = 0; n < 200; n++) {
-		float a = 1 + 0.05f * any(rng), b = 0.04f * any(rng), s = 0.3f * any(rng);
-		Result r = drive(a, b, s, false, true, n + 10, nullptr, 0, N, 1 + 0.25f * any(rng));
+		float a, b, s, grip;
+		randomRobot(rng, a, b, s, grip);
+		Result r = drive(a, b, s, false, true, n + 10, nullptr, 0, N, grip);
 		clean += r.hits == 0 && r.wall > -0.15f && r.sweep < CLAW_SWEEP + 0.2f;
 	}
 	fprintf(stderr, "%.2f s, cost %.2f, clean %d of 200\n", done[N - 1], bestCost, clean);

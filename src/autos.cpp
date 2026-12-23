@@ -7,6 +7,7 @@
 #include "robot.hpp"
 #include "field.hpp"
 #include "config.hpp"
+#include "skills183.hpp"
 #include "skills188.hpp"
 #include "ui.hpp"
 
@@ -649,8 +650,9 @@ mlib::Spot redSpot() {
 bool stopPressed() { return !pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_A); }
 
 /** Drives one leg. `near` runs every 10 ms with the inches left on the last part (99 before that). False if it was stopped with A. */
-template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, int i, Near near) {
+template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, int i, float grip, Near near) {
 	mlib::DriveLimits limits;
+	limits.grip = grip;
 	int parts = mlib::planLeg(redSpot(), {s.x, s.y, s.heading}, from.leaves(), s.arrives(), s.leg, limits.half, legParts);
 	for (int k = 0; k < parts; k++) {
 		mlib::PathFollower follower(legParts[k], limits);
@@ -676,8 +678,8 @@ template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, 
 	return true;
 }
 
-/** Runs a planned skills route (goals start empty). Missed pieces are skipped, and it stays parked if time runs out. */
-void runPlanned(const PlanStep* steps, int count) {
+/** Runs a planned skills route (goals start empty). `grip`: how fast it takes curves. Missed pieces are skipped, and it stays parked if time runs out. */
+void runPlanned(const PlanStep* steps, int count, float grip) {
 	const float goalHeight[5] = {field::ALLIANCE_GOAL_HEIGHT, field::ALLIANCE_GOAL_HEIGHT, field::TALL_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT};
 	const float lift = SCORE_CLEAR_IN + HELD_PIECE_BELOW_CLAW_IN;
 	int onGoal[5] = {0, 0, 0, 0, 0};
@@ -688,7 +690,8 @@ void runPlanned(const PlanStep* steps, int count) {
 		ui::report("NOT RUN: needs the claw at %.1f in, it reaches %.1f in", highest, CLAW_HEIGHT_DOWN + CASCADE_TRAVEL);
 		return;
 	}
-	for (int& n : onGoal) n = 0;
+	int planned[5];
+	for (int g = 0; g < 5; g++) planned[g] = onGoal[g], onGoal[g] = 0;
 
 	std::uint32_t start = pros::millis();
 	auto seconds = [&] { return (pros::millis() - start) / 1000.0f; };
@@ -723,7 +726,8 @@ void runPlanned(const PlanStep* steps, int count) {
 	bool stopped = false;
 	for (int i = 0; i < count && !stopped; i++) {
 		const PlanStep& s = steps[i];
-		bool pickup = s.act == 'G' || s.act == 'W' || s.act == 'I' || s.act == 'L';
+		bool intakes = s.act == 'I' || s.act == 'C'; // a stack / a cluster pin, with the intake
+		bool pickup = s.act == 'G' || s.act == 'W' || intakes || s.act == 'L';
 		// on the tall goal it is parked: only leave if there's time to get back
 		if (pickup && i > 0 && i + 1 < count && steps[i - 1].goal == 2 && steps[i + 1].goal == 2 &&
 		    seconds() + (steps[i + 1].planned - steps[i - 1].planned) > SKILLS_END_S) {
@@ -741,11 +745,11 @@ void runPlanned(const PlanStep* steps, int count) {
 			clawOpen(false);
 			if (s.act == 'W') clawHeightTo(WALL_STACK_GRAB_IN);
 			else cascadeTo(0);
-			if (s.act == 'I') intake(127);
+			if (intakes) intake(127);
 		} else if (s.act == 'H') {
 			toggleBeside(s.x < s.y);
 		}
-		if (i > 0) stopped = !driveLeg(steps[i - 1], s, i, [&](float toGo) {
+		if (i > 0) stopped = !driveLeg(steps[i - 1], s, i, grip, [&](float toGo) {
 			finishLoading();
 			// the claw starts closing as it rolls onto the stack: when the sensor sees it, or by distance until that's measured
 			if ((s.act == 'G' || s.act == 'W') && (clawHasPin() || toGo < (CLAW_PIN_MM > 0 ? 0.6f : FAST_CLOSE_IN))) closeClaw();
@@ -766,13 +770,13 @@ void runPlanned(const PlanStep* steps, int count) {
 			held = false;
 		} else if (pickup) {
 			// needed: the claw has to be down to get anything (normally it already is)
-			while ((s.act == 'L' || s.act == 'I') && !cascadeAtBottom() && cascadeInches() > 1 && !waited(1000)) pros::delay(5);
+			while ((s.act == 'L' || intakes) && !cascadeAtBottom() && cascadeInches() > 1 && !waited(1000)) pros::delay(5);
 			if (s.act == 'L') {
 				while (!waited(CLAW_PIN_MM > 0 ? SKILLS_LOAD_MAX_MS : SKILLS_LOAD_MS) && !clawHasPin()) pros::delay(5);
 				if (clawHasPin()) pros::delay(LOAD_SETTLE_MS); // it has to drop all the way in
-			} else if (s.act == 'I') { // just until the intake has a hold of it; the rest happens on the way
-				while (!waited(INTAKE_STACK_MM > 0 ? SKILLS_INTAKE_MAX_MS : SKILLS_INTAKE_MS) && !intakeHasStack() && !clawHasPin()) pros::delay(5);
-				pointReset(mx(s.tx), my(s.ty), s.reach);
+			} else if (intakes) { // just until the intake has a hold of it; the rest happens on the way
+				while (!waited(s.act == 'C' ? SKILLS_PIN_MS : INTAKE_STACK_MM > 0 ? SKILLS_INTAKE_MAX_MS : SKILLS_INTAKE_MS) && !intakeHasStack() && !clawHasPin()) pros::delay(5);
+				if (s.act == 'I') pointReset(mx(s.tx), my(s.ty), s.reach); // a cluster pin can roll, so it's no place to reset on
 				loading = true;
 				loadingSince = pros::millis();
 				blackbox::finished(i);
@@ -804,12 +808,13 @@ void runPlanned(const PlanStep* steps, int count) {
 	chassis.tank(0, 0, true);
 	liveResets(false);
 	if (stopped) ui::report("stopped with A at %.1f s", seconds());
-	ui::report("on: G2 %d/5, G3 %d/5, short %d/3, tall %d/5", onGoal[0], onGoal[1], onGoal[4], onGoal[2]);
+	ui::report("on: G2 %d/%d, G3 %d/%d, tall %d/%d, left short %d/%d, right short %d/%d", onGoal[0], planned[0], onGoal[1], planned[1], onGoal[2], planned[2], onGoal[3], planned[3], onGoal[4], planned[4]);
 	ResetStats r = resetStats();
 	ui::report("resets: wall %d, goal/stack %d, live %d, biggest %.1f in", r.wall, r.point, r.live, r.biggest);
 }
 
-void skills188() { runPlanned(SKILLS_188, SKILLS_188_COUNT); }
+void skills183() { runPlanned(SKILLS_183, SKILLS_183_COUNT, SKILLS_183_GRIP); }
+void skills188() { runPlanned(SKILLS_188, SKILLS_188_COUNT, SKILLS_188_GRIP); }
 
 [[maybe_unused]] void skills128() { runRoute(SKILLS_128, sizeof(SKILLS_128) / sizeof(Step)); }
 [[maybe_unused]] void skills138() { runRoute(SKILLS_138, sizeof(SKILLS_138) / sizeof(Step)); }
@@ -826,6 +831,7 @@ const AutoEntry AUTOS[] = {
 	// S1-S3 (skills 128 / 138 / 148) are OUT of the picker: their routes drive through Goal 2, Goal 3 and
 	// the tall goal (the planner ignored the goal being scored on). Re-plan them before putting them back.
 	{"A1: Qualifier AWP", awpQualifier, -63.5f, -9.0f, 270.0f},
+	{"S183: Skills 183 safe", skills183, SKILLS_183[0].x, SKILLS_183[0].y, SKILLS_183[0].heading},
 	{"S188: Skills 188", skills188, SKILLS_188[0].x, SKILLS_188[0].y, SKILLS_188[0].heading},
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);

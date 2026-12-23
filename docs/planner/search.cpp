@@ -5,8 +5,8 @@ D rad(D a){return a*PI/180;} D wrap(D a){a=fmod(a+180,360);if(a<0)a+=360;return 
 struct P{D x,y,h;};
 const int NG=5; const char*GN[]={"G2","G3","TALL","LS","BR"}; D GX[]={-2*T,-T,0,-2*T,T},GY[]={-T,-2*T,0,T,-2*T},GH[]={3.25,3.25,8.77,5.77,5.77};
 D OX[]={-2*T,-T,0,-2*T,T,-T,2*T,T,2*T},OY[]={-T,-2*T,0,T,-2*T,2*T,-T,2*T,T},OR[]={3.5,3.5,4.5,3.5,3.5,3.5,3.5,3.5,3.5};
-const int NS=12; const char*SN[]={"A","C","FS","CS","B","D","R2","FS2","CS2","T2","T","X0"};
-D SX[]={-69.5,-69.5,-T,-2*T,-24,24,69.5,T,2*T,24,-24,69.5},SY[]={24,-24,-T,-2*T,-69.5,-69.5,24,T,2*T,69.5,69.5,-24};
+const int NS=12,NK_=8; const char*SN[]={"A","C","FS","CS","B","D","R2","FS2","CS2","T2","T","X0","KBW","KBE","KBS","KBN","KLW","KLE","KLS","KLN"}; // K..: cluster pins (KB right, KL left cluster), worth 5
+D SX[]={-69.5,-69.5,-T,-2*T,-24,24,69.5,T,2*T,24,-24,69.5,T-5,T+5,T,T,-T-5,-T+5,-T,-T},SY[]={24,-24,-T,-2*T,-69.5,-69.5,24,T,2*T,69.5,69.5,-24,-T,-T,-T-5,-T+5,T,T,T-5,T+5};
 D CXs[]={-T,T,-2*T,2*T},CYs[]={T,-T,2*T,-2*T}; D MX[]={-T,0,T,0},MY[]={0,-T,0,T};
 #ifndef FINE
 #define FINE 36
@@ -63,7 +63,7 @@ void leg(P a,P b,int leave,int s,int e0,Best&B,bool lvg=0){LV=lvg;for(int sp=0;s
 P gp(int g,D h){D r=g==2?12.35:11.35;return{GX[g]+r*sin(rad(h)),GY[g]+r*cos(rad(h)),h};}
 P sp_(int i,int mode,D h){D r=mode?-9.45:11.35;return{SX[i]+r*sin(rad(h)),SY[i]+r*cos(rad(h)),h};}
 // pick nodes: stack i: back headings 0..35, front 36..71; then load, 5 toggle spots, start
-const int NP=NS*2*NH+1+5+1,LOADN=NS*2*NH,TOGN=LOADN+1,STARTN=TOGN+5;
+const int NA=NS+NK_,NP=NA*2*NH+1+5+1,LOADN=NA*2*NH,TOGN=LOADN+1,STARTN=TOGN+5;
 P PP[NP];bool PO[NP];P GPp[NG*NH];bool GO_[NG*NH];
 int kind(int n){return n<LOADN?(n/NH)%2:n==LOADN?0:2;} // 0 arrive backwards, 1/2 forwards
 Best *GP,*PG,*TP; // goal->pick, pick->goal, toggle->pick
@@ -71,28 +71,32 @@ template<class Fn>void par(int n,Fn f){atomic<int>q{0};vector<thread>v;for(int k
 D env(const char*n,D d){const char*v=getenv(n);return v?atof(v):d;}
 const D UPV=env("UPV",30),DNV=UPV*4/3,SCORE=env("SCORE",.30),GRAB=.07,INTK=env("INTK",.40),LOADT=.50,TOG=.35;
 D top(int g,int n){return GH[g]+(n?5.9+6.5*(n-1):0)+1.2;}
-struct Seq{int n=17;int pc[17],g[18];int tog;}; // pc: 0..11 stack, 12 bare load, 13 stack load; g[0] preload
+struct Seq{int n=17;int pc[17],g[18];int tog;}; // pc: 0..11 stack, 12 bare load, 13 stack load, 14..21 cluster pin; g[0] preload
+int nd(int s){return s<12?s:s>=14?s-2:-1;} // which pick spot, -1 = the loader
 int lastPick[17],lastGoal[18];int usedTog;
 F eval(const Seq&q,bool keep=false){static thread_local F f[18][NH],pk[17][2*NH];static thread_local short bp[18][NH],bg[17][2*NH];static thread_local char bt[17][2*NH];
  int cnt[NG]={0};int gone=0;for(int i=0;i<NH;i++){F t=GO_[q.g[0]*NH+i]?PG[STARTN*NG*NH+q.g[0]*NH+i].worst(0):99;f[0][i]=t+.37+SCORE;}
  int prev=q.g[0];D ph=top(prev,0);cnt[prev]=1;
- for(int k=0;k<17;k++){int s=q.pc[k];int lo=s<12?s*2*NH:LOADN,m=s<12?2*NH:1;int now=s<12?gone|1<<s:gone;D dn=ph/DNV;
+ for(int k=0;k<17;k++){int s=q.pc[k];int lo=nd(s)>=0?nd(s)*2*NH:LOADN,m=nd(s)>=0?2*NH:1;int now=s<12?gone|1<<s:gone;D dn=ph/DNV;
   for(int j=0;j<m;j++){F b=99;int bi=-1,bz=0;if(PO[lo+j]){for(int i=0;i<NH;i++){if(f[k][i]>90)continue;if(k==q.tog){for(int z=0;z<5;z++){F a=GP[(prev*NH+i)*NP+TOGN+z].worst(gone);if(a>9)continue;F c=TP[z*NP+lo+j].worst(now);F t=f[k][i]+a+(F)TOG+c;if(c<9&&t<b)b=t,bi=i,bz=z;}}else{F c=GP[(prev*NH+i)*NP+lo+j].worst(now);if(c>9)continue;F t=f[k][i]+max(c,(F)dn);if(t<b)b=t,bi=i;}}}
-   pk[k][j]=b+(s>=12?LOADT:j<NH?GRAB:INTK);bg[k][j]=bi;bt[k][j]=bz;}
+   pk[k][j]=b+(nd(s)<0?LOADT:j<NH?GRAB:INTK);bg[k][j]=bi;bt[k][j]=bz;}
   gone=now;int g=q.g[k+1];D up=top(g,cnt[g])/UPV+.1;ph=top(g,cnt[g]);cnt[g]++;bool any=false;
   for(int i=0;i<NH;i++){F b=999;int bi=-1;if(GO_[g*NH+i])for(int j=0;j<m;j++){if(pk[k][j]>90)continue;F c=PG[(lo+j)*NG*NH+g*NH+i].worst(gone);if(c>9)continue;F t=pk[k][j]+max(c,(F)up);if(t<b)b=t,bi=j;}f[k+1][i]=b+SCORE;bp[k+1][i]=bi;any|=b<90;}
   if(!any)return 999;prev=g;}
  F r=999;int ri=0;for(int i=0;i<NH;i++)if(f[17][i]<90){P p=GPp[prev*NH+i];D rem=(fabs(p.x)+fabs(p.y)-T)/1.41421+2;F t=f[17][i]+(rem>0?prof(rem)+.1:0);if(t<r)r=t,ri=i;}
- if(keep){int i=ri;for(int k=16;k>=0;k--){lastGoal[k+1]=i;int j=bp[k+1][i];int s=q.pc[k];lastPick[k]=(s<12?s*2*NH:LOADN)+j;if(k==q.tog)usedTog=bt[k][j];i=bg[k][j];}lastGoal[0]=i;}
+ if(keep){int i=ri;for(int k=16;k>=0;k--){lastGoal[k+1]=i;int j=bp[k+1][i];int s=q.pc[k];lastPick[k]=(nd(s)>=0?nd(s)*2*NH:LOADN)+j;if(k==q.tog)usedTog=bt[k][j];i=bg[k][j];}lastGoal[0]=i;}
  return r;}
 const int CAPG=(int)env("CAPG",6);
 const int CAP=(int)env("CAP",6);
-bool okSeq(const Seq&q){int c[NG]={0};for(int k=0;k<18;k++){int g=q.g[k];bool bare=k==0||q.pc[k-1]==12;if((c[g]==0)!=bare)return 0;if(++c[g]>(g==2?CAP:CAPG))return 0;}return 1;}
+const int PINS=(int)env("PINS",0),LOADS=(int)env("LOADS",7); // cluster pins (188: none, 183: one), most match loads
+// how many rules an order breaks: a bare pin goes first on a goal and only there, not too many on one, 7 loads of which 3 bare
+int broken(const Seq&q){int c[NG]={0},b=0,pins=0,loads=0,bares=0;for(int k=0;k<18;k++){int g=q.g[k],s=k?q.pc[k-1]:12;bool bare=s==12||s>=14;if(k){pins+=s>=14;loads+=s==12||s==13;bares+=s==12;}b+=(c[g]==0)!=bare;b+=++c[g]>(g==2?CAP:CAPG);}return b+abs(pins-PINS)+max(0,loads-LOADS)+max(0,bares-3);}
+F cost(const Seq&q){return eval(q)+4*broken(q);}
 int main(int ac,char**av){mkprof();D secs=atof(av[1]);int fixed=ac>2?atoi(av[2]):0; // fixed: bit mask of goals allowed
  if(!fixed)fixed=31;auto t0=chrono::steady_clock::now();auto el=[&]{return chrono::duration<D>(chrono::steady_clock::now()-t0).count();};
  auto fix=[&](P p){int pen=0;return hits(p.x,p.y,p.h,pen);};
  for(int g=0;g<NG;g++)for(int i=0;i<NH;i++){GPp[g*NH+i]=gp(g,i*DH);GO_[g*NH+i]=(fixed>>g&1)&&fix(gp(g,i*DH))>=0;}
- for(int i=0;i<NS;i++)for(int m=0;m<2;m++)for(int j=0;j<NH;j++){int n=(i*2+m)*NH+j;PP[n]=sp_(i,m,j*DH);int r=fix(PP[n]);PO[n]=r>=0&&(r&~(1<<i))==0;}
+ for(int i=0;i<NA;i++)for(int m=0;m<2;m++)for(int j=0;j<NH;j++){int n=(i*2+m)*NH+j;PP[n]=sp_(i,m,j*DH);int r=fix(PP[n]);PO[n]=(i<NS||m)&&r>=0&&(r&~(1<<i))==0;}
  PP[LOADN]={-56.5,-59.2,90};PO[LOADN]=1;for(int z=0;z<5;z++)PP[TOGN+z]={-8.+4*z,-63.9,180},PO[TOGN+z]=1;PP[STARTN]={-63.5,-9,270};PO[STARTN]=1;
  {int pen;int a=0;printf("load pose ok %d toggle %d start %d\n",hits(-56.5,-59.2,90,a),hits(0,-63.9,180,a),hits(-63.5,-9,270,a));}
  {int a=0,b=0;for(int n=0;n<LOADN;n++)(kind(n)?a:b)+=PO[n];printf("picks front %d back %d\n",a,b);}
@@ -104,20 +108,20 @@ int main(int ac,char**av){mkprof();D secs=atof(av[1]);int fixed=ac>2?atoi(av[2])
  vector<pair<F,Seq>> res(4);par(4,[&](int w){mt19937 r(w*77+(int)env("SEED",7));auto R=[&](int n){return (int)(r()%n);};auto U=[&]{return r()/4294967296.;};pair<F,Seq>best;best.first=9999;
   int st=0;while(el()<secs){D T0=el(),TE=min(secs,T0+max(12.,(secs-T0)/2));Seq q;// user's order as the first start
    int o[17]={0,1,2,3,12,4,13,13,13,13,13,12,5,6,7,8,9},g[18]={0,0,0,0,0,1,1,1,1,1,1,0,2,2,2,2,2,2};copy(o,o+17,q.pc);copy(g,g+18,q.g);q.tog=12;
-   if(fixed!=31&&!(fixed&4))for(auto&x:q.g)if(x==2)x=(fixed&16)?4:3; if(ac>4){ifstream f(av[4]);vector<Seq>v;Seq a;while(f>>a.tog){for(int&x:a.pc)f>>x;for(int&x:a.g)f>>x;v.push_back(a);}q=v[(w+st)%v.size()];}F c=eval(q);if(w==0&&st==0)printf("old order, new planner: %.2f\n",c);if(st++||w){if(best.first<900&&R(2))q=best.second,c=best.first;}
-   while(el()<TE){D fr=(TE-el())/(TE-T0),temp=.03+(ac>4?.6:2.5)*fr*fr;Seq n=q;int m=R(9);
+   if(fixed!=31&&!(fixed&4))for(auto&x:q.g)if(x==2)x=(fixed&16)?4:3; if(ac>4){ifstream f(av[4]);vector<Seq>v;Seq a;while(f>>a.tog){for(int&x:a.pc)f>>x;for(int&x:a.g)f>>x;v.push_back(a);}q=v[(w+st)%v.size()];}F c=cost(q);if(w==0&&st==0)printf("old order, new planner: %.2f\n",c);if(st++||w){if(best.first<900&&R(2))q=best.second,c=best.first;}
+   while(el()<TE){D fr=(TE-el())/(TE-T0),temp=.03+env("HOT",ac>4?.6:2.5)*fr*fr;Seq n=q;int m=R(9);
     if(m<3){int a=R(17),b=R(17);swap(n.pc[a],n.pc[b]);if(m==1)swap(n.g[a+1],n.g[b+1]);}
     else if(m==3){int a=R(17),b=R(17);int p=n.pc[a],g=n.g[a+1];if(a<b)for(int i=a;i<b;i++)n.pc[i]=n.pc[i+1],n.g[i+1]=n.g[i+2];else for(int i=a;i>b;i--)n.pc[i]=n.pc[i-1],n.g[i+1]=n.g[i];n.pc[b]=p;n.g[b+1]=g;}
     else if(m==4){int a=R(18),b=R(18);swap(n.g[a],n.g[b]);}
     else if(m==5){n.tog=R(17);}
-    else if(m==6){int a=R(17);if(n.pc[a]!=12){int s=R(13);if(s==12)s=13;bool u=0;for(int x:n.pc)u|=x==s&&s<12;int L=0;for(int x:n.pc)L+=x>=12;if(s==13&&n.pc[a]!=13&&L>=7)continue;if(u)continue;n.pc[a]=s;}else continue;}
+    else if(m==6){int a=R(17),s=R(14+(PINS?NK_:0));if(s<12||s>=14){bool u=0;for(int x:n.pc)u|=x==s;if(u)continue;}n.pc[a]=s;}
     else if(m==7){int a=R(18);n.g[a]=R(5);if(!(fixed>>n.g[a]&1))continue;}
     else{int a=R(5),b=R(5);if(!(fixed>>a&1)||!(fixed>>b&1))continue;for(auto&x:n.g)x=x==a?b:x==b?a:x;}
-    if(!okSeq(n))continue;F e=eval(n);if(e<c||U()<exp((c-e)/temp)){q=n;c=e;}if(e<best.first)best={e,n};}}
+    F e=cost(n);if(e<c||U()<exp((c-e)/temp)){q=n;c=e;}if(e<best.first)best={e,n};}}
   res[w]=best;});
  sort(res.begin(),res.end(),[](auto&a,auto&b){return a.first<b.first;});
- for(auto&z:res){printf("%.2f: pre>%s",z.first,GN[z.second.g[0]]);eval(z.second,true);for(int k=0;k<17;k++){int s=z.second.pc[k];printf(" %s%s%s>%s",k==z.second.tog?"[TOG] ":"",s<12?SN[s]:s==12?"Lbare":"L",s<12&&lastPick[k]/NH%2?"(i)":"",GN[z.second.g[k+1]]);}puts("");}
+ for(auto&z:res){printf("%.2f: pre>%s",z.first,GN[z.second.g[0]]);eval(z.second,true);for(int k=0;k<17;k++){int s=z.second.pc[k];printf(" %s%s%s>%s",k==z.second.tog?"[TOG] ":"",nd(s)>=0?SN[nd(s)]:s==12?"Lbare":"L",nd(s)>=0&&lastPick[k]/NH%2?"(i)":"",GN[z.second.g[k+1]]);}puts("");}
  {ofstream f(string(av[3])+".seq");for(auto&z:res){f<<z.second.tog;for(int x:z.second.pc)f<<" "<<x;for(int x:z.second.g)f<<" "<<x;f<<"\n";}}
  // best one: nodes for the refiner
- for(int zi=3;zi>=0;zi--){auto&z=res[zi];eval(z.second,true);ofstream o(zi?string(av[3])+"."+to_string(zi):string(av[3]));o<<z.first<<"\n";for(int k=0;k<18;k++){if(k){int s=z.second.pc[k-1];if(k-1==z.second.tog)o<<"T "<<usedTog<<"\n";o<<"P "<<(s<12?SN[s]:s==12?"Lbare":"L")<<" "<<(s<12?lastPick[k-1]/NH%2:0)<<" "<<(s<12?lastPick[k-1]%NH*DH:90)<<"\n";}o<<"G "<<GN[z.second.g[k]]<<" "<<lastGoal[k]*DH<<"\n";}
+ for(int zi=3;zi>=0;zi--){auto&z=res[zi];eval(z.second,true);ofstream o(zi?string(av[3])+"."+to_string(zi):string(av[3]));o<<z.first<<"\n";for(int k=0;k<18;k++){if(k){int s=z.second.pc[k-1];if(k-1==z.second.tog)o<<"T "<<usedTog<<"\n";o<<"P "<<(nd(s)>=0?SN[nd(s)]:s==12?"Lbare":"L")<<" "<<(nd(s)>=0?lastPick[k-1]/NH%2:0)<<" "<<(nd(s)>=0?lastPick[k-1]%NH*DH:90)<<"\n";}o<<"G "<<GN[z.second.g[k]]<<" "<<lastGoal[k]*DH<<"\n";}
 }}

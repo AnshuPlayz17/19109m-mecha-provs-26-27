@@ -22,7 +22,7 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 - **`PathFollower`**: gives each side its power 100 times a second: full power, then brake in time, and steer back onto
   the curve. It also slows down for tight curves: all omni wheels slide sideways when they're taken fast
   (`grip`: measure it on the robot). LemLib picks its own curves, which is fine in the open, but the 188 run passes goals by half an inch.
-- Used in: `driveLeg` in `src/autos.cpp`. `tests/skills188_sim.cpp` drives the whole run with it on 200 slightly
+- Used in: `driveLeg` in `src/autos.cpp`. `tests/skills_sim.cpp` drives the whole run with it on 200 slightly
   different robots. **Tune with T3 numbers only for LemLib moves; this one has its own (`DriveLimits`).**
 
 ### `geometry.hpp`: where are we really?

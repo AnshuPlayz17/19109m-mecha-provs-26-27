@@ -1,6 +1,22 @@
-// Drives the whole 188 route on a computer: the robot's real route table and path follower, a simple model of the
+// Drives a whole skills route on a computer (188, or 183 with -DRUN=183): the robot's real route table and path follower, a simple model of the
 // drivetrain, and a crash check against the goals, walls, clusters and stacks still on the field.
+#ifndef RUN
+#define RUN 188
+#endif
+#if RUN == 183
+#include "../include/skills183.hpp"
+#define ROUTE SKILLS_183
+static constexpr int ROUTE_COUNT = SKILLS_183_COUNT;
+static constexpr float ROUTE_GRIP = SKILLS_183_GRIP;
+// the safe run has to work on worse robots: battery 8% down, wheels that slide 30% easier, start 0.4 in off
+static const float WEAK = 0.08f, STRONG = 0.05f, LESS_GRIP = 0.3f, START_OFF = 0.4f;
+#else
 #include "../include/skills188.hpp"
+#define ROUTE SKILLS_188
+static constexpr int ROUTE_COUNT = SKILLS_188_COUNT;
+static constexpr float ROUTE_GRIP = SKILLS_188_GRIP;
+static const float WEAK = 0.05f, STRONG = 0.05f, LESS_GRIP = 0.25f, START_OFF = 0.3f;
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -14,21 +30,22 @@ static const float STACKS[][2] = {{-69.5f,24},{-69.5f,-24},{-T,-T},{-2*T,-2*T},{
 
 static const float CLAW_SWEEP = 2.2f; // in: how far to the side the stack may be while the open claw leaves it (PLANNED)
 // how long things take while standing still, s (PLANNED: measure on the robot)
-static const float SCORE_S = 0.2f, GRAB_S = 0.07f, LOAD_S = 0.5f, TOGGLE_S = 0.35f, START_S = 0.37f, INTAKE_S = 0.2f;
+static const float SCORE_S = 0.2f, GRAB_S = 0.07f, LOAD_S = 0.5f, TOGGLE_S = 0.35f, START_S = 0.37f, INTAKE_S = 0.2f, PIN_S = 0.3f; // PIN_S: a loose cluster pin takes a bit longer than a stack
 static const float FINISH_INTAKE_S = 0.25f; // the stack goes on into the claw while it already drives off; then it can lift
 static const float UP = 30, DOWN = 40; // the cascade, in/s
-static thread_local const PlanStep* route = SKILLS_188; // docs/planner/smooth.cpp tries changed ones
+static thread_local const PlanStep* route = ROUTE; // docs/planner/smooth.cpp tries changed ones
 
 struct Result { float time = 0, close = 99, endOff = 0, endTurn = 0, wall = 99; int hits = 0; float sweep = 0, lift = 0; bool pins[4] = {}; int pinCount() const { return pins[0] + pins[1] + pins[2] + pins[3]; } };
 
 /** `power`: battery / motor strength (1 = normal). `lean`: one side this much stronger. `slip`: how much more it rolls than planned at the start. */
 static float slide = 60; // in/s^2: how hard the wheels hold it from sliding sideways in a curve. All omni: low (PLANNED, 0.15 g)
-static FILE* frames = nullptr; // the video is made from this (docs/video3d/make_188.py)
+static FILE* frames = nullptr; // the video is made from this (docs/video3d/make_run.py)
 
-static Result drive(float power, float lean, float startOff, bool print, bool resets = false, int seed = 5, float* done = nullptr, int from = 0, int to = SKILLS_188_COUNT, float gripScale = 1) {
+static Result drive(float power, float lean, float startOff, bool print, bool resets = false, int seed = 5, float* done = nullptr, int from = 0, int to = ROUTE_COUNT, float gripScale = 1) {
 	const double hold = slide * gripScale;
 	Result r;
 	DriveLimits lim;
+	lim.grip = ROUTE_GRIP;
 	const float k = lim.accel / lim.top;
 	double x = route[from].x + startOff, y = route[from].y, h = route[from].heading * RAD, wl = 0, wr = 0, drift = 0;
 	bool gone[12] = {};
@@ -132,8 +149,8 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 			height = 0;
 		}
 		prev = st.planned;
-		r.time += st.act == 'H' ? (i ? TOGGLE_S : START_S) : st.act == 'S' ? SCORE_S : st.act == 'I' ? INTAKE_S : st.act == 'L' ? LOAD_S : GRAB_S;
-		if (st.act != 'H') freeAt = r.time + (st.act == 'I' ? FINISH_INTAKE_S : 0);
+		r.time += st.act == 'H' ? (i ? TOGGLE_S : START_S) : st.act == 'S' ? SCORE_S : st.act == 'I' ? INTAKE_S : st.act == 'C' ? PIN_S : st.act == 'L' ? LOAD_S : GRAB_S;
+		if (st.act != 'H') freeAt = r.time + (st.act == 'I' || st.act == 'C' ? FINISH_INTAKE_S : 0);
 		if (done) done[i] = r.time;
 		if (frames) fprintf(frames, "E %d %c %d %.1f %.1f %.3f %.3f %.2f\n", i, st.act, st.goal, st.tx, st.ty, there, r.time, height);
 		for (int s = 0; s < 12; s++) if (std::hypot(STACKS[s][0] - st.tx, STACKS[s][1] - st.ty) < 0.3f) gone[s] = true;
@@ -141,9 +158,16 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 	return r;
 }
 
+/** A robot that's a bit different every time: battery, one side stronger, start spot, wheel grip. */
+static void randomRobot(std::mt19937& rng, float& power, float& lean, float& off, float& grip) {
+	std::uniform_real_distribution<float> any(-1, 1);
+	power = any(rng), lean = 0.04f * any(rng), off = START_OFF * any(rng), grip = any(rng);
+	power = 1 + power * (power < 0 ? WEAK : STRONG), grip = 1 + grip * (grip < 0 ? LESS_GRIP : 0.25f);
+}
+
 #ifndef NO_MAIN
 int main(int argc, char** argv) {
-	if (argc > 2) { // skills188_sim frames <file>
+	if (argc > 2) { // skills_sim frames <file>
 		frames = fopen(argv[2], "w");
 		drive(1, 0, 0, false);
 		return fclose(frames);
@@ -154,21 +178,21 @@ int main(int argc, char** argv) {
 		Result r = drive(t.power, t.lean, t.start, argc > 1 && t.power == 1 && t.lean == 0 && t.start == 0 && !t.resets, t.resets);
 		bool good = r.hits == 0 && r.sweep < CLAW_SWEEP && r.wall > 0 && r.time < t.most && r.endOff < 1;
 		ok &= good;
-		printf("%s  188 %-22s %.2f s, goals and clusters %.2f in clear, wall %.2f, worst stop %.2f in %.1f deg off, touches %d, claw sideways %.1f, pins pushed %d, waits for the lift %.1f s\n", good ? "ok  " : "FAIL", t.name, r.time, r.close, r.wall, r.endOff, r.endTurn, r.hits, r.sweep, r.pinCount(), r.lift);
+		printf("%s  %d %-22s %.2f s, goals and clusters %.2f in clear, wall %.2f, worst stop %.2f in %.1f deg off, touches %d, claw sideways %.1f, pins pushed %d, waits for the lift %.1f s\n", good ? "ok  " : "FAIL", RUN, t.name, r.time, r.close, r.wall, r.endOff, r.endTurn, r.hits, r.sweep, r.pinCount(), r.lift);
 	}
 	// 200 different robots: battery, sides, start spot, noise and resets all a bit different every time
 	std::mt19937 rng(1);
-	std::uniform_real_distribution<float> any(-1, 1);
 	int clean = 0, inTime = 0, runsN = 200;
 	float slowest = 0, sum = 0;
 	for (int n = 0; n < runsN; n++) {
-		float power = 1 + 0.05f * any(rng), lean = 0.04f * any(rng), off = 0.3f * any(rng);
-		Result r = drive(power, lean, off, false, true, n + 10, nullptr, 0, SKILLS_188_COUNT, 1 + 0.25f * any(rng));
+		float power, lean, off, grip;
+		randomRobot(rng, power, lean, off, grip);
+		Result r = drive(power, lean, off, false, true, n + 10, nullptr, 0, ROUTE_COUNT, grip);
 		clean += r.hits == 0 && r.wall > -0.15f && r.sweep < CLAW_SWEEP + 0.2f;
 		inTime += r.time < 60;
 		sum += r.time, slowest = std::max(slowest, r.time);
 	}
-	printf("%s  200 random robots: %d without touching anything, %d in time, %.2f s on average, slowest %.2f s\n", clean >= 190 && inTime >= 190 ? "ok  " : "FAIL", clean, inTime, sum / runsN, slowest);
+	printf("%s  %d 200 random robots: %d without touching anything, %d in time, %.2f s on average, slowest %.2f s\n", clean >= 190 && inTime >= 190 ? "ok  " : "FAIL", RUN, clean, inTime, sum / runsN, slowest);
 	return !ok || clean < 190 || inTime < 190;
 }
 #endif

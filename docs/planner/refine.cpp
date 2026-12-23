@@ -5,8 +5,8 @@ D rad(D a){return a*PI/180;} D wrap(D a){a=fmod(a+180,360);if(a<0)a+=360;return 
 struct P{D x,y,h;};
 const int NG=5; const char*GN[]={"G2","G3","TALL","LS","BR"}; D GX[]={-2*T,-T,0,-2*T,T},GY[]={-T,-2*T,0,T,-2*T},GH[]={3.25,3.25,8.77,5.77,5.77};
 D OX[]={-2*T,-T,0,-2*T,T,-T,2*T,T,2*T},OY[]={-T,-2*T,0,T,-2*T,2*T,-T,2*T,T},OR[]={3.5,3.5,4.5,3.5,3.5,3.5,3.5,3.5,3.5};
-const int NS=12; const char*SN[]={"A","C","FS","CS","B","D","R2","FS2","CS2","T2","T","X0"};
-D SX[]={-69.5,-69.5,-T,-2*T,-24,24,69.5,T,2*T,24,-24,69.5},SY[]={24,-24,-T,-2*T,-69.5,-69.5,24,T,2*T,69.5,69.5,-24};
+const int NS=12,NK_=8; const char*SN[]={"A","C","FS","CS","B","D","R2","FS2","CS2","T2","T","X0","KBW","KBE","KBS","KBN","KLW","KLE","KLS","KLN"}; // K..: cluster pins (KB right, KL left cluster), worth 5
+D SX[]={-69.5,-69.5,-T,-2*T,-24,24,69.5,T,2*T,24,-24,69.5,T-5,T+5,T,T,-T-5,-T+5,-T,-T},SY[]={24,-24,-T,-2*T,-69.5,-69.5,24,T,2*T,69.5,69.5,-24,-T,-T,-T-5,-T+5,T,T,T-5,T+5};
 D CXs[]={-T,T,-2*T,2*T},CYs[]={T,-T,2*T,-2*T}; D MX[]={-T,0,T,0},MY[]={0,-T,0,T};
 #ifndef FINE
 #define FINE 36
