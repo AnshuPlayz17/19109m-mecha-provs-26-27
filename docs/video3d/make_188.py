@@ -64,7 +64,7 @@ for i, n in enumerate(nodes):
             tb = t + n["act"]; up = max(.3, (top + 1.2) / 30); a = max(lift[-1][0], t - up)
             lift += [(a, lift[-1][1]), (t, top + 1.2), (tb - .06, top), (tb, top + .2), (tb + max(.3, top / 40), 0)]
             events.append({"t": round(tb - .06, 3), "type": "score", "goal": n["id"], "n": k, "pts": 10, "piece": 1 if held == "bare" else 2}); carry.append((tb - .06, 0)); on[n["id"]] = k + 1
-            steps.append(f"Back onto {NAME[n['id']]}: piece {k + 1} of 6"); held = None
+            steps.append(f"Back onto {NAME[n['id']]}: piece {k + 1} of {sum(z['id'] == n['id'] for z in nodes)}"); held = None
         elif n["ty"] in "PL":
             assert held is None; tb = t + n["act"]; held = "bare" if n["id"] == "bare" else "stack"
             if n["ty"] == "L": loads += 1; tgt, act = None, "load"; steps.append(f"Loader: load {loads} ({'bare pin' if held == 'bare' else 'stack'})")
@@ -106,5 +106,5 @@ for f in range(math.ceil(total * FPS) + 1):
     if prev is not None: h = prev + (h - prev + 180) % 360 - 180
     prev = h
     for k, val in zip(fr, (round(x, 3), round(y, 3), round(h, 2), round(at(q), 2), [c for w, c in carry if w <= q][-1], i)): fr[k].append(val)
-D.update(title="Skills 188 · fast plan", total=total, frames=fr, events=sorted(events, key=lambda z: z["t"]), steps=steps)
+D.update(title="Skills 188 · 5 on the tall goal", total=total, frames=fr, events=sorted(events, key=lambda z: z["t"]), steps=steps)
 json.dump(D, open(OUT, "w"))

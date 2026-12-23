@@ -40,7 +40,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <div class="stat"><b>138</b><span>~54.2 s · S2</span></div>
       <div class="stat"><b>148</b><span>~57.0 s · S3</span></div>
       <div class="stat"><b>183</b><span>~58.5 s</span></div>
-      <div class="stat"><b>188</b><span>~57.0 s · new plan</span></div>
+      <div class="stat"><b>188</b><span>~57.6 s · new plan</span></div>
     </div>
   </header>
 
@@ -55,26 +55,27 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <video src="skills-148-3d.mp4" controls muted playsinline preload="metadata"></video>
   <h2>183 safe run</h2>
   <video src="skills-183-3d.mp4" controls muted playsinline preload="metadata"></video>
-  <h2>188 fast plan (57.0 s)</h2>
+  <h2>188: 5 on the tall goal (57.6 s)</h2>
   <video src="skills-188-3d.mp4" controls muted playsinline preload="metadata"></video>
   <ol>
-    <li><b>Red Goal 2:</b> preload, wall stack by the left short goal, wall stack beside Goal 2, red corner line stack</li>
-    <li><b>Goal 3 and Goal 2 in turn:</b> load 1 (bare pin) on Goal 3, wall stack under Goal 3, load 2 on Goal 2, red line stack on Goal 3, load 3 on Goal 3, load 4 on Goal 2, load 5 on Goal 3</li>
-    <li><b>Tall goal, first piece:</b> load 6 (bare pin)</li>
-    <li><b>Bottom toggle,</b> then the bottom wall stack goes on Goal 3 (its 6th)</li>
-    <li><b>Tall goal, five more:</b> blue line stack, right wall stack (bottom), right wall stack (top), blue corner line stack, top wall stack. Ends parked</li>
+    <li><b>Red Goal 2:</b> preload, wall stack beside Goal 2, red corner line stack</li>
+    <li><b>Goal 3:</b> load 1 (bare pin)</li>
+    <li><b>Bottom-right short goal:</b> load 2 (bare pin), flip the bottom toggle, then the bottom wall stack</li>
+    <li><b>Goal 3 and Goal 2:</b> wall stack under Goal 3 on Goal 3, load 3 on Goal 2, red line stack on Goal 3, loads 4, 5 and 6 on Goal 3</li>
+    <li><b>Tall goal, first piece:</b> load 7 (bare pin), then the wall stack by the left short goal goes on Goal 2</li>
+    <li><b>Tall goal, four more:</b> blue line stack, blue corner line stack, right wall stack (bottom), right wall stack (top). Ends parked</li>
   </ol>
-  <p class="note">Needs: 0.2 s to let go of a piece, 0.5 s per load, 0.4 s per intake, a lift that rises about 30 in/s, and a cascade that reaches the 6th piece on the tall goal. If driving is 5% slower the run is about 59.3 s. This is a plan, not a test on the robot.</p>
+  <p class="note">Needs: 0.2 s to let go of a piece, 0.5 s per load, 0.4 s per intake, a lift that rises about 30 in/s, and a cascade that holds a piece 36.4 in up (the 6th on Goal 3; the 5th on the tall goal needs 35.4 in). If driving is 5% slower the run is about 59.9 s. This is a plan, not a test on the robot.</p>
 
   <section>
     <h2>Where the points come from</h2>
     <div class="tbl"><table>
       <thead><tr><th>Goal</th><th>128</th><th>138</th><th>148</th><th>183</th><th>188</th></tr></thead>
       <tbody>
-        <tr><td>Red Goal 2: preload, 2 wall stacks, both red line stacks, a load</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">60</td></tr>
+        <tr><td>Red Goal 2: preload, 2 wall stacks, both red line stacks, a load</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">60</td><td class="n">50</td></tr>
         <tr><td>Red Goal 3: load 1, wall stack under it, more loads</td><td class="n">60</td><td class="n">60</td><td class="n">50</td><td class="n">60</td><td class="n">60</td></tr>
-        <tr><td>Tall goal: a bare load first, then stacks</td><td class="n">—</td><td class="n">10</td><td class="n">30</td><td class="n">50</td><td class="n">60</td></tr>
-        <tr><td>Bottom-right short goal: cluster pin (red side up)</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">5</td><td class="n">—</td></tr>
+        <tr><td>Tall goal: a bare load first, then stacks</td><td class="n">—</td><td class="n">10</td><td class="n">30</td><td class="n">50</td><td class="n">50</td></tr>
+        <tr><td>Bottom-right short goal (183: cluster pin, red side up; 188: bare load + wall stack)</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">5</td><td class="n">20</td></tr>
         <tr><td>Park in the middle</td><td class="n">8</td><td class="n">8</td><td class="n">8</td><td class="n">8</td><td class="n">8</td></tr>
       </tbody>
       <tfoot><tr><td>Total</td><td class="n">128</td><td class="n">138</td><td class="n">148</td><td class="n">183</td><td class="n">188</td></tr></tfoot>

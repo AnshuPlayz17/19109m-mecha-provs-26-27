@@ -1,5 +1,6 @@
 // Skills planner, step 1: tries orders and drives for the 188 run (positions every 5 degrees, no crashes allowed).
-// g++ -O3 -march=native -ffast-math -pthread -DFINE=72 search.cpp -o search && SCORE=.2 ./search 60 31 order.txt
+// g++ -O3 -march=native -ffast-math -pthread -DFINE=72 search.cpp -o search && CAP=5 SCORE=.2 ./search 85 31 order.txt [start_orders.seq]
+// CAP = the most pieces allowed on the tall goal
 #include <bits/stdc++.h>
 #include <thread>
 using namespace std; typedef double D; typedef float F; const D PI=M_PI,W=71.4,T=23.8,HT=5.5;
@@ -82,7 +83,8 @@ F eval(const Seq&q,bool keep=false){static thread_local F f[18][NH],pk[17][2*NH]
  F r=999;int ri=0;for(int i=0;i<NH;i++)if(f[17][i]<90){P p=GPp[prev*NH+i];D rem=(fabs(p.x)+fabs(p.y)-T)/1.41421+2;F t=f[17][i]+(rem>0?prof(rem)+.1:0);if(t<r)r=t,ri=i;}
  if(keep){int i=ri;for(int k=16;k>=0;k--){lastGoal[k+1]=i;int j=bp[k+1][i];int s=q.pc[k];lastPick[k]=(s<12?s*2*NH:LOADN)+j;if(k==q.tog)usedTog=bt[k][j];i=bg[k][j];}lastGoal[0]=i;}
  return r;}
-bool okSeq(const Seq&q){int c[NG]={0};for(int k=0;k<18;k++){int g=q.g[k];bool bare=k==0||q.pc[k-1]==12;if((c[g]==0)!=bare)return 0;if(++c[g]>6)return 0;}return 1;}
+const int CAP=(int)env("CAP",6);
+bool okSeq(const Seq&q){int c[NG]={0};for(int k=0;k<18;k++){int g=q.g[k];bool bare=k==0||q.pc[k-1]==12;if((c[g]==0)!=bare)return 0;if(++c[g]>(g==2?CAP:6))return 0;}return 1;}
 int main(int ac,char**av){mkprof();D secs=atof(av[1]);int fixed=ac>2?atoi(av[2]):0; // fixed: bit mask of goals allowed
  if(!fixed)fixed=31;auto t0=chrono::steady_clock::now();auto el=[&]{return chrono::duration<D>(chrono::steady_clock::now()-t0).count();};
  auto fix=[&](P p){int pen=0;return hits(p.x,p.y,p.h,pen);};
