@@ -13,8 +13,6 @@
 #include "B4.hpp"
 #include "L5.hpp"
 #include "B5.hpp"
-#include "L6.hpp"
-#include "B6.hpp"
 #include "A5.hpp"
 #include "183.hpp"
 #include "188.hpp"
@@ -30,10 +28,8 @@
 	X(B3, "B3: Line stacks") \
 	X(L4, "L4: Walls + lines") \
 	X(B4, "B4: Walls + lines") \
-	X(L5, "L5: Red-blue + lines") \
-	X(B5, "B5: Red-blue + lines") \
-	X(L6, "L6: Red-blue + wall") \
-	X(B6, "B6: Red-blue + wall") \
+	X(L5, "L5: Red-blue middle") \
+	X(B5, "B5: Red-blue middle") \
 	X(A5, "A5: Short safe") \
 	X(183, "S183: Skills 183 safe") \
 	X(188, "S188: Skills 188")

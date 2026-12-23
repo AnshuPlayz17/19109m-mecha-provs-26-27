@@ -57,12 +57,12 @@ def words(text):
 
 
 def order(steps, dice):
-    """One way to do it: claw or intake, and from which side (refine.cpp improves the angles itself)."""
+    """One way to do it: always with the claw (the team's rule: the intake only for toggles), and from which side (refine.cpp improves the angles itself)."""
     out = ["15"]
     for s in steps:
         if s == "toggle": out.append(f"T {dice.randrange(5)}"); continue
         stack, goal = s
-        if stack: out.append(f"P {stack} {dice.randrange(2)} {dice.randrange(0, 360, 5)}")
+        if stack: out.append(f"P {stack} 0 {dice.randrange(0, 360, 5)}")
         out.append(f"G {goal} {225 if goal == 'TALL' else 315 if not stack and goal == 'G2' else dice.randrange(0, 360, 5)}")
     return "\n".join(out) + "\n"
 

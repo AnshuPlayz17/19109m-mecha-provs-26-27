@@ -5,8 +5,7 @@ L1 | Preload | 1 half
 L2 | 4 on alliance | 4 halves on the alliance goal
 L3 | Line stacks | 3 halves on the alliance goal
 L4 | Walls + lines | 6 halves on 2 goals
-L5 | Red-blue + lines | red-blue on the middle, 3 halves on the alliance goal
-L6 | Red-blue + wall | red-blue on the middle, 4 halves on the alliance goal
+L5 | Red-blue middle | only if needed: red-blue on the middle, 3 halves on the alliance goal
 A5 | Short safe | 4 halves on 2 goals
 183 | Skills 183 safe | 60 s
 188 | Skills 188 | 60 s

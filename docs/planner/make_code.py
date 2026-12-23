@@ -1,5 +1,5 @@
 """Turns a finished plan into the robot's route table: python3 docs/planner/make_code.py A1 (reads A1.plan and A1.legs, writes include/routes/A1.hpp)
-or: make_code.py A1 other.plan other.hpp. B1 to B6 are L1 to L6 turned over to the other half of our side."""
+or: make_code.py A1 other.plan other.hpp. B1 to B5 are L1 to L5 turned over to the other half of our side."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); T = 23.8
 RUN = sys.argv[1]; FROM = RUN.replace("B", "L"); FLIP = FROM != RUN # the field is the same on both sides of our diagonal
