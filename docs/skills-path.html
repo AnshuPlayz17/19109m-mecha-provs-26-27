@@ -40,11 +40,11 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <div class="stat"><b>138</b><span>~54.2 s · S2</span></div>
       <div class="stat"><b>148</b><span>~57.0 s · S3</span></div>
       <div class="stat"><b>183</b><span>~58.5 s</span></div>
-      <div class="stat"><b>188</b><span>~59.7 s</span></div>
+      <div class="stat"><b>188</b><span>~57.0 s · new plan</span></div>
     </div>
   </header>
 
-  <p class="note" style="border:2px solid var(--accent);border-radius:10px;padding:12px 16px;margin:0;color:var(--fg)"><b>Do not run these routes yet (Dec 22).</b> The planner had two mistakes: it let the robot drive through the goal it was scoring on, and it timed tight swings too fast. S1, S2 and S3 are out of the auto picker until they are planned again. With fixed swing times: 128 is about 57.0 s, 138 about 59.3 s, 148 about 62.6 s, 183 about 64.1 s and 188 about 65.1 s, before fixing the goal problem.</p>
+  <p class="note" style="border:2px solid var(--accent);border-radius:10px;padding:12px 16px;margin:0;color:var(--fg)"><b>188 is planned again (Dec 23). Do not run 128, 138, 148 or 183 yet.</b> The planner had two mistakes: it let the robot drive through the goal it was scoring on, and it timed tight swings too fast. S1, S2 and S3 are out of the auto picker until they are planned again. With fixed swing times: 128 is about 57.0 s, 138 about 59.3 s, 148 about 62.6 s, and 183 about 64.1 s, before fixing the goal problem. The new 188 keeps the robot off every goal, wall, cluster and stack it is not picking up.</p>
 
 
   <h2>128 calm (auto S1)</h2>
@@ -55,8 +55,16 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <video src="skills-148-3d.mp4" controls muted playsinline preload="metadata"></video>
   <h2>183 safe run</h2>
   <video src="skills-183-3d.mp4" controls muted playsinline preload="metadata"></video>
-  <h2>188 full run</h2>
+  <h2>188 fast plan (57.0 s)</h2>
   <video src="skills-188-3d.mp4" controls muted playsinline preload="metadata"></video>
+  <ol>
+    <li><b>Red Goal 2:</b> preload, wall stack by the left short goal, wall stack beside Goal 2, red corner line stack</li>
+    <li><b>Goal 3 and Goal 2 in turn:</b> load 1 (bare pin) on Goal 3, wall stack under Goal 3, load 2 on Goal 2, red line stack on Goal 3, load 3 on Goal 3, load 4 on Goal 2, load 5 on Goal 3</li>
+    <li><b>Tall goal, first piece:</b> load 6 (bare pin)</li>
+    <li><b>Bottom toggle,</b> then the bottom wall stack goes on Goal 3 (its 6th)</li>
+    <li><b>Tall goal, five more:</b> blue line stack, right wall stack (bottom), right wall stack (top), blue corner line stack, top wall stack. Ends parked</li>
+  </ol>
+  <p class="note">Needs: 0.2 s to let go of a piece, 0.5 s per load, 0.4 s per intake, a lift that rises about 30 in/s, and a cascade that reaches the 6th piece on the tall goal. If driving is 5% slower the run is about 59.3 s. This is a plan, not a test on the robot.</p>
 
   <section>
     <h2>Where the points come from</h2>
