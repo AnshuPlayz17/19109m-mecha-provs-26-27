@@ -28,7 +28,7 @@ for e, note in zip(E, notes):
     elif e["act"] == "S":
         g = e["goal"]; n = on.get(g, 0); on[g] = n + 1; t = e["b"] - .06; assert (n == 0) == (kind == 1), "a bare pin goes first"
         a = max(lift[-1][0], e["b"] - .2 - e["up"] / 30 - .1); lift += [(a, lift[-1][1]), (max(a, e["b"] - .2), e["up"]), (t, e["up"] - 1.2), (e["b"] + e["up"] / 40, 0)]
-        ev.append({"t": t, "type": "score", "goal": GOAL[g], "n": n, "pts": 0 if MATCH and g == 2 else worth, "piece": kind}); carry.append((t, 0)); steps.append(f"Back onto {NAME[g]}: piece {n + 1} of {last.count(g)}")
+        ev.append({"t": t, "type": "score", "goal": GOAL[g], "n": n, "pts": 0 if MATCH and g == 2 and kind < 3 else worth, "piece": kind}); carry.append((t, 0)); steps.append(f"Back onto {NAME[g]}: piece {n + 1} of {last.count(g)}")
     else:
         t = e["b"] - .03; key = note.split()[-1] if e["act"] != "L" else None; pin = e["act"] == "C"; kind = 1 if pin or "BARE" in note else 2; worth = 5 if pin or key in ("ML", "MB") else 10; kind = 3 if key in ("ML", "MB") else kind; loads += e["act"] == "L"
         ev.append({"t": t, "type": "pickup", "target": key, "kind": kind, "act": "load" if e["act"] == "L" else "intake" if e["act"] in "IC" else "grab"}); carry.append((t, kind))

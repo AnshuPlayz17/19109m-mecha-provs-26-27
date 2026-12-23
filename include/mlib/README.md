@@ -67,7 +67,7 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 
 ## The loop: measure, plan, simulate, drive, fix
 1. **Measure** once: run T4, copy its numbers into `include/measured.hpp`, `python3 tools/auto.py tune all`.
-2. **Plan**: `python3 tools/auto.py new L7 "Corner first" "preload goal2, corner goal2, center middle"`. It finds the path,
+2. **Plan**: `python3 tools/auto.py new L7 "Corner first" "preload goal2, corner goal2, center goal2"`. It finds the path,
    tunes it, turns it over for the other side (B7), and puts both in the picker.
 3. **Simulate**: it drives 200 slightly different robots (battery, one strong side, grip, start spot). At least 190 have to be clean.
 4. **Drive** it 3 times. The page (`python3 tools/wireless.py`) shows every run on top of each other.

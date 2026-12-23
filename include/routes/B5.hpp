@@ -3,18 +3,16 @@
 #include "../plan_step.hpp"
 
 // The B5 route. MADE BY docs/planner/make_code.py from docs/planner/L5.plan and .legs: change those, not this file.
-// 2 on the bottom-right short goal, 4 on Goal 3 (with the pin the neutral goals start with). Red side.
+// 2 on the tall goal, 3 on Goal 3 (with the pin the neutral goals start with). Red side.
 
 inline constexpr PlanStep STEPS_B5[] = {
 	{'H', -9.00f, -63.50f, -180.00f, -1, 0.0f, 0.0f, 0.00f, 0.37f, {0.00f, 0.0f, false, 0.0f, 0.300f, 0.300f}}, // bottom toggle (start)
-	{'S', -15.37f, -55.20f, 132.04f, 1, -23.8f, -47.6f, 11.35f, 1.20f, {0.00f, 0.0f, false, 0.0f, 0.206f, 0.490f}}, // G3 piece 1
-	{'W', -17.46f, -60.22f, 35.16f, -1, -24.0f, -69.5f, 11.35f, 2.19f, {2.30f, 123.9f, false, 0.0f, 0.342f, 0.185f}}, // stack B
-	{'S', -12.97f, -51.00f, 107.43f, 1, -23.8f, -47.6f, 11.35f, 3.53f, {12.08f, 51.3f, false, 0.0f, 0.266f, 0.398f}}, // G3 piece 2
-	{'I', 19.42f, -61.23f, 151.01f, -1, 24.0f, -69.5f, -9.45f, 4.86f, {1.86f, 103.7f, false, 0.0f, 0.691f, 0.092f}}, // stack D
-	{'S', 19.49f, -58.10f, -157.71f, 4, 23.8f, -47.6f, 11.35f, 5.84f, {0.40f, 151.0f, true, 151.0f, 0.050f, 0.264f}}, // BR piece 2
-	{'G', -15.33f, -31.36f, 131.76f, -1, -23.8f, -23.8f, 11.35f, 7.61f, {2.73f, -163.9f, false, 0.0f, 0.093f, 0.579f}}, // stack FS
-	{'S', -21.08f, -36.58f, 13.88f, 1, -23.8f, -47.6f, 11.35f, 8.58f, {0.24f, 131.6f, false, 0.0f, 0.422f, 0.297f}}, // G3 piece 3
-	{'I', -39.62f, -42.53f, -122.44f, -1, -47.6f, -47.6f, -9.45f, 10.04f, {1.58f, 14.8f, false, 0.0f, 0.293f, 0.684f}}, // stack CS
-	{'S', -33.51f, -41.73f, -58.85f, 1, -23.8f, -47.6f, 11.35f, 11.37f, {1.69f, -116.1f, true, -101.0f, 0.647f, 0.166f}}, // G3 piece 4
+	{'S', -15.22f, -55.03f, 130.92f, 1, -23.8f, -47.6f, 11.35f, 1.21f, {0.00f, 0.0f, false, 0.0f, 0.253f, 0.451f}}, // G3 piece 1
+	{'G', -5.05f, -33.96f, -153.56f, -1, 0.0f, -23.8f, 11.35f, 2.60f, {2.60f, 131.1f, false, 0.0f, 0.082f, 0.490f}}, // stack MB
+	{'S', -3.91f, -11.71f, -161.54f, 2, 0.0f, 0.0f, 12.35f, 3.68f, {0.00f, 0.0f, false, 0.0f, 0.262f, 0.169f}}, // TALL piece 2
+	{'I', -14.43f, -22.55f, -97.63f, -1, -23.8f, -23.8f, -9.45f, 4.73f, {0.10f, 0.0f, false, 0.0f, 0.103f, 0.488f}}, // stack FS
+	{'S', -18.27f, -37.69f, 29.14f, 1, -23.8f, -47.6f, 11.35f, 5.96f, {0.00f, 0.0f, false, 0.0f, 0.230f, 0.137f}}, // G3 piece 2
+	{'I', -39.14f, -43.40f, -116.42f, -1, -47.6f, -47.6f, -9.45f, 7.50f, {1.58f, 30.6f, false, 0.0f, 0.234f, 0.329f}}, // stack CS
+	{'S', -34.58f, -44.04f, -71.74f, 1, -23.8f, -47.6f, 11.35f, 8.61f, {0.00f, 0.0f, false, 0.0f, 0.092f, 0.389f}}, // G3 piece 3
 };
-inline constexpr PlannedRun RUN_B5 {"B5", STEPS_B5, sizeof(STEPS_B5) / sizeof(PlanStep), 45, 74, true, 10, zone::OUR_SIDE | zone::BOTTOM_HALF};
+inline constexpr PlannedRun RUN_B5 {"B5", STEPS_B5, sizeof(STEPS_B5) / sizeof(PlanStep), 45, 74, true, 8, zone::OUR_SIDE | zone::BOTTOM_HALF};

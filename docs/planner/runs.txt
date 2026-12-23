@@ -2,11 +2,11 @@
 A1 | AWP alone | 7 halves on 3 goals, both toggles
 A2 | Most points | 8 halves on 3 goals, both toggles
 L1 | Preload | 1 half
-L2 | Wall + middle | 3 on the alliance goal, 1 on the middle
-L3 | Middle + corner | 2 on the alliance goal, 1 on the middle
-L4 | Walls + lines | 3 on the alliance goal, 1 short, 1 middle
-L5 | AWP 6 halves | 6 halves on 2 goals
-L6 | All on ours | 4 halves on the alliance goal
+L2 | 4 on alliance | 4 halves on the alliance goal
+L3 | Line stacks | 3 halves on the alliance goal
+L4 | Walls + lines | 6 halves on 2 goals
+L5 | Red-blue + lines | red-blue on the middle, 3 halves on the alliance goal
+L6 | Red-blue + wall | red-blue on the middle, 4 halves on the alliance goal
 A5 | Short safe | 4 halves on 2 goals
 183 | Skills 183 safe | 60 s
 188 | Skills 188 | 60 s

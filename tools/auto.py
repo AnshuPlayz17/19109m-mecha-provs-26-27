@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Autos from one line of words. It plans the path, tunes it on simulated robots, tests it and puts it in the picker.
 
-  python3 tools/auto.py new L7 "Name for the picker" "preload goal2, center middle, corner goal2"
+  python3 tools/auto.py new L7 "Name for the picker" "preload goal2, redblue middle, center goal2, corner goal2"
   python3 tools/auto.py tune L3         make it faster and safer (or: tune all, after filling in include/measured.hpp)
   python3 tools/auto.py test L3         200 slightly different robots (or: test all)
   python3 tools/auto.py list
 
 Names: L.. = our left side (the bottom one, B.., is made too), A.. = the whole half while the partner only leaves the wall.
-Stacks: wall1 (beside Goal 2), wall2 (by the left short goal), wall3 (under Goal 3), wall4 (bottom right), center, corner
+Stacks: wall1 (beside Goal 2), wall2 (by the left short goal), wall3 (under Goal 3), wall4 (bottom right), center, corner (yellow),
+        redblue (left corner of the middle tape: only for "middle", and only one: a second one hides our red half)
 Goals:  goal2, goal3, middle, left, right (the short goals)       Also: toggle (the bottom one, after a score)
 How long to tune, in seconds: --time 60"""
 import os, pathlib, random, re, shutil, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent; PLANNER = ROOT / "docs" / "planner"; ROUTES = ROOT / "include" / "routes"
-STACKS = {"wall1": "C", "wall2": "A", "wall3": "B", "wall4": "D", "center": "FS", "corner": "CS"}
+STACKS = {"wall1": "C", "wall2": "A", "wall3": "B", "wall4": "D", "center": "FS", "corner": "CS", "redblue": "ML"}
 GOALS = {"goal2": "G2", "goal3": "G3", "middle": "TALL", "left": "LS", "right": "BR"}
 CXX = os.environ.get("CXX", "c++"); CORES = max(1, min(4, (os.cpu_count() or 2) - 1))
 
@@ -50,6 +51,7 @@ def words(text):
             steps.append("toggle"); continue
         if len(q) != 2 or q[1] not in GOALS or (q[0] not in STACKS and q[0] != "preload"): stop(f'I don\'t know "{" ".join(q)}". Write a stack and a goal, like "corner goal2"')
         if q[0] in used: stop(f"{q[0]} is used twice")
+        if (q[1] == "middle") != (q[0] == "redblue"): stop("only the redblue stack goes on the middle, never yellow")
         used.add(q[0]); steps.append((STACKS.get(q[0]), GOALS[q[1]]))
     return steps
 

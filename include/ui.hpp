@@ -7,7 +7,7 @@
 namespace ui {
 
 /** The build number. Bump it with every change: the controller shows it at boot. */
-constexpr int BUILD = 65;
+constexpr int BUILD = 66;
 
 /** Builds the screen and starts the controller task (call once, from initialize()). */
 void start();
