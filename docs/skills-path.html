@@ -40,7 +40,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
       <div class="stat"><b>138</b><span>~54.2 s · S2</span></div>
       <div class="stat"><b>148</b><span>~57.0 s · S3</span></div>
       <div class="stat"><b>183</b><span>~58.5 s</span></div>
-      <div class="stat"><b>188</b><span>~55.0 s · S188</span></div>
+      <div class="stat"><b>188</b><span>~56.8 s · S188</span></div>
     </div>
   </header>
 
@@ -55,7 +55,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
   <video src="skills-148-3d.mp4" controls muted playsinline preload="metadata"></video>
   <h2>183 safe run</h2>
   <video src="skills-183-3d.mp4" controls muted playsinline preload="metadata"></video>
-  <h2>188: max 5 on every goal (55.0 s, auto S188)</h2>
+  <h2>188: max 5 on every goal (56.8 s, auto S188)</h2>
   <video src="skills-188-3d.mp4" controls muted playsinline preload="metadata"></video>
   <ol>
     <li><b>Red Goal 2:</b> preload, wall stack beside Goal 2, wall stack by the left short goal</li>
@@ -65,7 +65,7 @@ ul { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; max-width: 75ch; }
     <li><b>Tall goal, first piece:</b> load 7 (bare pin), then the red line stack goes on the short goal</li>
     <li><b>Tall goal, four more:</b> blue line stack, blue corner line stack, top wall stack (left), top wall stack (right). Ends parked</li>
   </ol>
-  <p class="note">The video is the simulated robot driving the real auto code's route. In 200 simulated runs with a stronger or weaker battery, one side stronger, a start 0.3 in off and sensor noise, 198 touched nothing and all 200 finished in time (55.6 s on average, slowest 57.2 s). Not yet run on the real robot. Needs: the bottom of a held piece 35.4 in up, a lift that rises about 30 in/s, 0.2 s to let go of a piece, 0.5 s per load.</p>
+  <p class="note">The video is the simulated robot driving the real auto code's route. It slows down for curves, and the simulator now lets the all omni drive slide sideways, so this time is more honest than the 55.0 s before. In 200 simulated runs with a stronger or weaker battery, one side stronger, more or less wheel grip, a start 0.3 in off and sensor noise, 199 touched nothing and all 200 finished in time (57.5 s on average, slowest 59.8 s). The wheel grip is a planned number: if the real wheels slide more than that, the run gets too slow and has to be re-tuned. Not yet run on the real robot. Needs: the bottom of a held piece 35.4 in up, a lift that rises about 30 in/s, 0.2 s to let go of a piece, 0.5 s per load.</p>
 
   <section>
     <h2>Where the points come from</h2>
