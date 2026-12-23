@@ -3,14 +3,14 @@
 #include "../plan_step.hpp"
 
 // The L3 route. MADE BY docs/planner/make_code.py from docs/planner/L3.plan and .legs: change those, not this file.
-// 3 on Goal 2 (with the pin the short goals start with). Red side.
+// 2 on the tall goal, 2 on Goal 2 (with the pin the neutral goals start with). Red side.
 
 inline constexpr PlanStep STEPS_L3[] = {
 	{'H', -63.50f, -9.00f, -90.00f, -1, 0.0f, 0.0f, 0.00f, 0.37f, {0.00f, 0.0f, false, 0.0f, 0.300f, 0.300f}}, // left toggle (start)
-	{'S', -55.70f, -15.85f, -45.51f, 0, -47.6f, -23.8f, 11.35f, 1.23f, {0.10f, -85.7f, false, -33.3f, 0.219f, 0.225f}}, // G2 piece 1
-	{'G', -53.86f, -38.13f, -33.47f, -1, -47.6f, -47.6f, 11.35f, 2.87f, {6.57f, -30.5f, true, -27.0f, 0.180f, 0.505f}}, // stack CS
-	{'S', -54.30f, -14.64f, -36.17f, 0, -47.6f, -23.8f, 11.35f, 4.69f, {28.71f, 24.2f, false, 153.6f, 0.546f, 0.383f}}, // G2 piece 2
-	{'I', -32.38f, -19.83f, 114.82f, -1, -23.8f, -23.8f, -9.45f, 6.32f, {1.23f, -35.9f, false, -14.5f, 0.445f, 0.513f}}, // stack FS
-	{'S', -37.05f, -19.61f, 68.35f, 0, -47.6f, -23.8f, 11.35f, 7.43f, {0.41f, 113.6f, false, 76.6f, 0.617f, 0.446f}}, // G2 piece 3
+	{'S', -53.51f, -14.11f, -31.40f, 0, -47.6f, -23.8f, 11.35f, 1.24f, {0.59f, -90.0f, false, -75.3f, 0.279f, 0.154f}}, // G2 piece 1
+	{'G', -33.49f, -17.88f, -58.59f, -1, -23.8f, -23.8f, 11.35f, 2.61f, {2.23f, -32.6f, false, -173.0f, 0.115f, 0.650f}}, // stack FS
+	{'S', -10.17f, -7.00f, -124.53f, 2, 0.0f, 0.0f, 12.35f, 3.84f, {0.00f, -76.2f, false, 139.5f, 0.083f, 0.700f}}, // TALL piece 2
+	{'I', -42.34f, -39.75f, -146.15f, -1, -47.6f, -47.6f, -9.45f, 5.24f, {11.84f, -130.3f, false, 76.5f, 0.377f, 0.186f}}, // stack CS
+	{'S', -42.60f, -33.99f, 153.87f, 0, -47.6f, -23.8f, 11.35f, 6.14f, {3.46f, 165.8f, false, 101.1f, 0.083f, 0.088f}}, // G2 piece 2
 };
-inline constexpr PlannedRun RUN_L3 {"L3", STEPS_L3, sizeof(STEPS_L3) / sizeof(PlanStep), 38, 74, true, 6, zone::OUR_SIDE | zone::LEFT_HALF};
+inline constexpr PlannedRun RUN_L3 {"L3", STEPS_L3, sizeof(STEPS_L3) / sizeof(PlanStep), 45, 74, true, 6, zone::OUR_SIDE | zone::LEFT_HALF};

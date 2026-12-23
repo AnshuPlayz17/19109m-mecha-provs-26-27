@@ -1,12 +1,12 @@
 """Turns a finished plan into the robot's route table: python3 docs/planner/make_code.py A1 (reads A1.plan and A1.legs, writes include/routes/A1.hpp)
-or: make_code.py A1 other.plan other.hpp. B1 to B4 are L1 to L4 turned over to the other half of our side."""
+or: make_code.py A1 other.plan other.hpp. B1 to B6 are L1 to L6 turned over to the other half of our side."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); T = 23.8
 RUN = sys.argv[1]; FROM = RUN.replace("B", "L"); FLIP = FROM != RUN # the field is the same on both sides of our diagonal
 PLAN = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, f"{FROM}.plan"); OUT = sys.argv[3] if len(sys.argv) > 3 else os.path.join(HERE, "..", "..", "include", "routes", f"{RUN}.hpp")
 # grip: how fast it takes curves (in/s^2 sideways), cruise: top speed (in/s, 74 = all it has), match auto, zones it stays out of
-GRIP, CRUISE, MATCH, ZONES = {"188": (55, 74, 0, "0"), "183": (42, 74, 0, "0"), "A1": (55, 74, 1, "zone::OUR_SIDE | zone::PARTNER_CORNER"), "A2": (55, 74, 1, "zone::OUR_SIDE | zone::PARTNER_CORNER"),
-                              "A5": (30, 45, 1, "zone::OUR_SIDE | zone::LEFT_HALF"), **{f"{s}{n}": (38, 74, 1, f"zone::OUR_SIDE | zone::{z}_HALF") for s, z in (("L", "LEFT"), ("B", "BOTTOM")) for n in range(1, 5)}}[RUN]
+GRIP, CRUISE, MATCH, ZONES = {"188": (55, 74, 0, "0"), "183": (42, 74, 0, "0"), "A5": (30, 45, 1, "zone::OUR_SIDE | zone::LEFT_HALF")}.get(RUN) or \
+    (55 if RUN[0] == "A" else 45, 74, 1, "zone::OUR_SIDE | zone::" + {"A": "PARTNER_CORNER", "L": "LEFT_HALF", "B": "BOTTOM_HALF"}[RUN[0]])
 NAME = {"G2": "Goal 2", "G3": "Goal 3", "TALL": "the tall goal", "LS": "the left short goal", "BR": "the bottom-right short goal"}
 GOAL = {"G2": (0, -2*T, -T, 11.35), "G3": (1, -T, -2*T, 11.35), "TALL": (2, 0, 0, 12.35), "LS": (3, -2*T, T, 11.35), "BR": (4, T, -2*T, 11.35)}
 STACK = {"A": (-69.5, 24), "C": (-69.5, -24), "FS": (-T, -T), "CS": (-2*T, -2*T), "B": (-24, -69.5), "D": (24, -69.5), "R2": (69.5, 24), "FS2": (T, T),
@@ -18,7 +18,7 @@ LEGS = PLAN.replace(".plan", ".legs"); legs = {}; POSE = {}
 if os.path.exists(LEGS):
     for a in open(LEGS): a = a.split(); legs[int(a[0])] = (float(a[1]), float(a[2]), int(a[3]), float(a[4]), float(a[5]), float(a[6])); POSE[int(a[0])] = tuple(map(float, a[7:11]))
 rows, i, t, leg, h, load, on = [], 0, 0.0, None, 0.0, 0, {}
-AT = {v[1:3]: (k,) + v for k, v in GOAL.items()}; NAMES = {v: k for k, v in STACK.items()}; PINS0 = {"LS": 1, "BR": 1} if MATCH else {}; on = dict(PINS0)
+AT = {v[1:3]: (k,) + v for k, v in GOAL.items()}; NAMES = {v: k for k, v in STACK.items()}; PINS0 = {"TALL": 1, "LS": 1, "BR": 1} if MATCH else {}; on = dict(PINS0)
 w = lambda a: (a + 180) % 360 - 180
 while i < len(lines):
     q = lines[i].split()
@@ -48,8 +48,20 @@ out = f'''#pragma once
 #include "../plan_step.hpp"
 
 // The {RUN} route. MADE BY docs/planner/make_code.py from docs/planner/{FROM}.plan and .legs: change those, not this file.
-// {counts}{" (with the pin the short goals start with)" if MATCH else ", park"}. Red side.
+// {counts}{" (with the pin the neutral goals start with)" if MATCH else ", park"}. Red side.
 
 inline constexpr PlanStep STEPS_{RUN}[] = {{
 ''' + "\n".join(rows) + f'\n}};\ninline constexpr PlannedRun RUN_{RUN} {{"{RUN}", STEPS_{RUN}, sizeof(STEPS_{RUN}) / sizeof(PlanStep), {GRIP}, {CRUISE}, {"true" if MATCH else "false"}, {len(rows) - (2 if RUN == "A2" else 0)}, {ZONES}}};\n'
 open(OUT, "w").write(out); print(RUN, len(rows), "steps,", round(t, 2), "s")
+
+# the list of all runs for the picker and the tests, from runs.txt
+def runs():
+    for l in open(os.path.join(HERE, "runs.txt")):
+        if l.strip() and l[0] != "#":
+            name, label, _ = [q.strip() for q in l.split("|")]
+            for n in [name] + [name.replace("L", "B")] * (name[0] == "L"): yield n, ("S" if name[0] == "1" else "") + f"{n}: {label}"
+ALL = list(runs())
+if len(sys.argv) <= 3:
+    done = [q for q in ALL if os.path.exists(os.path.join(HERE, "..", "..", "include", "routes", f"{q[0]}.hpp"))]
+    open(os.path.join(HERE, "..", "..", "include", "routes", "all.hpp"), "w").write("#pragma once\n\n// Every planned run. MADE BY docs/planner/make_code.py from docs/planner/runs.txt.\n" + "".join(f'#include "{n}.hpp"\n' for n, _ in done) +
+        "\n#define FOR_EACH_RUN(X) \\\n" + " \\\n".join(f'\tX({n}, "{label}")' for n, label in done) + "\n")

@@ -7,6 +7,8 @@
 #include "robot.hpp"
 #include "field.hpp"
 #include "config.hpp"
+#include "measured.hpp"
+#include "nudges.hpp"
 #include "routes/all.hpp"
 #include "ui.hpp"
 
@@ -169,6 +171,54 @@ void tuneTest() {
 	chassis.waitUntilDone();
 	chassis.setPose(0, 0, chassis.getPose().theta);
 	tuneOne(false);
+}
+
+/** T4: the robot measures its own speed, strength, delay and grip. Needs 7 x 7 ft free, start in the middle, clean wheels, full battery.
+ * Copy the numbers from the report into include/measured.hpp. Press A to stop. */
+void measureTest() {
+	static mlib::DriveFit left, right;
+	left = right = mlib::DriveFit();
+	mlib::GripFit grip;
+	const float half = cfg::TRACK_WIDTH / 2;
+	bool stop = false;
+	lemlib::Pose last = chassis.getPose();
+	float ahead = 0, side = 0, turned = 0, rolled = 0, spun = 0; // of the last 10 ms, and all of it
+	std::uint32_t tick = pros::millis();
+	auto move = [&](float l, float r) { // 10 ms
+		chassis.tank(static_cast<int>(l * 127), static_cast<int>(r * 127), true);
+		pros::Task::delay_until(&tick, 10);
+		lemlib::Pose p = chassis.getPose();
+		double mid = (p.theta + last.theta) / 2 * mlib::RAD;
+		float dx = p.x - last.x, dy = p.y - last.y;
+		ahead = static_cast<float>(dx * std::sin(mid) + dy * std::cos(mid)), side = static_cast<float>(dx * std::cos(mid) - dy * std::sin(mid)), turned = p.theta - last.theta;
+		rolled += ahead, spun += turned * static_cast<float>(mlib::RAD) * half;
+		last = p;
+		stop = stop || (!pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_A));
+	};
+	// 1: hard forwards and backwards, twice
+	left.add(0, 0), right.add(0, 0);
+	for (int i = 0; i < 260 && !stop; i++) {
+		int at = i % 130;
+		float power = at < 45 ? 1 : at < 65 ? -0.6f : at < 110 ? -1 : 0.6f;
+		if (at >= 128) power = 0;
+		move(power, power);
+		left.add(power, rolled + spun), right.add(power, rolled - spun);
+	}
+	for (int i = 0; i < 60 && !stop; i++) move(0, 0);
+	// 2: a circle, faster and faster, until it slides
+	for (int i = 0; i < 400 && !stop && !grip.slides(); i++) {
+		float power = 0.18f + 0.82f * i / 400;
+		move(power, power * 0.4f);
+		if (i > 40) grip.add(ahead, side, turned);
+	}
+	chassis.tank(0, 0, true);
+	if (stop) return ui::report("stopped with A");
+	auto l = left.fit(), r = right.fit();
+	if (!l.ok || !r.ok) return ui::report("speed: didn't work (off by %.1f / %.1f in). Clean the wheels, try again", l.error, r.error);
+	ui::report("TOP %.0f  ACCEL %.0f", (l.top + r.top) / 2, (l.accel + r.accel) / 2);
+	ui::report("LAG %.3f  SLIDE %.0f%s", (l.lag + r.lag) / 2, grip.grip(), grip.slides() ? "" : " or more (it never slid)");
+	ui::report("left side is %+.0f%% stronger", 100 * (l.top / r.top - 1));
+	ui::report("put these in include/measured.hpp");
 }
 
 // ============================================================================
@@ -650,8 +700,7 @@ bool stopPressed() { return !pros::competition::is_connected() && controller.get
 
 /** Drives one leg. `near` runs every 10 ms with the inches left on the last part (99 before that). False if it was stopped with A. */
 template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, int i, const PlannedRun& run, Near near) {
-	mlib::DriveLimits limits;
-	limits.grip = run.grip, limits.cruise = run.cruise;
+	const mlib::DriveLimits limits = measured::limits(run);
 	int parts = mlib::planLeg(redSpot(), {s.x, s.y, s.heading}, from.leaves(), s.arrives(), s.leg, limits.half, legParts);
 	for (int k = 0; k < parts; k++) {
 		mlib::PathFollower follower(legParts[k], limits);
@@ -667,7 +716,7 @@ template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, 
 				return false;
 			}
 			if (pros::millis() - begin > most) {
-				ui::report("step %d: stuck, %.1f in short", i, follower.toGo());
+				ui::report("step %d: stuck, %.1f in short", i + 1, follower.toGo());
 				break;
 			}
 			pros::Task::delay_until(&tick, 10);
@@ -679,13 +728,23 @@ template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, 
 
 /** Runs a planned route. Missed pieces are skipped, and in skills it stays parked if time runs out. */
 void runPlanned(const PlannedRun& run) {
-	const PlanStep* steps = run.steps;
-	const int count = run.count;
+	static PlanStep steps[mlib::Recorder::MAX_STEPS]; // the plan, with the fixes from the real robot (include/nudges.hpp)
+	const int count = std::min(run.count, mlib::Recorder::MAX_STEPS);
+	int fixes = 0;
+	for (int i = 0; i < count; i++) {
+		steps[i] = run.steps[i];
+		mlib::Nudge n = mlib::findNudge(NUDGES, run.name, i + 1);
+		if (i == 0 || (n.deeper == 0 && n.right == 0 && n.turn == 0)) continue;
+		mlib::Spot at = mlib::nudged({steps[i].x, steps[i].y, steps[i].heading}, steps[i].arrives(), n);
+		steps[i].x = at.x, steps[i].y = at.y, steps[i].heading = at.heading;
+		fixes++;
+	}
+	if (fixes) ui::report("%d fixes from nudges.hpp", fixes);
 	const float latest = run.match ? AUTO_LATEST_S : SKILLS_END_S; // everything has to be done by then
-	const int atStart[5] = {0, 0, 0, run.match, run.match}; // in a match the short goals start with a pin
+	const int atStart[5] = {0, 0, run.match, run.match, run.match}; // in a match every neutral goal starts with a pin
 	const float goalHeight[5] = {field::ALLIANCE_GOAL_HEIGHT, field::ALLIANCE_GOAL_HEIGHT, field::TALL_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT, field::SHORT_GOAL_HEIGHT};
 	const float lift = SCORE_CLEAR_IN + HELD_PIECE_BELOW_CLAW_IN;
-	int onGoal[5] = {0, 0, 0, run.match, run.match};
+	int onGoal[5] = {0, 0, run.match, run.match, run.match};
 	// can the cascade reach every piece? If not, the robot would drive a stack into the ones already on the goal
 	float highest = 0;
 	for (int i = 0; i < count; i++) if (steps[i].act == 'S') highest = std::max(highest, field::stackTop(goalHeight[steps[i].goal], onGoal[steps[i].goal]++) + lift);
@@ -734,7 +793,7 @@ void runPlanned(const PlannedRun& run) {
 		// on the tall goal it is parked: only leave if there's time to get back
 		if (pickup && i > 0 && i + 1 < count && steps[i - 1].goal == 2 && steps[i + 1].goal == 2 &&
 		    seconds() + (steps[i + 1].planned - steps[i - 1].planned) > latest) {
-			ui::report("step %d: no time at %.1f s, stays parked", i, seconds());
+			ui::report("step %d: no time at %.1f s, stays parked", i + 1, seconds());
 			break;
 		}
 		blackbox::onStep(i);
@@ -793,7 +852,7 @@ void runPlanned(const PlannedRun& run) {
 			// a second try only if everything still fits in the minute
 			if (!held && s.act != 'L' && mlib::fits(seconds(), RETRY_S, steps[run.must - 1].planned - s.planned, latest)) held = grabAgain(s, AWP_SPEED);
 			cascadeTo(LOAD_LIFT);
-			if (!held) ui::report("step %d: %s missed at %.1f s", i, s.act == 'L' ? "load" : "stack", seconds());
+			if (!held) ui::report("step %d: %s missed at %.1f s", i + 1, s.act == 'L' ? "load" : "stack", seconds());
 			if (s.act == 'L') wallReset(); // standing still and square to the walls
 			else if (held) pointReset(mx(s.tx), my(s.ty), s.reach);
 		} else if (s.act == 'H') {
@@ -822,20 +881,7 @@ void runPlanned(const PlannedRun& run) {
 	ui::report("resets: wall %d, goal/stack %d, live %d, biggest %.1f in", r.wall, r.point, r.live, r.biggest);
 }
 
-void skills183() { runPlanned(RUN_183); }
-void skills188() { runPlanned(RUN_188); }
-void soloAwp() { runPlanned(RUN_A1); }
-void mostPoints() { runPlanned(RUN_A2); }
-void shortSafe() { runPlanned(RUN_A5); }
-// the team's list: L = left side, B = the same turned over to the bottom side
-void sideL1() { runPlanned(RUN_L1); }
-void sideB1() { runPlanned(RUN_B1); }
-void sideL2() { runPlanned(RUN_L2); }
-void sideB2() { runPlanned(RUN_B2); }
-void sideL3() { runPlanned(RUN_L3); }
-void sideB3() { runPlanned(RUN_B3); }
-void sideL4() { runPlanned(RUN_L4); }
-void sideB4() { runPlanned(RUN_B4); }
+template <const PlannedRun& RUN> void planned() { runPlanned(RUN); }
 
 [[maybe_unused]] void skills128() { runRoute(SKILLS_128, sizeof(SKILLS_128) / sizeof(Step)); }
 [[maybe_unused]] void skills138() { runRoute(SKILLS_138, sizeof(SKILLS_138) / sizeof(Step)); }
@@ -850,21 +896,11 @@ const AutoEntry AUTOS[] = {
 	{"T1: Drive test 24\"", driveTest, 0, 0, 0},
 	{"T2: Turn test 90", turnTest, 0, 0, 0},
 	{"T3: Tune drive", tuneTest, 0, 0, 0},
+	{"T4: Measure robot", measureTest, 0, 0, 0},
 	// S1-S3 (skills 128 / 138 / 148) are OUT of the picker: their routes drive through Goal 2, Goal 3 and
 	// the tall goal (the planner ignored the goal being scored on). Re-plan them before putting them back.
-	{"A1: AWP alone", soloAwp, STEPS_A1[0].x, STEPS_A1[0].y, STEPS_A1[0].heading},
-	{"A2: Most points", mostPoints, STEPS_A2[0].x, STEPS_A2[0].y, STEPS_A2[0].heading},
-	{"L1: Preload", sideL1, STEPS_L1[0].x, STEPS_L1[0].y, STEPS_L1[0].heading},
-	{"B1: Preload", sideB1, STEPS_B1[0].x, STEPS_B1[0].y, STEPS_B1[0].heading},
-	{"L2: 4 on alliance", sideL2, STEPS_L2[0].x, STEPS_L2[0].y, STEPS_L2[0].heading},
-	{"B2: 4 on alliance", sideB2, STEPS_B2[0].x, STEPS_B2[0].y, STEPS_B2[0].heading},
-	{"L3: Line stacks", sideL3, STEPS_L3[0].x, STEPS_L3[0].y, STEPS_L3[0].heading},
-	{"B3: Line stacks", sideB3, STEPS_B3[0].x, STEPS_B3[0].y, STEPS_B3[0].heading},
-	{"L4: Walls + lines", sideL4, STEPS_L4[0].x, STEPS_L4[0].y, STEPS_L4[0].heading},
-	{"B4: Walls + lines", sideB4, STEPS_B4[0].x, STEPS_B4[0].y, STEPS_B4[0].heading},
-	{"A5: Short safe", shortSafe, STEPS_A5[0].x, STEPS_A5[0].y, STEPS_A5[0].heading},
-	{"S183: Skills 183 safe", skills183, STEPS_183[0].x, STEPS_183[0].y, STEPS_183[0].heading},
-	{"S188: Skills 188", skills188, STEPS_188[0].x, STEPS_188[0].y, STEPS_188[0].heading},
+#define IN_PICKER(name, label) {label, planned<RUN_##name>, STEPS_##name[0].x, STEPS_##name[0].y, STEPS_##name[0].heading},
+	FOR_EACH_RUN(IN_PICKER) // the planned runs: docs/planner/runs.txt
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 

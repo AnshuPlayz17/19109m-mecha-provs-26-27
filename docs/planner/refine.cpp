@@ -73,7 +73,7 @@ struct Sol{vector<Nd>n;vector<Mv>m;};
 int lv(const Nd&n){return (n.ty=='P'&&n.mode)||n.ty=='T'||n.ty=='S'?-1:1;} int ar(const Nd&n){return n.ty=='T'||(n.ty=='P'&&n.mode)?1:-1;}
 struct Ev{vector<D>w,act,lt;}; vector<int> goneAt(const Sol&s){vector<int>g;int m=0;for(auto&n:s.n){if(n.ty=='P')m|=1<<n.id;g.push_back(m);}return g;}
 D mtime(Sol&s,int i,const vector<int>&g){D t;int p;P a=pose(s.n[i]),b=pose(s.n[i+1]);int gg=g[i+1];if(s.n[i+1].ty=='G'||1)return mv(a,b,lv(s.n[i]),ar(s.n[i+1]),s.m[i],gg,t,p)?t:99;}
-D total(Sol&s,const vector<D>&mt,Ev*e=0){int c[NG]={0};if(ZONE)c[3]=c[4]=1;D t=0,down=0;/* in a match the short goals start with a pin */for(size_t i=0;i<s.n.size();i++){auto&n=s.n[i];D act=n.ty=='S'?.37:n.ty=='G'?SCORE:n.ty=='L'?LOADT:n.ty=='T'?TOG:n.mode?INTK:GRAB;D need=0;
+D total(Sol&s,const vector<D>&mt,Ev*e=0){int c[NG]={0};if(ZONE)c[2]=c[3]=c[4]=1;D t=0,down=0;/* in a match the short goals start with a pin */for(size_t i=0;i<s.n.size();i++){auto&n=s.n[i];D act=n.ty=='S'?.37:n.ty=='G'?SCORE:n.ty=='L'?LOADT:n.ty=='T'?TOG:n.mode?INTK:GRAB;D need=0;
   if(n.ty=='G'){need=top(n.id,c[n.id])/UPV+.1;if(i&&s.n[i-1].ty=='S')need=0;if(i>1&&s.n[i-1].ty=='T')need-=mt[i-2]+TOG;down=top(n.id,c[n.id]++)/DNV;}else if(n.ty=='P'||n.ty=='L'){need=down-(i&&s.n[i-1].ty=='T'?mt[i-2]+TOG:0);}
   D w=i?max(mt[i-1],need):0;t+=w+act;if(e){e->w.push_back(i?w-mt[i-1]:0);e->act.push_back(act);}}
  P p=pose(s.n.back());D rem=(fabs(p.x)+fabs(p.y)-T)/1.41421+2;return t+(rem>0&&!ZONE?prof(rem)+.1:0);}

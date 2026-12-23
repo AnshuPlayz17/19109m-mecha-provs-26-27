@@ -61,7 +61,7 @@ int main(int, char** v) {
 					case 4: l.k2 = std::clamp(l.k2 + g(r) * 0.05f * size, 0.05f, 0.7f); break;
 					case 5: if (u(r) < 0.1) { l.spin = !l.spin; l.face = q[i].heading + g(r) * 20; } break;
 					default: { // another angle at the goal or stack
-						if (q[i].act == 'L') break;
+						if (q[i].act == 'L' || q[i].act == 'M') break;
 						if (q[i].act == 'H') { if (q[i].y > -60) break; q[i].x = std::clamp(q[i].x + g(r) * size, -9.0f, 9.0f); break; }
 						float turn = g(r) * 4 * size;
 						Spot at = fromTouching(q[i].tx, q[i].ty, q[i].reach, q[i].heading + turn);

@@ -4,6 +4,7 @@
 #define RUN 188
 #endif
 #include "../include/routes/all.hpp"
+#include "../include/measured.hpp"
 #define JOIN2(a, b) a##b
 #define JOIN(a, b) JOIN2(a, b)
 static constexpr PlannedRun PLAN = JOIN(RUN_, RUN);
@@ -38,14 +39,13 @@ static thread_local const PlanStep* route = ROUTE; // docs/planner/smooth.cpp tr
 struct Result { float time = 0, close = 99, endOff = 0, endTurn = 0, wall = 99; int hits = 0; float sweep = 0, lift = 0; bool pins[4] = {}; float over = -99, must = 0; /* must: when the part that has to fit was done */ int pinCount() const { return pins[0] + pins[1] + pins[2] + pins[3]; } };
 
 /** `power`: battery / motor strength (1 = normal). `lean`: one side this much stronger. `slip`: how much more it rolls than planned at the start. */
-static float slide = 60; // in/s^2: how hard the wheels hold it from sliding sideways in a curve. All omni: low (PLANNED, 0.15 g)
+static float slide = measured::SLIDE; // in/s^2: how hard the wheels hold it from sliding sideways in a curve. All omni: low (PLANNED, 0.15 g: include/measured.hpp)
 static FILE* frames = nullptr; // the video is made from this (docs/video3d/make_run.py)
 
 static Result drive(float power, float lean, float startOff, bool print, bool resets = false, int seed = 5, float* done = nullptr, int from = 0, int to = ROUTE_COUNT, float gripScale = 1) {
 	const double hold = slide * gripScale;
 	Result r;
-	DriveLimits lim;
-	lim.grip = PLAN.grip, lim.cruise = PLAN.cruise;
+	const DriveLimits lim = measured::limits(PLAN);
 	const float k = lim.accel / lim.top;
 	double x = route[from].x + startOff, y = route[from].y, h = route[from].heading * RAD, wl = 0, wr = 0, drift = 0;
 	bool gone[14] = {};
@@ -95,7 +95,7 @@ static Result drive(float power, float lean, float startOff, bool print, bool re
 		r.wall = std::min(r.wall, wall);
 	};
 	float prev = 0, height = 0, freeAt = 0; // of the claw, and when it may start to lift
-	int on[5] = {0, 0, 0, PLAN.match, PLAN.match}; // in a match the short goals start with a pin
+	int on[5] = {0, 0, PLAN.match, PLAN.match, PLAN.match}; // in a match every neutral goal starts with a pin
 	for (int i = 0; i < from; i++) { // only part of the run: what happened before
 		if (route[i].act == 'S') on[route[i].goal]++;
 		for (int s = 0; s < 14; s++) if (std::hypot(STACKS[s][0] - route[i].tx, STACKS[s][1] - route[i].ty) < 0.3f) gone[s] = true;

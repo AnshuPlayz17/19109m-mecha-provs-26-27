@@ -6,7 +6,7 @@
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
 :root{color-scheme:light;--bg:#f3f1ec;--card:#fffefb;--ink:#1d2126;--soft:#646b73;--line:#e2ded5;--field:#eae6dd;--plan:#8b8f94;--bad:#b42318;--badbg:#fbeae7;--good:#1c7446;--goodbg:#e4f2e9;--accent:#c2292e;--on:#fff}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#14161a;--card:#1c1f24;--ink:#f0eee9;--soft:#a3a8af;--line:#2e3239;--field:#262a30;--plan:#868d96;--bad:#ff9d92;--badbg:#3a2220;--good:#86d9a7;--goodbg:#1d3327;--accent:#e5575b;--on:#16181c}}
-*{box-sizing:border-box}[hidden]{display:none!important}
+#fix{display:grid;gap:12px;margin:14px 0 0}#fix label{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#fix input,#fix select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px}#fix input{width:84px}#fixStep{flex:1;min-width:0}*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
 main{max-width:1200px;margin:auto;padding:24px 20px 64px}
 h1,h2,.big,button,.pick{font-family:Outfit,system-ui,sans-serif}
@@ -49,6 +49,11 @@ body.drop{outline:4px dashed var(--accent);outline-offset:-10px}
 <div class="bar" style="margin-top:14px"><button id="play">Play</button><input id="t" type="range" min="0" max="1" step="0.02" value="0" aria-label="Time"><span id="tl"></span></div>
 <p class="note">Circles: where the plan wants the robot. Line: where it thinks it went. Red side view, also for blue.</p></div></div>
 <div><div class="card"><h2>Fix these first</h2><ul id="tips"></ul></div>
+<div class="card" id="fixCard"><h2>Fix a miss</h2><p>Look at the real robot: where did it stop at that step, seen from the robot itself?</p>
+<form id="fix"><label>Step <select id="fixStep"></select></label>
+<label><input id="fixDeep" type="number" step="0.1" min="0" max="3" value="0" inputmode="decimal"> in <select id="fixDeepWay" aria-label="Too short or too far"><option value="1">too short</option><option value="-1">too far</option></select></label>
+<label><input id="fixSide" type="number" step="0.1" min="0" max="3" value="0" inputmode="decimal"> in <select id="fixSideWay" aria-label="Too far left or right"><option value="1">too far to its left</option><option value="-1">too far to its right</option></select></label>
+<div class="bar"><button class="main" id="fixSave">Save fix</button><button type="button" id="fixes" hidden>Upload my fixes</button></div></form><p class="note" id="fixNote" role="status">Do it after 3 runs that miss the same way. If every run misses differently, a fix can't help: find what is loose first.</p></div>
 <div class="card" id="steadyCard" hidden><h2>How steady is it?</h2><p id="steadyText"></p><div class="scroll"><table id="steady"></table></div></div>
 <div class="card"><h2>Report</h2><pre id="rep"></pre></div></div></div>
 <div class="card"><h2>Every step</h2><div class="scroll"><table id="steps"></table></div>
@@ -127,6 +132,8 @@ function show() {
   ok.filter(s => s.late > .15).sort((a, b) => b.late - a.late).slice(0, 3).forEach(s => li(`Step ${label(s)}: ${s.late.toFixed(2)} s slower than planned (${s.drive.toFixed(2)} s driving, ${s.act_s.toFixed(2)} s there).`));
   ok.filter(s => s.off > 1 && 'STGWH'.includes(s.act)).sort((a, b) => b.off - a.off).slice(0, 3).forEach(s => li(`Step ${label(s)}: stopped ${s.off.toFixed(1)} in from its spot.`));
   if (r.steps.length && !$('tips').children.length) li('Every step was on time and on its spot.');
+  const run = /^S?([A-Z0-9]+)[: ]/.exec(r.name || ''), at = $('fixStep').value; $('fixCard').hidden = !run || !/^([ABL]\d+|1\d\d)$/.test(run[1]) || r.steps.length < 2; $('fix').dataset.run = run ? run[1] : '';
+  $('fixStep').replaceChildren(...r.steps.slice(1).map(s => { const o = document.createElement('option'); o.value = s.i + 1; o.textContent = label(s); return o; })); if (at && r.steps[at - 1]) $('fixStep').value = at;
   $('rep').textContent = r.report.join('\n') || 'No report in this file.';
   steady(r); draw();
 }
@@ -144,15 +151,19 @@ let seen = ''; async function live() { try { const text = await (await fetch('ru
 async function robot() {
   try {
     const s = await (await fetch('status', {cache: 'no-store'})).json(); $('robot').hidden = $('pills').hidden = false; $('state').textContent = s.connected ? 'Connected' : 'Not connected'; $('state').className = 'pill' + (s.connected ? ' on' : '');
-    $('connect').disabled = s.busy || s.connected; $('connect').hidden = s.connected; $('update').className = s.connected ? 'main' : ''; $('update').disabled = s.busy || !s.connected; $('cable').disabled = s.busy;
+    $('connect').disabled = s.busy || s.connected; $('connect').hidden = s.connected; $('update').className = s.connected ? 'main' : ''; $('update').disabled = s.busy || !s.connected; $('cable').disabled = s.busy; $('fixes').hidden = false; $('fixes').disabled = s.busy || !s.connected;
     $('builds').textContent = `Laptop: build ${s.here}` + (s.newest ? `. GitHub: build ${s.newest}` : '') + (s.uploaded ? `. Uploaded: build ${s.uploaded}` : '') + (s.newest > s.here ? '. New code is ready!' : '');
     $('say').textContent = s.say || 'Turn the robot on, then connect.'; $('say').className = 'big' + (s.bad ? ' bad' : ''); $('log').hidden = !s.log; $('log').textContent = s.log;
     $('part').hidden = s.part == null; $('part').value = s.part || 0; if ($('ask').hidden === !!s.question) { $('ask').hidden = !s.question; $('askText').textContent = s.question; if (s.question) $('code').focus(); }
-  } catch (e) { $('say').textContent = 'The tool is not running. Start it again: python3 tools/wireless.py'; $('say').className = 'big bad'; $('state').textContent = 'Tool closed'; $('state').className = 'pill'; for (const b of ['connect', 'update', 'cable']) $(b).disabled = true; }
+  } catch (e) { $('say').textContent = 'The tool is not running. Start it again: python3 tools/wireless.py'; $('say').className = 'big bad'; $('state').textContent = 'Tool closed'; $('state').className = 'pill'; for (const b of ['connect', 'update', 'cable', 'fixes']) $(b).disabled = true; }
   setTimeout(robot, 700);
 }
 const press = (what, body = '') => fetch(what, {method: 'POST', headers: {'X-Robot': '1'}, body}).catch(() => {});
-for (const b of ['connect', 'update', 'cable']) $(b).onclick = () => press(b);
+$('fix').onsubmit = async e => { e.preventDefault(); const n = k => (Math.abs(+$(k).value) || 0) * $(k + 'Way').value, run = $('fix').dataset.run, step = $('fixStep').value, d = n('fixDeep'), s = n('fixSide');
+  if (!d && !s) return void ($('fixNote').textContent = 'Type how far it was off first.');
+  const line = `mlib::Nudge {"${run}", ${step}, ${d.toFixed(2)}f, ${s.toFixed(2)}f, 0.00f},`; if (!$('robot').hidden) { const a = await press('fix', [run, step, d, s, 0].join(',')); $('fixNote').textContent = a && a.ok ? 'Saved on the laptop (see the message at the top). Now: Upload my fixes, then run it again.' : 'Not saved: the tool is busy or closed.'; }
+  else $('fixNote').textContent = 'Put this line in include/nudges.hpp: ' + line; $('fixDeep').value = $('fixSide').value = 0; };
+for (const b of ['connect', 'update', 'cable', 'fixes']) $(b).onclick = () => press(b);
 $('ask').onsubmit = e => { e.preventDefault(); press('answer', $('code').value); $('code').value = ''; };
 if (location.protocol.startsWith('http')) { live(); robot(); }
 async function open(files) { const bad = []; for (const f of files) try {

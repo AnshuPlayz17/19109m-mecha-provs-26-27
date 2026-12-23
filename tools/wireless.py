@@ -283,6 +283,26 @@ class Robot:
         if made.returncode != 0: self.tell("The build didn't work, so nothing was uploaded.", bad=True, log=made.stdout + made.stderr)
         return made.returncode == 0
 
+    def fix(self, text):
+        """Writes one fix ("Fix a miss" on the page) into include/nudges.hpp. A second fix for the same step is added to the first."""
+        run, step, *much = text.split(",")
+        step, much = int(step), [float(q) for q in much]
+        if not re.fullmatch(r"[A-Z0-9]{2,4}", run) or not 2 <= step <= 64 or len(much) != 3 or not all(abs(m) <= 10 for m in much):  # also stops nan
+            raise ValueError("that fix doesn't look right")
+        file = ROOT / "include" / "nudges.hpp"
+        code = file.read_text(encoding="utf-8")
+        old = re.search(rf'\n\t(?:mlib::)?(?:Nudge )?\{{"{run}", {step}, ([^}}]*)\}},[^\n]*', code)
+        if old: much = [a + float(b.strip().rstrip("f")) for a, b in zip(much, old[1].split(","))]; code = code.replace(old[0], "")
+        much = [round(max(-m, min(m, q)), 2) for q, m in zip(much, (3, 3, 10))]
+        line = f'\n\tmlib::Nudge {{"{run}", {step}, ' + ", ".join(f"{q:.2f}f" for q in much) + "},"
+        if any(much): code = code.replace("\n};", line + "\n};")
+        file.write_text(code, encoding="utf-8")
+        self.tell(f"Saved for {run} step {step}: {much[0]:+.2f} in deeper, {much[1]:+.2f} in right, {much[2]:+.1f} degrees. Press Upload my fixes when you're ready.")
+
+    def fixes(self):
+        """Builds what's on the laptop, with the fixes, and uploads it. Doesn't need the internet."""
+        if self.build(): self.upload()
+
     def update(self):
         if self.get_and_build(): self.upload()
 
@@ -345,7 +365,11 @@ def serve(robot):
             if not self.ours() or self.headers.get("X-Robot") != "1": return self.send_error(403)
             text = self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 100)).decode("utf-8", "replace")
             if self.path == "/answer": robot.answers.put(text)
-            elif self.path in ("/connect", "/update", "/cable"):
+            elif self.path == "/fix":
+                if robot.busy: return self.send(b"{}", code=409)
+                try: robot.fix(text)
+                except (ValueError, OSError) as e: robot.tell(f"Not saved: {e}", bad=True)
+            elif self.path in ("/connect", "/update", "/cable", "/fixes"):
                 if not robot.start(self.path[1:]): return self.send(b"{}", code=409)
             else: return self.send_error(404)
             self.send(b"{}")

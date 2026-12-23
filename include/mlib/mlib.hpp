@@ -5,7 +5,9 @@
 // What each part does and why: include/mlib/README.md
 
 #include "geometry.hpp"
+#include "identify.hpp"
 #include "motion.hpp"
+#include "nudge.hpp"
 #include "path.hpp"
 #include "recorder.hpp"
 #include "sensors.hpp"

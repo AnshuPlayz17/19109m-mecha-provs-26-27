@@ -8,7 +8,7 @@ namespace zone {
 enum : int {
 	OUR_SIDE = 1,       // stay behind the Autonomous Line (the diagonal through the clusters)
 	PARTNER_CORNER = 2, // a partner that only leaves the wall: 18 x 18 in, x 27 to 45, up to y -51.4
-	LEFT_HALF = 4,      // the partner works around Goal 3: stay on the Goal 2 side of the other diagonal (4 in over is ok)
+	LEFT_HALF = 4,      // the partner works around Goal 3: stay on the Goal 2 side of the other diagonal (7.5 in over is ok: it drives down the line, so the partner stays off the line)
 	BOTTOM_HALF = 8,    // the same, turned around
 };
 
@@ -16,9 +16,10 @@ enum : int {
 inline double over(int zones, double x, double y, double c, double s) {
 	const double R2 = 1.41421;
 	double most = -99, tx = x - 12.95 * s, ty = y - 12.95 * c; // the tip of the claw
-	if (zones & OUR_SIDE) most = std::max({most, (x + y + 6.5 * std::abs(c - s) + 7.25 * std::abs(c + s)) / R2 + 0.5, (tx + ty) / R2 + 0.5});
-	if (zones & LEFT_HALF) most = std::max({most, (x - y + 6.5 * std::abs(c + s) + 7.25 * std::abs(c - s)) / R2 - 4, (tx - ty) / R2 - 4});
-	if (zones & BOTTOM_HALF) most = std::max({most, (y - x + 6.5 * std::abs(c + s) + 7.25 * std::abs(c - s)) / R2 - 4, (ty - tx) / R2 - 4});
+	bool atMiddle = tx * tx + ty * ty < 9; // scoring on the middle goal: the claw hangs over it, that's not touching the other side
+	if (zones & OUR_SIDE) most = std::max({most, (x + y + 6.5 * std::abs(c - s) + 7.25 * std::abs(c + s)) / R2 + 0.5, atMiddle ? -99 : (tx + ty) / R2 + 0.5});
+	if (zones & LEFT_HALF) most = std::max({most, (x - y + 6.5 * std::abs(c + s) + 7.25 * std::abs(c - s)) / R2 - 7.5, (tx - ty) / R2 - 7.5});
+	if (zones & BOTTOM_HALF) most = std::max({most, (y - x + 6.5 * std::abs(c + s) + 7.25 * std::abs(c - s)) / R2 - 7.5, (ty - tx) / R2 - 7.5});
 	if (zones & PARTNER_CORNER) {
 		const double L = 27, R = 45, T = -51.4, KEEP = 1.5;
 		auto near = [&](double px, double py) { // a point of the robot and the partner's box

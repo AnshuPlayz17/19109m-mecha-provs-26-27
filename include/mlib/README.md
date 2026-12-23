@@ -53,6 +53,26 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
   and saves it to the SD card if there is one.
 - Open the file in `tools/replay.html`: the path, where time was lost, and how steady several runs are.
 
+### `identify.hpp`: what can this robot really do?
+- **`DriveFit`**: finds top speed, strength and delay from driving hard back and forth. It adds up instead of dividing
+  small steps, so sensor noise hardly matters.
+- **`GripFit`**: finds how hard a curve can be before the wheels slide, from a circle that gets faster and faster.
+- Used in: `measureTest` (T4) in `src/autos.cpp`. The numbers go into `include/measured.hpp`, and then the robot, the
+  simulator and the planner all use the same robot.
+
+### `nudge.hpp`: it missed by a bit, fix it
+- **`nudged`**: a fix said the way you see it: deeper, to the right, turned. At most 3 in and 10 degrees.
+- **`findNudge`**: a fix for L3 also counts for B3, turned over.
+- Used in: `runPlanned` in `src/autos.cpp`. The fixes are in `include/nudges.hpp`; the replay page can write them.
+
+## The loop: measure, plan, simulate, drive, fix
+1. **Measure** once: run T4, copy its numbers into `include/measured.hpp`, `python3 tools/auto.py tune all`.
+2. **Plan**: `python3 tools/auto.py new L7 "Corner first" "preload goal2, corner goal2, center middle"`. It finds the path,
+   tunes it, turns it over for the other side (B7), and puts both in the picker.
+3. **Simulate**: it drives 200 slightly different robots (battery, one strong side, grip, start spot). At least 190 have to be clean.
+4. **Drive** it 3 times. The page (`python3 tools/wireless.py`) shows every run on top of each other.
+5. **Fix**: all three miss the same way? "Fix a miss" on the page, then "Upload my fixes". They miss differently? Something is loose.
+
 ## Adding a part
 1. Write down the question it answers in one sentence.
 2. Put it in the file that fits. No `pros::` and no `lemlib::` in here: pass numbers in, get an answer out.

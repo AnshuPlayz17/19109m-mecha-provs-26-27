@@ -3,7 +3,7 @@
 #include "../plan_step.hpp"
 
 // The A5 route. MADE BY docs/planner/make_code.py from docs/planner/A5.plan and .legs: change those, not this file.
-// 2 on the left short goal, 2 on Goal 2 (with the pin the short goals start with). Red side.
+// 2 on the left short goal, 2 on Goal 2 (with the pin the neutral goals start with). Red side.
 
 inline constexpr PlanStep STEPS_A5[] = {
 	{'H', -63.50f, -9.00f, -90.00f, -1, 0.0f, 0.0f, 0.00f, 0.37f, {0.00f, 0.0f, false, 0.0f, 0.300f, 0.300f}}, // left toggle (start)

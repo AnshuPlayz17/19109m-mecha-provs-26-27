@@ -2,8 +2,10 @@
 #include "../include/mlib/mlib.hpp"
 
 #include <cstdio>
+#include <array>
 #include <random>
 #include <string>
+#include <vector>
 
 using namespace mlib;
 
@@ -206,7 +208,63 @@ static void path() {
 	check("straight path, rolls past the end too fast: it doesn't start to spin", worst < 0.05f);
 }
 
+static void nudge() {
+	const std::array list {Nudge {"L3", 5, 0.5f, 0.2f, 3}, Nudge {"B4", 2, 1, 0, 0}, Nudge {"L4", 2, -1, 0, 0}};
+	Spot a = nudged({10, 10, 0}, -1, findNudge(list, "L3", 5)); // facing away from the driver, backs onto the goal
+	check("nudge: deeper goes further the way it arrives, right is the robot's right", std::abs(a.y - 9.5f) < 1e-4f && std::abs(a.x - 10.2f) < 1e-4f && a.heading == 3);
+	Nudge b = findNudge(list, "B3", 5);
+	check("nudge: B3 uses L3's, turned over", b.deeper == 0.5f && b.right == -0.2f && b.turn == -3);
+	check("nudge: its own fix wins", findNudge(list, "B4", 2).deeper == 1);
+	check("nudge: other runs and steps stay the same", findNudge(list, "A3", 5).deeper == 0 && findNudge(list, "L3", 4).deeper == 0);
+	check("nudge: a typing mistake can't throw it across the field", nudged({0, 0, 0}, 1, {"", 0, 50, 0, 0}).y == 3);
+	// turning a spot over the diagonal and then nudging = nudging and then turning over
+	Spot l = nudged({-40, -20, 120}, -1, {"", 0, 0.7f, 0.4f, 2}), m = nudged({-20, -40, -30}, -1, {"", 0, 0.7f, -0.4f, -2});
+	check("nudge: the turned over fix is the same on the real field", std::abs(l.x - m.y) < 1e-3f && std::abs(l.y - m.x) < 1e-3f && std::abs(wrap(90 - l.heading - m.heading)) < 1e-3);
+}
+
+static void identify() {
+	bool speeds = true, delays = true, grips = true;
+	std::mt19937 rng(3);
+	std::normal_distribution<double> noise(0, 1);
+	for (int n = 0; n < 40; n++) { // 40 made-up robots; can it find out what they are?
+		double top = 55 + n, accel = 120 + 5 * ((n * 7) % 40), v = 0, s = 0;
+		int late = n % 5;
+		static DriveFit fit;
+		fit = DriveFit();
+		std::vector<double> told;
+		fit.add(0, 0);
+		for (int i = 0; i < 260; i++) {
+			int at = i % 130;
+			double u = at < 45 ? 1 : at < 65 ? -0.6 : at < 110 ? -1 : at < 128 ? 0.6 : 0;
+			told.push_back(u);
+			double now = i >= late ? told[i - late] : 0;
+			for (int k = 0; k < 10; k++) v += (now * top - v) * accel / top * 0.001, s += v * 0.001;
+			fit.add(static_cast<float>(u), static_cast<float>(s + noise(rng) * 0.02));
+		}
+		auto r = fit.fit();
+		speeds &= r.ok && std::abs(r.top / top - 1) < 0.03 && std::abs(r.accel / accel - 1) < 0.05;
+		delays &= std::abs(r.lag - late * 0.01) < 0.011;
+		// the circle: sideways grip between 30 and 108
+		double hold = 30 + 2 * n, drift = 0;
+		GripFit g;
+		for (int i = 0; i < 400 && !g.slides(); i++) {
+			double p = 0.18 + 0.82 * i / 400, l = p * top, q = 0.4 * p * top, w = (l - q) / 11, ahead = (l + q) / 2;
+			for (int k = 0; k < 10; k++) drift -= ahead * w * 0.001, drift -= std::clamp(drift, -hold * 0.001, hold * 0.001);
+			if (i > 40) g.add(static_cast<float>(ahead * 0.01), static_cast<float>(drift * 0.01 + noise(rng) * 0.002), static_cast<float>(w * 0.01 / RAD));
+		}
+		if (!g.slides() || std::abs(g.grip() - hold) > std::max(7.0, 0.2 * hold)) grips = false, printf("      robot %d: grip %.0f, found %.0f\n", n, hold, g.grip());
+	}
+	check("measure: finds top speed (3%) and strength (5%) of 40 different robots", speeds);
+	check("measure: finds the delay", delays);
+	check("measure: finds the grip (20%, or 7 in/s^2 for a very slippery robot)", grips);
+	DriveFit still;
+	for (int i = 0; i < 200; i++) still.add(1, 0);
+	check("measure: a robot that didn't move gives no numbers", !still.fit().ok);
+	check("measure: no samples, no numbers", !DriveFit().fit().ok);
+}
+
 int main() {
+	nudge(), identify();
 	geometry(), motion(), sensors(), timing(), stack(), recorder(), path(), sameAsBefore();
 	printf("\n%d passed, %d failed\n", passed, failed);
 	return failed != 0;
