@@ -1,6 +1,7 @@
 #include "main.h"
 #include "autos.hpp"
 #include "blackbox.hpp"
+#include "colorsort.hpp"
 #include "config.hpp"
 #include "robot.hpp"
 #include "ui.hpp"
@@ -48,12 +49,16 @@ constexpr int DEADBAND = 5;
  *   L1: claw open / close
  *   Matchloading: claw open and down, back onto the loader. When the aligner switch is pressed and the claw
  *   sees the load, the claw closes by itself (short buzz).
- *   L2 (hold): intake in    Down: intake out    Y: intake up / down (piston)
+ *   L2 (hold): color sort. Flips the piece the right way up, takes it in and stops by itself (short buzz). Let go and
+ *   press again for the next one. The intake can't spit a piece out (running it backwards only flips the piece).
+ *   Y: intake up / down (piston)
  *   Up: toggle hit (the intake runs the toggle arm)    X: arm flip piston
  *   Off the field only: B + Down together runs the picked auto (with the report).
  */
 void opcontrol() {
 	liveResets(false); // in case the field cut an auto off mid-run
+	intake(0);
+	bool wasHome = piece_home();
 	while (true) {
 		int throttle = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
 		int turn = controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
@@ -119,16 +124,12 @@ void opcontrol() {
 
 		// intake
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_Y)) intakeUp(!intakeIsUp());
-		if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)) {
-			intake(127);
-		} else if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {
-			intake(-127);
-		} else {
-			intake(0);
-		}
+		sort_button(controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)); // its own task does the rest
+		if (piece_home() && !wasHome) controller.rumble(".");
+		wasHome = piece_home();
 
 		// arms
-		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_UP))
+		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_UP) && !sort_running())
 			pros::Task([] { toggleHit(); }, "toggle hit"); // runs on its own so driving doesn't stop
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) armFlip(!armFlipped());
 

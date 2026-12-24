@@ -31,13 +31,18 @@ class StackReader {
 			if (seen == Piece::NONE) {
 				if (candidateMs >= GAP_MS) last = Piece::NONE;
 			} else if (candidateMs >= HOLD_MS && seen != last) {
-				if (n == MAX) { // full: forget the oldest
-					for (int i = 1; i < MAX; i++) parts[i - 1] = parts[i];
-					n--;
-				}
-				parts[n++] = seen;
+				add(seen);
 				last = seen;
 			}
+		}
+		/** Adds a part that something else worked out (the color sort). */
+		void add(Piece part) {
+			if (part == Piece::NONE) return;
+			if (n == MAX) { // full: forget the oldest
+				for (int i = 1; i < MAX; i++) parts[i - 1] = parts[i];
+				n--;
+			}
+			parts[n++] = part;
 		}
 		void clear() {
 			n = 0;

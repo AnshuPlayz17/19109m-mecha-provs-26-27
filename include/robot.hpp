@@ -105,11 +105,13 @@ bool intakeHasStack();
 bool alignerTouching();
 
 // ---- what's in the robot (intake optical) ----
-/** The piece in front of the intake optical right now (this is what a color sort would use). */
+/** The piece in front of the intake optical right now. */
 Piece intakePiece();
 /** The parts of the stack that went in through the intake, first one in first. Pieces the claw picks up
  * from the back never pass the sensor, so they aren't in it. */
 StackReader robotStack();
+/** Adds a part to it (the color sort does this when a piece is home; the reader itself waits while it flips). */
+void stackAdd(Piece part);
 
 // ---- match loading ----
 /** Main way: cascade down, claw open, wait for a load dropped in from the back, close, lift a

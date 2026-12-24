@@ -12,7 +12,7 @@
 namespace cfg {
 
 // ============================================================================
-// Ports (all 21 used: 8 motors + radio + 12 sensors). 3-wire: D is the only free one (kept for the slack switch).
+// Ports (all 21 used: 8 motors + radio + 12 sensors). 3-wire: all 8 used.
 // Change these to match how the robot is wired. A minus sign reverses a motor or sensor.
 // ============================================================================
 
@@ -51,8 +51,9 @@ constexpr char BALANCER_PISTON = 'C';  // balancers, solenoid 1 (2 pistons): out
 constexpr char INTAKE_RAISE_PISTON = 'F'; // raises / lowers the intake
 constexpr char CASCADE_BOTTOM_SWITCH = 'G'; // limit switch pressed when the cascade is all the way down: re-zeroes the height
 constexpr char MATCHLOAD_SWITCH = 'H'; // limit switch on the matchload aligner: pressed when it touches the loader
+constexpr char SEAT_SWITCH = 'D'; // color sort: limit switch a lone pin presses when it is all the way in (a cup folds it flat)
 constexpr bool INTAKE_OUT_IS_UP = true;    // PLANNED: piston out = intake up
-constexpr char BALANCER_PISTON_2 = 'E'; // balancers, solenoid 2 (1 piston): fires with solenoid 1 (D stays free for the slack switch)
+constexpr char BALANCER_PISTON_2 = 'E'; // balancers, solenoid 2 (1 piston): fires with solenoid 1
 
 // ============================================================================
 // Drive + odometry
@@ -111,7 +112,7 @@ constexpr int LANDED_CURRENT_MA = 0;         // MEASURE: lower a stack in the ai
                                              // screen, then rest it on a goal and read it again; put a number in between
 constexpr int LANDED_MS = 80;                // below that for this long = landed
 constexpr double LANDED_MIN_IN = 2;          // ignore it this close to the bottom (that's the hardstop, not a goal)
-constexpr char SLACK_SWITCH = 0;             // optional: 3-wire port ('D') of a limit switch the tight string holds
+constexpr char SLACK_SWITCH = 0;             // optional: 3-wire port of a limit switch the tight string holds (none free now)
                                              // pressed; it opens when the string goes slack. 0 = none
 // Balancers: out when the claw rise reaches BALANCER_OUT_AT, back in below BALANCER_IN_AT
 // (the gap stops them flicking in and out at the top).

@@ -47,6 +47,13 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 - **`StackReader`**: turns the colors going past the intake optical into the stack, for the brain and the controller.
 - Used in: `stackTask` in `src/robot.cpp`.
 
+### `colorsort.hpp`: which way up?
+- **`ColorSort`**: hold one button and it flips a pin or cup until the end you want goes in first, then stops it when it's home.
+  WAITING (what's in front?) -> KICK (wrong end: run backwards, it flips) -> PASS (right end: take it in) -> HOME.
+- **`readEnd`**: what the optical sees: yellow, red or blue, the clear or the dark half of a cup, or nothing.
+- **`SortNumbers`**: every time, speed and color, and the order to tune them in. All starting values.
+- Used in: `src/colorsort.cpp`, which reads the sensors and turns the motor.
+
 ### `recorder.hpp`: what really happened?
 - **`Recorder`**: the black box. 50 times a second it notes where the robot is, and when each step arrived and finished.
 - Used in: `src/blackbox.cpp`, which sends every auto to the laptop (`python3 tools/wireless.py`, over Bluetooth),

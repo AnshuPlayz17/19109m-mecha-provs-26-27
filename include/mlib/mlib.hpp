@@ -4,6 +4,7 @@
 // No PROS and no LemLib in here, only math and logic, so every part is tested on a computer: tests/run.sh
 // What each part does and why: include/mlib/README.md
 
+#include "colorsort.hpp"
 #include "geometry.hpp"
 #include "identify.hpp"
 #include "motion.hpp"

@@ -263,7 +263,165 @@ static void identify() {
 	check("measure: no samples, no numbers", !DriveFit().fit().ok);
 }
 
+// ---- color sort: a pretend intake. The piece sits in front of the optical, `ends` go past in order ----
+struct SortRig {
+	ColorSort s;
+	SortMotor m;
+	bool jam = false, seat = false;
+	int ms = 0;
+	/** Runs for `t` ms with this in front of the sensor. The motor does what it's told, unless jammed. */
+	void see(End e, int t) {
+		for (int i = 0; i < t; i += 10) m = s.update(e, seat, jam ? 0 : rpm(), 10), ms += 10;
+	}
+	double rpm() const { return m.kind == SortMotor::SPEED ? m.value : m.kind == SortMotor::POWER ? m.value / 20.0 : 0; }
+	bool in() const { return m == SortMotor {SortMotor::POWER, 12000}; }
+	bool back() const { return m == SortMotor {SortMotor::POWER, -12000}; }
+	bool creep() const { return m == SortMotor {SortMotor::SPEED, 180}; }
+	bool off() const { return m == SortMotor {}; }
+	bool goodPin() { // a pin the right way round, all the way home
+		seat = false;
+		see(End::NOTHING, 100), see(End::YELLOW, 100);
+		bool ok = in();
+		see(End::ALLIANCE, 20);
+		ok &= creep();
+		see(End::ALLIANCE, 100), see(End::NOTHING, 100);
+		ok &= creep();
+		seat = true, see(End::NOTHING, 10);
+		return ok && off() && s.home();
+	}
+};
+static void colorSort() {
+	using S = ColorSort::State;
+	auto eye = [](double h, double s, double b, int p) { return readEnd({h, s, b, p}); };
+	check("sort: reads both pin colors", eye(60, .6, .5, 200) == End::YELLOW && eye(10, .6, .5, 200) == End::ALLIANCE && eye(345, .6, .5, 200) == End::ALLIANCE && eye(220, .6, .5, 200) == End::ALLIANCE);
+	check("sort: reads both cup halves", eye(60, .1, .25, 200) == End::CLEAR && eye(60, .29, .24, 200) == End::DARK);
+	check("sort: too far, a strange color or a dead sensor = nothing", eye(60, .6, .5, 79) == End::NOTHING && eye(130, .6, .5, 200) == End::NOTHING && eye(30, .6, .5, 200) == End::NOTHING && eye(INFINITY, INFINITY, INFINITY, 2147483647) == End::NOTHING);
+	{
+		SortRig r;
+		r.s.press();
+		check("sort: right-way pin: never backwards, slows at the 2nd color, brakes on the switch", r.goodPin() && r.s.kicks() == 0);
+		r.see(End::YELLOW, 500);
+		check("sort: home = off, even with the button still held", r.off() && r.s.home());
+		r.s.release();
+		check("sort: still home after letting go", r.s.home());
+		bool three = true;
+		for (int i = 0; i < 3; i++) r.s.press(), three &= !r.s.home() && r.goodPin(), r.s.release();
+		check("sort: three pieces, one press each", three);
+	}
+	{
+		SortRig r;
+		r.s.press(), r.see(End::NOTHING, 100), r.see(End::ALLIANCE, 10);
+		bool ok = r.in();
+		r.see(End::ALLIANCE, 10);
+		check("sort: wrong-way pin: backwards at the 2nd reading", ok && r.back());
+		r.see(End::ALLIANCE, 100);
+		int kick = 100;
+		while (r.back() && kick < 1000) r.see(End::NOTHING, 10), kick += 10;
+		check("sort: the kick takes 240 to 400 ms", kick >= 240 && kick <= 400);
+		check("sort: ... then the pin goes in", r.goodPin() && r.s.kicks() == 1);
+		SortRig q;
+		q.s.press(), q.see(End::ALLIANCE, 20);
+		for (kick = 0; q.back() && kick < 1000; kick += 10) q.see(End::ALLIANCE, 10);
+		check("sort: a pin that stays in front is never kicked longer than 400 ms", kick == 400);
+	}
+	{
+		SortRig r;
+		r.s.press(), r.see(End::NOTHING, 50), r.see(End::ALLIANCE, 10), r.see(End::NOTHING, 50), r.see(End::YELLOW, 10), r.see(End::NOTHING, 50);
+		check("sort: one stray reading does nothing", r.in() && r.s.state() == S::WAITING);
+	}
+	{
+		SortRig r;
+		r.s.press();
+		int kicks = 0;
+		for (int i = 0; i < 20 && r.s.state() != S::PASS; i++) {
+			r.see(End::ALLIANCE, 20);
+			if (!r.back()) break;
+			kicks++;
+			while (r.back()) r.see(End::NOTHING, 10);
+		}
+		r.see(End::YELLOW, 20);
+		bool slow = r.creep();
+		r.seat = true, r.see(End::YELLOW, 10);
+		check("sort: a pin that keeps coming back wrong goes in after 8 kicks", kicks == 8 && slow && r.s.home());
+	}
+	{
+		SortRig r;
+		r.seat = true; // a cup folds the switch flat
+		r.s.press(), r.see(End::CLEAR, 100), r.see(End::DARK, 100);
+		bool ok = r.in();
+		r.see(End::NOTHING, 720);
+		ok &= r.in();
+		r.see(End::NOTHING, 20);
+		check("sort: right-way cup: 700 ms more after it has gone past, the switch is ignored", ok && r.off() && r.s.home() && r.s.kicks() == 0);
+		r.s.press(), r.see(End::DARK, 20);
+		ok = r.back();
+		int kick = 0;
+		while (r.back() && kick < 2000) r.see(kick < 60 ? End::DARK : End::NOTHING, 10), kick += 10;
+		ok &= kick >= 250 && kick <= 270; // 60 + 200 ms of nothing
+		r.see(End::CLEAR, 100), r.see(End::DARK, 100), r.see(End::NOTHING, 740);
+		check("sort: wrong-way cup: one kick, then in", ok && r.s.home() && r.s.kicks() == 1);
+		r.s.press(), r.see(End::DARK, 20);
+		for (kick = 0; r.back() && kick < 2000; kick += 10) r.see(End::CLEAR, 10);
+		check("sort: a cup is never kicked longer than 900 ms", kick == 900);
+	}
+	{
+		SortRig r;
+		r.s.press(), r.see(End::YELLOW, 50), r.see(End::ALLIANCE, 20);
+		int t = 0;
+		while (!r.off() && t < 5000) r.see(End::NOTHING, 10), t += 10;
+		check("sort: the seat switch never presses: stops after 1500 ms", t == 1500 && r.s.home());
+		r.s.press(), r.see(End::YELLOW, 50), r.see(End::NOTHING, 20);
+		bool ok = r.in();
+		r.see(End::NOTHING, 10);
+		check("sort: no 2nd color: slows after 30 ms of nothing", ok && r.creep());
+		r.jam = true, r.see(End::NOTHING, 1000);
+		check("sort: never a jam kick while creeping", r.creep());
+	}
+	{
+		SortRig r;
+		r.s.press(), r.jam = true;
+		int t = 0;
+		while (!r.back() && t < 2000) r.see(End::NOTHING, 10), t += 10;
+		bool ok = t >= 450 && t <= 470;
+		for (t = 0; r.back() && t < 2000; t += 10) r.see(End::NOTHING, 10);
+		ok &= t == 150 && r.in() && r.s.state() == S::WAITING && r.s.kicks() == 0;
+		r.jam = false;
+		check("sort: a jam while waiting: the other way for 150 ms, then on, not counted as a kick", ok && r.goodPin());
+		SortRig q; // jammed while kicking a cup: forward for 150 ms, then the kick goes on
+		q.s.press(), q.see(End::DARK, 20), q.jam = true;
+		for (t = 0; q.back() && t < 2000; t += 10) q.see(End::DARK, 10);
+		ok = t < 500 && q.in() && q.s.state() == S::KICK;
+		q.jam = false, q.see(End::DARK, 150);
+		check("sort: a jam in a cup kick: the kick carries on after it", ok && q.back() && q.s.kicks() == 1);
+	}
+	{
+		bool ok = true;
+		for (int where = 0; where < 6; where++) {
+			SortRig r;
+			r.s.press(), r.see(End::NOTHING, 50);
+			if (where == 1) r.see(End::ALLIANCE, 50);                         // KICK
+			if (where == 2) r.see(End::YELLOW, 50);                           // PASS
+			if (where == 3) r.see(End::YELLOW, 50), r.see(End::ALLIANCE, 50); // creeping
+			if (where == 4) r.see(End::CLEAR, 50), r.see(End::NOTHING, 300);  // a cup
+			if (where == 5) r.jam = true, r.see(End::NOTHING, 420);           // clearing a jam
+			ok &= !r.off() && (where != 5 || r.s.clearingJam()), r.s.release(), r.see(End::YELLOW, 10), ok &= r.off();
+			r.jam = false, r.s.press(), ok &= r.goodPin(); // and the next press starts fresh
+		}
+		check("sort: letting go stops the motor in every state, the next press starts fresh", ok);
+	}
+	{
+		SortRig r;
+		r.s.pinFirst(false), r.s.cupFirst(false);
+		r.s.press(), r.see(End::YELLOW, 20);
+		bool ok = r.back();
+		r.s.press(), r.see(End::ALLIANCE, 20), ok &= r.in() && r.s.state() == S::PASS;
+		r.s.press(), r.see(End::CLEAR, 20), ok &= r.back();
+		check("sort: the other end first, if we choose that", ok);
+	}
+}
+
 int main() {
+	colorSort();
 	nudge(), identify();
 	geometry(), motion(), sensors(), timing(), stack(), recorder(), path(), sameAsBefore();
 	printf("\n%d passed, %d failed\n", passed, failed);

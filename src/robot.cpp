@@ -2,6 +2,7 @@
 #include "robot.hpp"
 
 #include <new>
+#include "colorsort.hpp"
 #include "config.hpp"
 #include "field.hpp"
 
@@ -75,7 +76,7 @@ std::int32_t DualImu::tare_heading() const { return set_rotation(0); }
 pros::MotorGroup leftDrive({LEFT_FRONT, LEFT_BACK}, pros::MotorGears::blue);
 pros::MotorGroup rightDrive({RIGHT_FRONT, RIGHT_BACK}, pros::MotorGears::blue);
 pros::MotorGroup cascadeMotors({CASCADE_A, CASCADE_B, CASCADE_C});
-pros::Motor intakeMotor(INTAKE_MOTOR);
+pros::Motor intakeMotor(INTAKE_MOTOR, pros::MotorGears::blue); // 600 rpm cartridge
 
 DualImu imu(IMU_A, IMU_B);
 pros::Rotation verticalEnc(TRACK_VERTICAL);
@@ -382,13 +383,21 @@ void stackTask() {
 		Piece seen = intakePiece();
 		bool inIntake = intakeHasStack(), closed = clawClosed();
 		stackLock.take();
-		stack.update(seen, intakePower, inIntake || clawHasPin(), wasClosed && !closed && !inIntake, 10);
+		// while the color sort flips a piece the same ends go past again and again: it adds the piece itself once it's home
+		bool dropped = wasClosed && !closed && !inIntake;
+		stack.update(sort_running() ? Piece::NONE : seen, sort_running() ? 0 : intakePower.load(), inIntake || clawHasPin(), dropped, 10);
 		stackLock.give();
 		wasClosed = closed;
 		pros::delay(10);
 	}
 }
 } // namespace
+
+void stackAdd(Piece part) {
+	stackLock.take();
+	stack.add(part);
+	stackLock.give();
+}
 
 StackReader robotStack() {
 	stackLock.take();
@@ -580,7 +589,7 @@ WallReset wallResetBlend(float blend, float maxJump) {
 
 void robotStart() {
 	cascadeMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
-	intakeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
+	intakeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE); // the color sort stops a piece with it
 	cascadeRot.reset_position(); // the cascade starts all the way down
 	for (pros::Optical* o : {&optical1, &optical2, &intakeOptical}) o->set_led_pwm(100);
 	optical1.set_integration_time(20); // fast, so the auto stops at a toggle right when it turns our color
@@ -588,4 +597,5 @@ void robotStart() {
 	intakeOptical.set_integration_time(10); // fast, pieces go past quickly
 	pros::Task cascadeLoop(cascadeTask, "cascade");
 	pros::Task stackLoop(stackTask, "stack reader");
+	sort_start();
 }
