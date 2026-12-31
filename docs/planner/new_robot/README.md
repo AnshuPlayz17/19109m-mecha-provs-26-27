@@ -17,6 +17,8 @@ v28k numbers (goal 7.97, field 8.4, wall 10.7): Big AWP 15.6 s again. L4 14.5 s,
 
 The path of the team's video (`ZONE=3`): `video6.order` 13.3 s (6 halves, 3 goals), `video7.order` 15.6 s (+ red-blue on the middle; slow stops 16.8 s).
 
+The one the team wants, ending near the loader: `video_loader.order` 13.75 s (TH=2, 30 s of searching), slow stops 15.65 s. Driving to the loader after `video6.order` instead: 16.9 s, it has to go round the goal.
+
 WAIT for the new claw (Dec 31): the 4-bar stops at 19 and 130 deg only, reach 8.8 to 9.4 in at the low stop; no path to any wall stack with that.
 
 Before that (4-bar at 30 deg): `FARR=10.5 SECOND=1 STACKR=10.5 WALLR=10.8`
