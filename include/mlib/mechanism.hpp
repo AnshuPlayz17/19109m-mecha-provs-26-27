@@ -35,7 +35,7 @@ struct BarRules {
 	double IN_DEG = 3;                    // up to here it's tucked in
 	double STAND_LIFT_IN = 1.5;           // claw stood up and 4-bar in: the lift at least this high
 
-	double STOP_TO = 55;                  // past this it never stops before SPIN_TO
+	double STOP_TO = 30;                  // past this it never stops before SPIN_TO
 	double HIGH_OPEN_LIFT_IN = 12;        // 4-bar high: the claw only opens with the lift at least this high
 
 	enum Block { OK, PULLER_DOWN, STOPS_HALFWAY, CLAW_WIDE, LIFT_TOO_LOW };

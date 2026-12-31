@@ -180,6 +180,8 @@ const char* fourBar(bool over);
 /** The same for any angle: FOUR_BAR_LOW_GOAL_DEG, FOUR_BAR_FIELD_DEG ... */
 const char* fourBarTo(double degrees);
 bool fourBarOver();
+/** Whether it is at the pickup angle (FOUR_BAR_FIELD_DEG), or on its way there. */
+bool fourBarAtField();
 /** Its angle, degrees from where it started. */
 double fourBarDegrees();
 

@@ -479,7 +479,7 @@ static void barRules() {
 	B b;
 	check("4-bar: going high passes the turners, low to low doesn't", b.passes(1, 133) && b.passes(133, 1) && b.passes(50, 50) && !b.passes(1, 18) && !b.passes(133, 133));
 	check("4-bar: never with the puller down", b.mayGo(1, 18, true, false, false, 5) == B::PULLER_DOWN);
-	check("4-bar: never stops between 55 and 110, 50 is fine", b.mayGo(1, 70, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 50, false, false, false, 5) == B::OK);
+	check("4-bar: never stops between 30 and 110", b.mayGo(1, 70, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 48, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 30, false, false, false, 5) == B::OK);
 	check("claw: high up it only opens with the lift up", !b.openOk(133, 5) && !b.openOk(133, NAN) && b.openOk(133, 12) && b.openOk(50, 0) && b.openOk(18, NAN));
 	check("4-bar: not up with the claw wide, down is fine", b.mayGo(18, 133, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 1, false, true, false, 5) == B::OK);
 	check("4-bar: claw stood up needs the lift up", b.mayGo(133, 1, false, false, true, 1) == B::LIFT_TOO_LOW && b.mayGo(133, 1, false, false, true, 1.6) == B::OK);

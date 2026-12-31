@@ -187,6 +187,20 @@ void opcontrol() {
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) {
 			if (const char* why = fourBar(!fourBarOver())) ui::say(why), controller.rumble("-");
 		}
+		// Down, a quick tap: 4-bar to the pickup angle (also scores low pieces), again = tucked in. Held, it picks autos in practice
+		static int downMs = 0;
+		static bool downAlone = false;
+		if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {
+			if (downMs == 0) downAlone = true;
+			downMs += 10;
+			for (auto other : {pros::E_CONTROLLER_DIGITAL_LEFT, pros::E_CONTROLLER_DIGITAL_RIGHT, pros::E_CONTROLLER_DIGITAL_A, pros::E_CONTROLLER_DIGITAL_B})
+				if (controller.get_digital(other)) downAlone = false;
+		} else {
+			if (downMs > 0 && downMs <= cfg::DOWN_TAP_MS && downAlone) {
+				if (const char* why = fourBarTo(fourBarAtField() ? 0 : cfg::FOUR_BAR_FIELD_DEG)) ui::say(why), controller.rumble("-");
+			}
+			downMs = 0;
+		}
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_Y)) wedgeOut(!wedgeIsOut());
 
 		// something dropped or stuck: a different buzz for each

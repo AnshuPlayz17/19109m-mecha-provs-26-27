@@ -603,6 +603,7 @@ const char* fourBarTo(double degrees) {
 	return nullptr;
 }
 const char* fourBar(bool over) { return fourBarTo(over ? FOUR_BAR_HIGH_DEG : 0); }
+bool fourBarAtField() { return std::abs(fourBarGoal - FOUR_BAR_FIELD_DEG) < 1; }
 bool fourBarOver() { return fourBarGoal > FOUR_BAR_SPIN_TO; }
 bool fourBarIn() { return fourBarGoal <= FOUR_BAR_IN_DEG && std::abs(fourBarDegrees()) <= FOUR_BAR_IN_DEG; } // motor unplugged = not in
 double fourBarDegrees() {

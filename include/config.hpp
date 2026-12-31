@@ -129,16 +129,24 @@ constexpr double FOUR_BAR_RATIO = 3;         // motor turns for one turn of the 
 // Angles from the CAD (NOT FINAL). Wall stacks, loader, short and tall goals: not known yet
 constexpr double FOUR_BAR_LOW_GOAL_DEG = 7;  // alliance goal
 constexpr double FOUR_BAR_FIELD_DEG = 18;    // picking up a stack from the field
-constexpr double FOUR_BAR_FAR_DEG = 50;      // far reach, 11.9": scores the 3rd+ piece on the alliance goal, the 2nd+ on a short goal, all on the tall one
+constexpr double FOUR_BAR_REACH_DEG = 30;    // the furthest it may stop with a piece (23.7" long with a turner corner forward, limit 24)
+// Scoring (CAD + simulator, NOT the real robot: measure before a match). Alliance goal, 2nd piece: come in higher, line up, lower
+// it onto the first piece, open the claw
+constexpr double SECOND_PIECE_LIFT_IN = 3.3;        // lift height with the 4-bar at FOUR_BAR_FIELD_DEG
+constexpr double SECOND_PIECE_LIFT_REACH_IN = 2.2;  // the same with the 4-bar at FOUR_BAR_REACH_DEG (backup)
+constexpr double SCORE_COME_IN_HIGHER_IN = 3.5;     // come in this much higher than that (3 to 4)
+constexpr double CLAW_REACH_FIELD_IN = 9.3;         // turning center to the claw's middle at 18 deg
+constexpr double CLAW_REACH_FAR_IN = 10.5;          // at 30 deg (48 deg: 11.8, but too long with a turner corner forward)
 constexpr double FOUR_BAR_HIGH_DEG = 134;    // up and out the back: also its hard stop. It starts the program at 0
 constexpr double FOUR_BAR_STOP_GAP = 1;      // PLANNED: aims this many degrees short of the hard stops
 constexpr double FOUR_BAR_IN_DEG = 3;        // up to here it counts as "in" (24" limit with the puller down: only tucked at 0; at 7 with a piece it is 24.0)
 // What must not happen at the same time (from the CAD, mlib::BarRules)
 constexpr double FOUR_BAR_SPIN_FROM = 30, FOUR_BAR_SPIN_TO = 110; // between these: intake motor off (the turners spin too)
-constexpr double FOUR_BAR_STOP_TO = 55;      // and past this it never stops before FOUR_BAR_SPIN_TO (over 24" near 70 deg)
+constexpr double FOUR_BAR_STOP_TO = 30;      // and past this it never stops before FOUR_BAR_SPIN_TO: over 24" (25.0 at 48 deg, 25.6 at 70)
 constexpr double HIGH_OPEN_LIFT_IN = 12;     // 4-bar high: only let go with the lift at least this high (lower: hits the loader aligner; 0 to 12" was not checked)
 constexpr double STAND_LIFT_IN = 1.5;        // claw stood up with the 4-bar in: the lift has to be at least this high
 constexpr int CLAW_OPEN_HIGH_MS = 120;       // MEASURE: with the 4-bar out the claw only opens this long. At most 18 deg per side (3.4" gap), at 24 deg it touches the 4-bar bands. 120 is a guess
+constexpr int DOWN_TAP_MS = 300;             // Down let go sooner than this = a tap (4-bar), longer = held (picks autos in practice)
 constexpr int FOUR_BAR_STALL_MS = 250;       // stalled this long: back off
 constexpr int FOUR_BAR_MA = 1500;            // current limit
 

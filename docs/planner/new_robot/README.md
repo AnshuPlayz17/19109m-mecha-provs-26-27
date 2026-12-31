@@ -13,16 +13,17 @@ Reaches (turning center to claw center): `STACKR` 9.3 (stack on the field), `GOA
 
 A time over 99 means a drive has no path (99 s each). All settings are the `E("NAME", default)` lines.
 
-| Order | every goal at 8.0 in | each piece with the reach the CAD allows (`FARR`) | alliance 2nd piece at 48 deg too (`SECOND=1`) |
-|---|---|---|---|
-| L3 (3 halves), slow stops | 8.6 s | 8.5 s | |
-| L4 (normal AWP, 6 halves), slow stops | 15.9 s | 15.1 s | |
-| L4, quick stops | 14.8 s | 14.1 s | 13.8 s |
-| bigawp (7 halves, 3 goals), quick stops | 16.5 s | 15.5 s | 15.3 s |
-| 178 skills, quick stops | about 70 s | 67.4 s | |
-| 188 skills, quick stops | 75.5 s | one drive not found yet | |
+Newest (4-bar at 30 deg, legal at any turner angle): `FARR=10.5 SECOND=1 STACKR=10.5 WALLR=10.8`
 
-Run with `WALLR=11.7`. `FARR=0` = every goal at `GOALR`.
+| Order | Time |
+|---|---|
+| L3 (3 halves), slow stops | 8.3 s |
+| L4 (normal AWP, 6 halves), quick / slow stops | 14.4 s / 15.5 s |
+| L4, quick stops, 18 deg everywhere but at the wall (`FARR=9.3 STACKR=9.3`) | 14.8 s |
+| bigawp (7 halves, 3 goals), quick stops | 15.6 s |
+| 178 skills, quick stops | about 67 s (one drive not found yet) |
+
+Older, claw at 50 deg (11.9 in, too long with a turner corner forward): L4 14.1 s, bigawp 15.5 s. Every goal at 8.0 in: 14.8 s, 16.5 s.
 
 - WALL STACKS NEED 10.7 IN OR MORE of reach. At 8.0 in and less there is no path: wall stack and goal are 22 in apart and the robot
   (10.08 in to the front) doesn't fit between them. 9.3 in didn't work either.

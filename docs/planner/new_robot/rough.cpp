@@ -43,7 +43,7 @@ F tt[2400]; D prof(D L){if(L<=0)return 0;D i=L*4;int j=min(2398,(int)i);return t
 void mkprof(){const D VF=VMAX,AC=ACC,BK=ACC,k=AC/VF;for(int i=0;i<2400;i++){D L=i/4.,lo=0,hi=12;auto acc=[&](D t){return VF*(t-(1-exp(-k*t))/k);};auto vel=[&](D t){return VF*(1-exp(-k*t));};for(int j=0;j<50;j++){D m=(lo+hi)/2;if(acc(m)+vel(m)*vel(m)/(2*BK)<L)lo=m;else hi=m;}tt[i]=i?lo+vel(lo)/BK+.02:0;}}
 inline D rgap(D dx,D dy,D c,D s,D hw,D f,D b){D a=fabs(dx*c-dy*s)-hw,l=dx*s+dy*c;D e=l>f?l-f:l<b?b-l:0;a=max(a,0.);return a==0?e:e==0?a:sqrt(a*a+e*e);}
 inline D gap2(D dx,D dy,D c,D s){return min(rgap(dx,dy,c,s,HW,FR,-BK),rgap(dx,dy,c,s,FW,FR-FB,FR-FD));}
-thread_local D SL=0; const D MG=.6,MS=.5; // clearance to goals / stacks
+thread_local D SL=0; const D MG=E("MARGIN",.6),MS=.5; // clearance to goals / stacks
 // -1 = hits something fixed, otherwise the stacks it would hit; pen counts loose midfield pins
 thread_local int TG=-1; // the stack this drive picks up: only the claw or the middle of the intake may touch it
 const D RWALL=E("WALLR",11.9); D rp(int i){return max(fabs(SX[i]),fabs(SY[i]))>69?RWALL:RP;} // wall stacks have their own reach (the claw takes the TOP cup)
