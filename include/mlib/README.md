@@ -31,7 +31,7 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 - **`wallFix`**: the same idea from a distance sensor and a wall, only when it points nearly square at the wall.
 - **`missBy`**: how far the held piece is from the goal's middle. Too far = turn a little before letting go.
 - **`gapToBar`**: how far the front is from a toggle, only if it points at the toggle.
-- Used in: `pointReset` and `wallResetBlend` in `src/robot.cpp`, `aimError` and `toggleGap` in `src/autos.cpp`.
+- Used in: `pointReset` and `wallResetBlend` in `src/robot.cpp`, `aimError` in `src/autos.cpp`, `toggleWall` in `toggle.hpp`.
 
 ### `sensors.hpp`: can we trust it?
 - **`backedUp`**: two IMUs are averaged. If one is unplugged, the other takes over.
@@ -60,6 +60,12 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 - **`MotorClaw`**: in until the sensor sees the piece, out to let go, and it notices a drop.
 - **`IntakeWatch`**: a piece that went in and never arrived, or a jam.
 - Used in: `src/robot.cpp`; the controller buzzes differently for each problem.
+
+### `toggle.hpp`: turn it or pull it?
+- **`toggleWall`**: which of the 4 walls' toggles the front is at. The position may be some inches off: it only has to pick the right wall.
+- **`toggleMove`**: the team's table. The wall and the upper face's color say turn, pull or leave it.
+- **`ToggleJob`**: reads it, turns ONE face, backs off, reads again. Does nothing if the two opticals disagree.
+- Used in: `src/robot.cpp` (Up button and autos), the screens.
 
 ### `recorder.hpp`: what really happened?
 - **`Recorder`**: the black box. 50 times a second it notes where the robot is, and when each step arrived and finished.

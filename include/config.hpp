@@ -30,7 +30,7 @@ constexpr std::int8_t INTAKE_MOTOR = 7;
 constexpr std::int8_t CLAW_MOTOR = 8;       // 5.5 W, + = in (rollers pull, narrow), - = open wide. Port 8: the old 3rd lift motor's
 constexpr std::int8_t FOUR_BAR_MOTOR = 20;  // 5.5 W on the lift, geared 4:1
 
-constexpr std::uint8_t OPTICAL_2 = 9;      // toggle optical 2, next to a toggle turner at a front corner
+constexpr std::uint8_t OPTICAL_LEFT = 9;   // toggle optical next to the LEFT toggle turner (looking from behind toward the intake)
 
 // Sensors
 constexpr std::uint8_t IMU_A = 10;
@@ -41,13 +41,15 @@ constexpr std::uint8_t DIST_LEFT = 14;       // wall distance sensors
 constexpr std::uint8_t DIST_RIGHT = 15;
 constexpr std::uint8_t INTAKE_OPTICAL = 16; // optical on the LEFT funnel: the color sort, and whether a piece is there
 constexpr std::uint8_t CLAW_DIST = 17;
-constexpr std::uint8_t OPTICAL_1 = 18;     // toggle optical 1, next to the turner at the other front corner
+constexpr std::uint8_t OPTICAL_RIGHT = 18; // toggle optical next to the RIGHT toggle turner
 constexpr std::int8_t CASCADE_ROT = 19;
 // port 21: radio
 
 // 3-wire ports on the brain
-constexpr char WEDGE_PISTON = 0;          // TELL US: letter of the front wedge's solenoid, like 'A' (0 = not wired yet, does nothing)
-constexpr char TOGGLE_PULLER_PISTON = 0;  // TELL US: letter of the toggle puller's solenoid, if it has one
+constexpr char WEDGE_PISTON = 'A';        // front wedge: 2 pistons, 1 solenoid
+constexpr char ARM_FLIP_PISTON = 'B';     // tilts the claw: in = it reaches down, out = the piece stands up
+constexpr char INTAKE_RAISE_PISTON = 'C'; // lifts the intake; the color sort also pops it up while flipping a cup
+// E and F are free. The toggle puller has no piston
 constexpr char CASCADE_BOTTOM_SWITCH = 'G'; // limit switch pressed when the cascade is all the way down: re-zeroes the height
 constexpr char MATCHLOAD_SWITCH = 'H'; // limit switch on the matchload aligner: pressed when it touches the loader
 constexpr char SEAT_SWITCH = 'D'; // color sort: limit switch a lone pin presses when it is all the way in (a cup folds it flat)
@@ -152,7 +154,7 @@ constexpr int SKILLS_PIN_MS = 300;            // PLANNED: the same for a loose c
 constexpr int SKILLS_FINISH_INTAKE_MS = 130;  // PLANNED: then it drives off, and this long after that the stack is in the claw (sooner if the claw sees it)
 constexpr int SKILLS_LOAD_MS = 400;           // PLANNED: how long to wait for a load while CLAW_PIN_MM isn't measured
 constexpr int SKILLS_LOAD_MAX_MS = 1500;      // PLANNED: with the sensor: give up on a load after this
-constexpr int SKILLS_TOGGLE_MAX_MS = 800;     // PLANNED: longest wait for the opticals to see our color
+constexpr int SKILLS_TOGGLE_MAX_MS = 2000;    // PLANNED: longest time for one toggle (read, turn, back off, read again)
 constexpr float SKILLS_END_S = 59.5;          // don't start another stack if it can't be on the goal (and parked) before this
 constexpr float ROBOT_HALF_WIDTH = 6.5, ROBOT_HALF_LENGTH = 7.25; // PLANNED: 26 x 29 holes
 // The routes were planned with the OLD robot (size, claw at the back, claw reach, start with a zip tie). They refuse to run
@@ -208,15 +210,15 @@ constexpr double YELLOW_HUE_MIN = 40, YELLOW_HUE_MAX = 90;
 constexpr double CUP_SATURATION_MAX = 0.25;  // 0-1: less colorful than this = the gray half of a cup
 
 // ============================================================================
-// Toggle arm: no motor of its own. Running the intake turns it.
+// Toggles (which move: mlib/toggle.hpp). The turners have no motor of their own: running the intake turns them.
 // ============================================================================
 
-constexpr int TOGGLE_INTAKE_MS = 0;          // MEASURE: how long the intake runs to flip a toggle (ms). Only for the Up button; the auto goes by the opticals
-constexpr float TOGGLE_HALF_BAR_IN = 13;     // the toggle bar reaches this far to each side of the middle of its wall
-constexpr int TOGGLE_SEEN_MS = 50;           // PLANNED: auto: the opticals have to see our color this long before the intake stops
-constexpr float TOGGLE_MIN_WAIT_S = 0.3;     // PLANNED: auto: wait at least this long for it, even when running late
-constexpr float TOGGLE_REACH_IN = 3.5;       // PLANNED: how close the robot's front must be to a toggle for the intake to flip it
+constexpr double TOGGLE_FACE_DEG = 0;        // MEASURE: how far the intake motor turns to bring the next face up. Until then it never turns a toggle
 constexpr int TOGGLE_INTAKE_POWER = 127;     // -127..127: make it negative if the toggle needs the intake run backwards
+constexpr float TOGGLE_HALF_BAR_IN = 13;     // the toggle bar reaches this far to each side of the middle of its wall
+constexpr float TOGGLE_REACH_IN = 3.5;       // PLANNED: how close the robot's front must be to the wall to count as "at the toggle"
+constexpr float TOGGLE_SPARE_IN = 6;         // PLANNED: ... and how far off the tracked position may be
+constexpr float TOGGLE_MIN_WAIT_S = 0.3;     // PLANNED: auto: give it at least this long, even when running late
 
 // ============================================================================
 // Pre-auto check

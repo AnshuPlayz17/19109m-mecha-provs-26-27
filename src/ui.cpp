@@ -57,15 +57,15 @@ const Port PORTS[] = {
 	{DIST_RIGHT, pros::DeviceType::distance, "DistR"},
 	{CLAW_DIST, pros::DeviceType::distance, "ClawDist"},
 	{std::abs(CASCADE_ROT), pros::DeviceType::rotation, "LiftRot"},
-	{OPTICAL_1, pros::DeviceType::optical, "Opt1"},
-	{OPTICAL_2, pros::DeviceType::optical, "Opt2"},
+	{OPTICAL_LEFT, pros::DeviceType::optical, "OptL"},
+	{OPTICAL_RIGHT, pros::DeviceType::optical, "OptR"},
 	{INTAKE_OPTICAL, pros::DeviceType::optical, "IntakeOpt"},
 };
 
 /** How many measurements in config.hpp are still placeholders. */
 int unmeasured() {
 	double values[] = {CASCADE_IN_PER_DEG, CASCADE_TRAVEL, CLAW_HEIGHT_DOWN, static_cast<double>(CLAW_PIN_MM), static_cast<double>(LANDED_CURRENT_MA),
-	                   static_cast<double>(TOGGLE_INTAKE_MS), HELD_PIECE_BELOW_CLAW_IN, WALL_STACK_GRAB_IN};
+	                   TOGGLE_FACE_DEG, HELD_PIECE_BELOW_CLAW_IN, WALL_STACK_GRAB_IN};
 	int n = 0;
 	for (double v : values)
 		if (v == 0) n++;
@@ -100,7 +100,7 @@ Check checkBattery() {
 }
 
 Check checkArm() {
-	if (wedgeIsOut() || togglePullerDown()) return {"Wedge or toggle puller is OUT: put it in", RED};
+	if (wedgeIsOut() || armFlipped() || intakeIsUp()) return {"Wedge, arm flip or intake raise is OUT: put it in", RED};
 	double deg = fourBarDegrees();
 	if (std::isnan(deg)) return {"4-bar motor not working", RED};
 	std::snprintf(buf, sizeof buf, "4-bar at %.0f deg%s", deg, std::abs(deg) < 5 ? " (start)" : ": NOT at its start");
@@ -122,11 +122,23 @@ Check checkClaw() {
 	return {buf, WHITE};
 }
 
-const char* colorName(ToggleColor c) { return c == ToggleColor::RED ? "RED" : c == ToggleColor::BLUE ? "BLUE" : "-"; }
+const char* faceName(mlib::Face f) {
+	const char* names[] = {"-", "YELLOW", "RED", "BLUE"};
+	return names[static_cast<int>(f)];
+}
+const char* wallName(mlib::Wall w) {
+	const char* names[] = {"not at one", "red station", "audience", "blue station", "far wall"};
+	return names[static_cast<int>(w)];
+}
+const char* moveName(mlib::ToggleMove m) {
+	const char* names[] = {"do nothing", "leave it", "TURN", "PULL"};
+	return names[static_cast<int>(m)];
+}
 
 Check checkToggles() {
-	std::snprintf(buf, sizeof buf, "Opticals (front) 1: %s %.0f   2: %s %.0f", colorName(toggleColor(Side::ONE)),
-	              toggleHue(Side::ONE), colorName(toggleColor(Side::TWO)), toggleHue(Side::TWO));
+	std::snprintf(buf, sizeof buf, "Toggle: L %s %.0f  R %s %.0f | %s: %s", faceName(toggleFace(opticalLeft)), opticalLeft.get_hue(),
+	              faceName(toggleFace(opticalRight)), opticalRight.get_hue(), placeKnown() ? wallName(toggleHere()) : "place unknown",
+	              moveName(toggleAdvice()));
 	return {buf, WHITE};
 }
 
@@ -345,14 +357,17 @@ void build() {
 	lv_timer_create(refresh, 200, nullptr);
 }
 
-/** Controller: the build at boot, then the picked auto; arrows / A pick while disabled. */
+std::atomic<const char*> said {nullptr};
+std::atomic<std::uint32_t> saidUntil {0};
+
+/** Controller: the build at boot, then the picked auto. Left / Right / A pick while disabled; off the field hold Down too. */
 void controllerTask() {
 	std::snprintf(buf, sizeof buf, "19109M build %d   ", BUILD);
 	controller.print(0, 0, "%s", buf);
 	pros::delay(3000);
 	int line = 0;
 	while (true) {
-		if (canPick()) {
+		if (pros::competition::is_disabled() || (canPick() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN))) {
 			if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_LEFT))
 				selectedAuto = (selectedAuto + AUTO_COUNT - 1) % AUTO_COUNT;
 			if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_RIGHT))
@@ -365,6 +380,8 @@ void controllerTask() {
 		else if (line == 1)
 			std::snprintf(text, sizeof text, "%-4s bat %3d%% B%-4d", isRed ? "RED" : "BLUE",
 			              static_cast<int>(pros::battery::get_capacity()), BUILD);
+		else if (pros::millis() < saidUntil) std::snprintf(text, sizeof text, "%-19s", said.load());
+		else if (toggleAdvice() != mlib::ToggleMove::NOTHING) std::snprintf(text, sizeof text, "TOGGLE: %-11s", moveName(toggleAdvice()));
 		else {
 			// the stack that went in, bottom to top ("IN: C Y R"), or READY / NOT READY if there is none
 			StackReader stack = robotStack();
@@ -379,6 +396,11 @@ void controllerTask() {
 }
 
 } // namespace
+
+void say(const char* words) {
+	said = words;
+	saidUntil = pros::millis() + 3000;
+}
 
 void start() {
 	build();

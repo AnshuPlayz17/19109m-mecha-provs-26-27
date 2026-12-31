@@ -7,7 +7,7 @@
 namespace ui {
 
 /** The build number. Bump it with every change: the controller shows it at boot. */
-constexpr int BUILD = 69;
+constexpr int BUILD = 70;
 
 /** Builds the screen and starts the controller task (call once, from initialize()). */
 void start();
@@ -16,6 +16,8 @@ void start();
 void report(const char* fmt, ...);
 /** Clears the report (called when an auto starts). */
 void clearReport();
+/** Shows a few words (at most 19 letters, must be a fixed text) on the controller for 3 s. */
+void say(const char* words);
 /** The report so far (the black box saves it). */
 std::string reportText();
 /** Shows the report full screen for `ms` (tap to close). */

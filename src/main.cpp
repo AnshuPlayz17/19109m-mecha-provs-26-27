@@ -51,13 +51,17 @@ constexpr int DEADBAND = 5;
  *   pulls the load in by itself.
  *   L2 (hold): color sort. Flips the piece the right way up, takes it in and stops by itself (short buzz). Let go and
  *   press again for the next one. The intake can't spit a piece out (running it backwards only flips the piece).
- *   X: 4-bar to the other side    Y: front wedge out / in    Down: toggle puller down / up
- *   Up: toggle turn (the intake motor turns the toggle turners)
+ *   X: 4-bar up and out the back / low    Y: front wedge out / in
+ *   Left: arm flip (claw tilt)    Right: intake up / down
+ *   Up: set the toggle in front to our color (reads it, turns one face, backs off, reads again). Touch a stick to stop it.
+ *   A (hold half a second): "my front is straight on the toggle on OUR station wall". Tells the robot where it is.
  *   Buzzes: -- the claw dropped its piece    -. a piece got lost in the intake    ... intake jam    .- 4-bar stuck
- *   Off the field only: B + Down together runs the picked auto (with the report).
+ *   Off the field only: hold Down, then Left / Right picks the auto and A the alliance. B + Down together runs the picked auto (with the report).
  */
 void opcontrol() {
-	liveResets(false); // in case the field cut an auto off mid-run
+	liveResets(placeKnown()); // keep the position right from the walls while driving too (only if it was known)
+	toggleStop(); // in case the field cut an auto off mid-run
+	int holdA = 0;
 	intake(0);
 	bool wasHome = piece_home();
 	while (true) {
@@ -68,7 +72,19 @@ void opcontrol() {
 		// with the lift up: speed up and brake gently, so it doesn't tip
 		static int gentle = 0;
 		gentle = liftIsUp() ? mlib::ramp(gentle, throttle, cfg::LIFT_UP_DRIVE_STEP) : throttle;
-		chassis.arcade(gentle, turn);
+		static bool toggling = false; // the toggle button drives by itself for a moment; touching a stick or L2 stops it
+		if (toggling && (throttle != 0 || turn != 0 || controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2))) toggleStop(), toggling = false;
+		if (toggling) {
+			toggling = toggleStep();
+			if (!toggling) {
+				toggleStop();
+				intake(0);
+				ui::say(toggleHow());
+				controller.rumble(".");
+			}
+		} else {
+			chassis.arcade(gentle, turn);
+		}
 
 		// practice: run the auto off the field
 		if (!pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_B) &&
@@ -123,12 +139,27 @@ void opcontrol() {
 		if (piece_home() && !wasHome) controller.rumble(".");
 		wasHome = piece_home();
 
-		// arms
-		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_UP) && !sort_running())
-			pros::Task([] { toggleHit(); }, "toggle hit"); // runs on its own so driving doesn't stop
+		// toggle: our color, one face at a time
+		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_UP) && !sort_running()) {
+			toggleStart();
+			toggling = true;
+		}
+		// Down held = picking the auto off the field (ui.cpp), so Left, Right and A don't move anything then
+		bool picking = !pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN);
+		// "I'm at our station wall's toggle": hold A for half a second
+		holdA = !picking && controller.get_digital(pros::E_CONTROLLER_DIGITAL_A) ? holdA + 10 : 0;
+		if (holdA == 500) {
+			bool ok = atOurToggle();
+			if (ok) liveResets(true);
+			ui::say(ok ? "PLACE SET" : "NO TOGGLE SEEN");
+			controller.rumble(ok ? "." : "--");
+		}
+
+		// pistons and the 4-bar
+		if (!picking && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_LEFT)) armFlip(!armFlipped());
+		if (!picking && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_RIGHT)) intakeUp(!intakeIsUp());
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) fourBar(!fourBarOver());
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_Y)) wedgeOut(!wedgeIsOut());
-		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_DOWN) && !controller.get_digital(pros::E_CONTROLLER_DIGITAL_B)) togglePuller(!togglePullerDown());
 
 		// something dropped or stuck: a different buzz for each
 		switch (takeTrouble()) {

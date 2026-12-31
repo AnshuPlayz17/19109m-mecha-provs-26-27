@@ -84,23 +84,22 @@ pros::Rotation verticalEnc(TRACK_VERTICAL);
 pros::Rotation horizontalEnc(TRACK_HORIZONTAL);
 pros::Rotation cascadeRot(CASCADE_ROT);
 pros::Distance distLeft(DIST_LEFT), distRight(DIST_RIGHT), clawDist(CLAW_DIST);
-pros::Optical optical1(OPTICAL_1), optical2(OPTICAL_2), intakeOptical(INTAKE_OPTICAL);
+pros::Optical opticalLeft(OPTICAL_LEFT), opticalRight(OPTICAL_RIGHT), intakeOptical(INTAKE_OPTICAL);
 
 namespace {
-/** A piston on a 3-wire port, or nothing if the port is 0 (not wired yet). */
+/** A piston on a 3-wire port. All start in. */
 class Piston {
 	public:
-		explicit Piston(char port) : air(port ? new pros::adi::Pneumatics(port, false) : nullptr) {}
+		explicit Piston(char port) : air(port, false) {}
 		void set(bool out) {
-			if (!air) return;
-			if (out) air->extend();
-			else air->retract();
+			if (out) air.extend();
+			else air.retract();
 		}
-		bool out() const { return air && air->is_extended(); }
+		bool out() const { return air.is_extended(); }
 	private:
-		pros::adi::Pneumatics* air;
+		pros::adi::Pneumatics air;
 };
-Piston wedge(WEDGE_PISTON), puller(TOGGLE_PULLER_PISTON);
+Piston wedge(WEDGE_PISTON), armTilt(ARM_FLIP_PISTON), intakeRaise(INTAKE_RAISE_PISTON);
 std::atomic<Trouble> trouble {Trouble::NONE};
 } // namespace
 
@@ -321,6 +320,20 @@ void intake(int power) {
 
 void wedgeOut(bool out) { wedge.set(out); }
 bool wedgeIsOut() { return wedge.out(); }
+void armFlip(bool out) { armTilt.set(out); }
+bool armFlipped() { return armTilt.out(); }
+
+namespace {
+std::atomic<bool> intakeWantUp {false}, intakePopped {false};
+}
+void intakeUp(bool up) {
+	intakeWantUp = up;
+	intakeRaise.set(up || intakePopped);
+}
+bool intakeIsUp() { return intakeWantUp; }
+void intakePop(bool up) {
+	if (intakePopped.exchange(up) != up) intakeRaise.set(up || intakeWantUp);
+}
 
 // ============================================================================
 // Claw
@@ -492,20 +505,6 @@ bool loadFromIntake(int timeout) {
 }
 
 // ============================================================================
-// Toggle arm (the intake runs it)
-// ============================================================================
-
-void toggleHit() {
-	if (TOGGLE_INTAKE_MS <= 0) return;
-	intake(TOGGLE_INTAKE_POWER);
-	pros::delay(TOGGLE_INTAKE_MS);
-	intake(0);
-}
-
-void togglePuller(bool down) { puller.set(down); }
-bool togglePullerDown() { return puller.out(); }
-
-// ============================================================================
 // 4-bar
 // ============================================================================
 
@@ -545,30 +544,101 @@ double fourBarDegrees() {
 }
 
 // ============================================================================
-// Toggle optical
+// Toggles: where are we, turn or pull (mlib/toggle.hpp)
 // ============================================================================
 
 #include "autos.hpp" // isRed
 
 namespace {
-pros::Optical& optical(Side side) {
-	return side == Side::TWO ? optical2 : optical1;
+std::atomic<bool> known {false};
+mlib::ToggleJob toggleJob;
+
+double robotAhead() { // how far it is along the way it faces
+	lemlib::Pose p = chassis.getPose(true);
+	return p.x * std::sin(p.theta) + p.y * std::cos(p.theta);
 }
 } // namespace
 
-double toggleHue(Side side) { return optical(side).get_hue(); }
+bool placeKnown() { return known; }
+void placeKnown(bool isKnown) { known = isKnown; }
 
-ToggleColor toggleColor(Side side) {
-	pros::Optical& sensor = optical(side);
-	if (sensor.get_proximity() < TOGGLE_MIN_PROXIMITY) return ToggleColor::NONE;
+mlib::Face toggleFace(pros::Optical& sensor) {
+	int near = sensor.get_proximity();
 	double hue = sensor.get_hue();
-	if (!good(hue)) return ToggleColor::NONE;
-	if (hue <= RED_HUE_MAX || hue >= RED_HUE_MIN) return ToggleColor::RED;
-	if (hue >= BLUE_HUE_MIN && hue <= BLUE_HUE_MAX) return ToggleColor::BLUE;
-	return ToggleColor::NONE;
+	if (near == PROS_ERR || near < TOGGLE_MIN_PROXIMITY || !good(hue)) return mlib::Face::UNCLEAR;
+	if (hue <= RED_HUE_MAX || hue >= RED_HUE_MIN) return mlib::Face::RED;
+	if (hue >= BLUE_HUE_MIN && hue <= BLUE_HUE_MAX) return mlib::Face::BLUE;
+	if (hue >= YELLOW_HUE_MIN && hue <= YELLOW_HUE_MAX) return mlib::Face::YELLOW;
+	return mlib::Face::UNCLEAR;
 }
 
-bool toggleIsOurs(Side side) { return toggleColor(side) == (isRed ? ToggleColor::RED : ToggleColor::BLUE); }
+bool atOurToggle() {
+	if (toggleFace(opticalLeft) == mlib::Face::UNCLEAR || toggleFace(opticalRight) == mlib::Face::UNCLEAR) return false;
+	// red's station wall is on the left (x = -WALL), blue's on the right
+	float x = (field::WALL - ROBOT_HALF_LENGTH) * (isRed ? -1 : 1);
+	chassis.setPose(x, 0, isRed ? 270 : 90);
+	// a side sensor gives y. The robot can only be this far from the middle and still have its front on the toggle
+	wallResetBlend(1.0f, TOGGLE_HALF_BAR_IN + ROBOT_HALF_WIDTH);
+	known = true;
+	return true;
+}
+
+mlib::Wall toggleHere() {
+	if (!known) return mlib::Wall::NONE;
+	lemlib::Pose p = chassis.getPose();
+	return mlib::toggleWall({p.x, p.y, p.theta}, field::WALL, ROBOT_HALF_LENGTH, TOGGLE_HALF_BAR_IN, TOGGLE_REACH_IN, TOGGLE_SPARE_IN);
+}
+
+mlib::ToggleMove toggleAdvice() {
+	mlib::Face left = toggleFace(opticalLeft);
+	if (left != toggleFace(opticalRight)) return mlib::ToggleMove::NOTHING;
+	return mlib::toggleMove(toggleHere(), left, isRed);
+}
+
+void toggleStart() {
+	toggleJob.FACE_DEG = TOGGLE_FACE_DEG;
+	toggleJob.start(isRed);
+}
+
+bool toggleStep() {
+	mlib::ToggleJob::Power p = toggleJob.update(toggleHere(), toggleFace(opticalLeft), toggleFace(opticalRight),
+	                                            intakeMotor.get_position(), robotAhead(), 10);
+	intake(p.turner * TOGGLE_INTAKE_POWER);
+	chassis.tank(p.drive, p.drive, true);
+	return toggleJob.busy();
+}
+
+void toggleStop() {
+	if (!toggleJob.busy()) return;
+	toggleJob.stop();
+	intake(0);
+	chassis.tank(0, 0, true);
+}
+
+const char* toggleHow() {
+	using J = mlib::ToggleJob;
+	switch (toggleJob.how()) { // at most 19 letters, for the controller
+		case J::OURS: return "TOGGLE OURS";
+		case J::NO_PLACE: return known ? "NOT AT A TOGGLE?" : "WHERE AM I? HOLD A";
+		case J::CANT_READ: return "TOGGLE NOT CLEAR";
+		case J::NEEDS_PULL: return "NEEDS A PULL";
+		case J::NOT_MEASURED: return "MEASURE FACE_DEG";
+		case J::NOT_TURNED: return "DIDN'T TURN";
+		case J::BUSY: return "TOGGLE...";
+		default: return "TOGGLE STOPPED";
+	}
+}
+
+bool toggleSet(int most) {
+	std::uint32_t start = pros::millis();
+	toggleStart();
+	while (toggleStep()) {
+		if (pros::millis() - start >= static_cast<std::uint32_t>(most)) toggleStop();
+		pros::delay(10);
+	}
+	toggleStop();
+	return toggleJob.how() == mlib::ToggleJob::OURS;
+}
 
 // ============================================================================
 // Wall resets
@@ -673,12 +743,13 @@ void robotStart() {
 	cascadeRot.reset_position(); // the lift starts all the way down
 	clawMotor.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
 	fourBarMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+	intakeMotor.set_encoder_units(pros::E_MOTOR_ENCODER_DEGREES); // counts the toggle faces
 	fourBarMotor.set_encoder_units(pros::E_MOTOR_ENCODER_DEGREES);
 	fourBarMotor.set_current_limit(FOUR_BAR_MA);
 	fourBarMotor.tare_position(); // it starts on its hard stop
-	for (pros::Optical* o : {&optical1, &optical2, &intakeOptical}) o->set_led_pwm(100);
-	optical1.set_integration_time(20); // fast, so the auto stops at a toggle right when it turns our color
-	optical2.set_integration_time(20);
+	for (pros::Optical* o : {&opticalLeft, &opticalRight, &intakeOptical}) o->set_led_pwm(100);
+	opticalLeft.set_integration_time(20);
+	opticalRight.set_integration_time(20);
 	intakeOptical.set_integration_time(10); // fast, pieces go past quickly
 	pros::Task cascadeLoop(cascadeTask, "cascade");
 	pros::Task stackLoop(stackTask, "stack reader");

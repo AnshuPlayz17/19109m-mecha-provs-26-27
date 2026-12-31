@@ -78,6 +78,7 @@ void sortTask() {
 			bool wasHome = sort.home();
 			mlib::SortMotor m = sort.update(end, seat, intakeMotor.get_actual_velocity(), LOOP_MS);
 			drive(m);
+			intakePop(sort.popUp());
 			jammed = sort.clearingJam();
 			flipping = m.value < 0 || jammed;
 			pulling = m.value > 0;
@@ -88,6 +89,7 @@ void sortTask() {
 		} else if (was) { // let go: off once, then hands off the motor (the toggle and the autos use it too)
 			sort.release();
 			drive({});
+			intakePop(false);
 			running = flipping = pulling = jammed = false;
 		}
 		was = now;

@@ -228,8 +228,8 @@ void measureTest() {
 //   'W' back onto a wall stack and grab (top cup + pin)   'G' back onto a floor stack and grab
 //   'I' drive forward into a stack with the intake, hand it to the claw
 //   'L' back into the loader and load    'M' move and stop    'C' drive through without stopping
-//   'H' stop and run the intake until the toggle has flipped
-//   'K' drive through while the intake runs (flips the bottom toggle)    'P' stop: parked
+//   'H' stop and set the toggle to our color (toggleSet)
+//   'K' drive through (it used to flip the toggle on the way; now toggles are only set standing still)    'P' stop: parked
 // Position resets: live wall resets the whole time, a wall reset at the loader, and a reset from
 // the goal / stack after every score and pickup (it's at a known spot then).
 // ============================================================================
@@ -409,7 +409,6 @@ void runRoute(const Step* steps, int count, int speed = SKILLS_SPEED, int settle
 	clearResetStats();
 	liveResets(true);
 	clawClose(false); // the preload starts in the claw
-	if (steps[0].act != 'H') pros::Task([] { toggleHit(); }, "toggle start"); // the wall toggle, right beside the start
 	for (int i = 0; i < count; i++) {
 		const Step& s = steps[i];
 		// get the cascade, claw and intake ready while driving
@@ -426,8 +425,6 @@ void runRoute(const Step* steps, int count, int speed = SKILLS_SPEED, int settle
 			clawOpen(false);
 			cascadeTo(0);
 			intake(127);
-		} else if (s.act == 'K') {
-			pros::Task([] { toggleHit(); }, "toggle pass");
 		}
 		lemlib::Pose p = chassis.getPose();
 		float dist = std::hypot(mx(s.x) - p.x, my(s.y) - p.y);
@@ -448,7 +445,7 @@ void runRoute(const Step* steps, int count, int speed = SKILLS_SPEED, int settle
 			                    .earlyExitRange = through ? 4.0f : 0.0f});
 			waitMove();
 		}
-		if (s.act == 'H') toggleHit();
+		if (s.act == 'H') toggleSet(1500);
 		// do the action, then reset the position from what it's touching
 		if (s.act == 'S' || s.act == 'T') {
 			if (!held) continue; // nothing in the claw: don't waste time lowering it
@@ -480,42 +477,6 @@ void runRoute(const Step* steps, int count, int speed = SKILLS_SPEED, int settle
 	ResetStats r = resetStats();
 	ui::report("on goals: Goal 2 %d, Goal 3 %d, tall %d, shorts %d + %d", onGoal[0], onGoal[1], onGoal[2], onGoal[3], onGoal[4]);
 	ui::report("resets: wall %d, goal/stack %d, live %d, biggest %.1f in", r.wall, r.point, r.live, r.biggest);
-}
-
-/** How far the front of the robot is from the left (or bottom) toggle, red side; 99 if its middle isn't pointing at it. */
-float toggleGap(bool leftToggle) {
-	lemlib::Pose p = chassis.getPose();
-	return mlib::gapToBar({mx(p.x), my(p.y), mh(p.theta)}, leftToggle ? 270 : 180, field::WALL, ROBOT_HALF_LENGTH, TOGGLE_HALF_BAR_IN);
-}
-
-std::atomic<bool> toggleDone {false}; // the opticals saw our color on the toggle
-std::atomic<int> toggleRun {0}; // counts up to end the toggle task that's running
-
-/** Whether the toggle in front shows our color: at least one optical sees it and neither sees the other alliance's. */
-bool toggleShowsOurs() {
-	ToggleColor theirs = isRed ? ToggleColor::BLUE : ToggleColor::RED;
-	return (toggleIsOurs(Side::ONE) || toggleIsOurs(Side::TWO)) && toggleColor(Side::ONE) != theirs && toggleColor(Side::TWO) != theirs;
-}
-
-/** Flips a toggle in the background: runs the intake while the robot's front is at it (within TOGGLE_REACH_IN)
- * until the opticals see our color on it for TOGGLE_SEEN_MS. Only looks while at the toggle, so nothing else
- * in our color can end it early. */
-void toggleBeside(bool leftToggle) {
-	int run = ++toggleRun;
-	toggleDone = false;
-	pros::Task([run, leftToggle] {
-		mlib::Steady seen(TOGGLE_SEEN_MS);
-		while (!seen.done() && run == toggleRun) {
-			bool near = toggleGap(leftToggle) <= TOGGLE_REACH_IN;
-			intake(near ? TOGGLE_INTAKE_POWER : 0);
-			seen.step(near && toggleShowsOurs(), 10);
-			pros::delay(10);
-		}
-		if (run == toggleRun) {
-			toggleDone = true;
-			intake(0);
-		}
-	}, "toggle");
 }
 
 /** Waits until the robot is within `within` inches of (x, y), or it is pushing against something right
@@ -584,11 +545,6 @@ void runFast(const Step* steps, int count, int speed) {
 	clearResetStats();
 	liveResets(true);
 	clawClose(false); // the preload
-	// the intake starts on its own as soon as the front is at the next toggle
-	auto nextToggle = [&](int from) {
-		for (int i = from; i < count; i++) if (steps[i].act == 'H') return toggleBeside(steps[i].x < steps[i].y);
-	};
-	nextToggle(0);
 	for (int i = 0; i < count; i++) blackbox::plan(i, steps[i].act, steps[i].x, steps[i].y, steps[i].heading, steps[i].planned);
 	for (int i = 0; i < count; i++) {
 		const Step& s = steps[i];
@@ -655,27 +611,16 @@ void runFast(const Step* steps, int count, int speed) {
 			if (held) pointReset(mx(s.tx), my(s.ty), s.reach);
 			else ui::report("step %d: grab missed", i);
 		} else if (s.act == 'H') {
-			std::uint32_t t = pros::millis();
-			chassis.tank(25, 25); // keep a light push into the toggle
-			// needed: until the opticals see our color. If they never do, it gives up in time to still finish the
-			// rest (the spare time is shared between the toggles that are left)
+			// only as long as everything after it still fits (the spare time is shared between the toggles that are left)
 			int toggles = 0;
 			for (int k = i; k < count; k++) toggles += steps[k].act == 'H';
-			float wait = mlib::longestWait(seconds(), end - s.planned, AUTO_LATEST_S, toggles, TOGGLE_MIN_WAIT_S);
-			std::uint32_t most = static_cast<std::uint32_t>(wait * 1000);
-			while (!toggleDone && pros::millis() - t < most) pros::delay(10);
-			chassis.tank(0, 0);
-			const char* which = s.x < s.y ? "left" : "bottom";
-			if (toggleDone) ui::report("%s toggle ours at %.2f s", which, seconds());
-			else ui::report("%s toggle: color NOT seen in %.1f s, hue %.0f / %.0f, near %d / %d", which, most / 1000.0, toggleHue(Side::ONE),
-			                toggleHue(Side::TWO), static_cast<int>(optical1.get_proximity()), static_cast<int>(optical2.get_proximity()));
-			nextToggle(i + 1);
+			toggleSet(static_cast<int>(1000 * mlib::longestWait(seconds(), end - s.planned, AUTO_LATEST_S, toggles, TOGGLE_MIN_WAIT_S)));
+			ui::report("%s toggle: %s", s.x < s.y ? "left" : "bottom", toggleHow());
 		}
 		if (score && timesLen < static_cast<int>(sizeof times) - 8) timesLen += std::snprintf(times + timesLen, sizeof times - timesLen, " %.1f", (pros::millis() - start) / 1000.0);
 		blackbox::finished(i);
 	}
 	blackbox::onStep(-1);
-	toggleRun++; // end the toggle task
 	intake(0);
 	liveResets(false);
 	ui::report("pieces on at%s s", times);
@@ -814,8 +759,6 @@ void runPlanned(const PlannedRun& run) {
 			if (intakes) intake(127);
 		} else if (s.act == 'M') {
 			cascadeTo(0);
-		} else if (s.act == 'H') {
-			toggleBeside(s.x < s.y);
 		}
 		if (i > 0) stopped = !driveLeg(steps[i - 1], s, i, run, [&](float toGo) {
 			finishLoading();
@@ -860,22 +803,15 @@ void runPlanned(const PlannedRun& run) {
 			if (s.act == 'L') wallReset(); // standing still and square to the walls
 			else if (held) pointReset(mx(s.tx), my(s.ty), s.reach);
 		} else if (s.act == 'H') {
-			chassis.tank(25, 25, true); // a light push into the toggle
-			// needed: until the opticals see our color. If they never do, it gives up in time to still finish the rest
+			// only as long as everything after it still fits
 			int toggles = 0;
 			for (int k = i; k < run.must; k++) toggles += steps[k].act == 'H';
 			int most = std::min(SKILLS_TOGGLE_MAX_MS, static_cast<int>(1000 * mlib::longestWait(seconds(), steps[run.must - 1].planned - s.planned, latest, std::max(1, toggles), TOGGLE_MIN_WAIT_S)));
-			while (!toggleDone && !waited(most)) pros::delay(10);
-			chassis.tank(0, 0, true);
-			if (!toggleDone) ui::report("%s toggle: color NOT seen", s.x < s.y ? "left" : "bottom");
-			toggleRun++; // the toggle task stops, the intake is free again
-			pros::delay(15);
-			intake(0);
+			if (!toggleSet(most)) ui::report("%s toggle: %s", s.x < s.y ? "left" : "bottom", toggleHow());
 		}
 		blackbox::finished(i);
 	}
 	blackbox::onStep(-1);
-	toggleRun++;
 	intake(0);
 	chassis.tank(0, 0, true);
 	liveResets(false);
@@ -911,5 +847,7 @@ const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 void runSelectedAuto() {
 	const AutoEntry& a = AUTOS[selectedAuto];
 	chassis.setPose(mx(a.startX), my(a.startY), mh(a.startHeading));
+	// the driver's toggle button needs to know where the robot is, so only trust a real start spot
+	placeKnown(ROUTES_FIT_ROBOT && (a.startX != 0 || a.startY != 0));
 	a.run();
 }

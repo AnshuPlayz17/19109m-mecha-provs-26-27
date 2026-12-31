@@ -15,3 +15,4 @@
 #include "sensors.hpp"
 #include "stackreader.hpp"
 #include "timing.hpp"
+#include "toggle.hpp"

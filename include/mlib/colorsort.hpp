@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 // The color sort: flips a pin or cup until the end we want goes in first, then stops it when it's home.
 // No PROS in here: one reading in, what the motor should do out. The robot side is src/colorsort.cpp.
 //
@@ -30,6 +31,7 @@ struct SortNumbers {
 		int GONE_MS = 30;                            // nothing for this long = it has gone past
 		int PIN_KICK_MIN_MS = 240, PIN_KICK_CLEAR_MS = 90, PIN_KICK_MAX_MS = 400;
 		int CUP_KICK_MIN_MS = 80, CUP_KICK_CLEAR_MS = 200, CUP_KICK_MAX_MS = 900;
+		int CUP_POP_MS = 250;                        // the intake pops up this long when a cup gets flipped
 		int MAX_KICKS = 8;                           // on one piece, then it goes in as it is
 		int CREEP_MAX_MS = 1500;                     // creeping without the seat switch: stop anyway
 		int CUP_HOME_MS = 700;                       // a cup keeps going this long after it has gone past
@@ -83,17 +85,19 @@ class ColorSort {
 			wantPin = yellowFirst ? End::YELLOW : End::ALLIANCE;
 			wantCup = clearFirst ? End::CLEAR : End::DARK;
 			firstEnd = secondEnd = seen = End::NOTHING;
-			kickCount = seenMs = turning = backMs = 0;
+			kickCount = seenMs = turning = backMs = popMs = 0;
 			go(State::WAITING);
 		}
 		/** The button was let go: motor off. A piece that is home stays home. */
 		void release() {
 			if (now != State::HOME) now = State::OFF;
+			popMs = 0;
 		}
 
 		/** One reading, every `ms`. `seat`: the seat switch is pressed. `rpm`: the motor's real speed (+ = in). */
 		SortMotor update(End end, bool seat, double rpm, int ms) {
 			if (now == State::OFF || now == State::HOME) return {};
+			popMs = std::max(0, popMs - ms);
 			if (backMs > 0) { // clearing a jam: the state waits
 				backMs -= ms;
 				if (backMs > 0) return power(-jamWay);
@@ -114,6 +118,7 @@ class ColorSort {
 					go(State::PASS);
 				} else {
 					kickCount++;
+					if (!pin) popMs = n.CUP_POP_MS;
 					go(State::KICK);
 				}
 			} else if (now == State::KICK) {
@@ -144,6 +149,8 @@ class ColorSort {
 		bool home() const { return now == State::HOME; }
 		int kicks() const { return kickCount; }
 		bool isPin() const { return pin; }
+		/** The intake should be popped up right now (a cup is being flipped). */
+		bool popUp() const { return popMs > 0; }
 		bool clearingJam() const { return backMs > 0; }
 		/** The ends of the piece that is going in (first = top). second() is NOTHING if it was never seen. */
 		End first() const { return firstEnd; }
@@ -175,7 +182,7 @@ class ColorSort {
 		int seenMs = 0, timer = 0, kickCount = 0;
 		bool pin = true, creeping = false, cupPast = false;
 		int turning = 0, turnMs = 0, slowMs = 0; // which way the motor is told to turn, for how long
-		int backMs = 0, jamWay = 0;
+		int backMs = 0, popMs = 0, jamWay = 0;
 };
 
 } // namespace mlib

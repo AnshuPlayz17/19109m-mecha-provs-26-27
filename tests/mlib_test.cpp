@@ -503,7 +503,93 @@ static void mechanism() {
 	}
 }
 
+static void toggles() {
+	const Wall walls[4] = {Wall::RED_STATION, Wall::AUDIENCE, Wall::BLUE_STATION, Wall::FAR};
+	const auto L = ToggleMove::LEAVE, T = ToggleMove::TURN, P = ToggleMove::PULL;
+	// the team's table, word for word: {yellow, red, blue}
+	const ToggleMove table[2][2][3] = {{{P, L, T}, {T, P, L}}, {{T, L, P}, {P, T, L}}}; // [red walls, blue walls][we're red, blue]
+	const Face faces[3] = {Face::YELLOW, Face::RED, Face::BLUE};
+	bool same = true;
+	for (int w = 0; w < 4; w++) for (int us = 0; us < 2; us++) for (int f = 0; f < 3; f++) same &= toggleMove(walls[w], faces[f], us == 0) == table[w / 2][us][f];
+	check("toggle: all 24 cases of the team's table", same);
+	check("toggle: no wall or no clear color = do nothing", toggleMove(Wall::NONE, Face::RED, true) == ToggleMove::NOTHING && toggleMove(Wall::FAR, Face::UNCLEAR, true) == ToggleMove::NOTHING);
+	{ // the table fits a real 3-sided toggle: every wall has one fixed order of colors, and both moves end on our color
+		bool ok = true;
+		for (int w = 0; w < 4; w++) for (int us = 0; us < 2; us++) for (int f = 0; f < 3; f++) {
+			// lower face under yellow, red, blue: red walls blue, yellow, red; blue walls red, blue, yellow
+			const int below[2][3] = {{2, 0, 1}, {1, 2, 0}};
+			int lower = below[w / 2][f], hidden = 3 - f - lower;
+			ToggleMove m = toggleMove(walls[w], faces[f], us == 0);
+			int end = m == T ? lower : m == P ? hidden : f;
+			ok &= faces[end] == (us == 0 ? Face::RED : Face::BLUE);
+		}
+		check("toggle: one move always ends on our color", ok);
+	}
+	auto at = [](float x, float y, float h) { return toggleWall({x, y, h}, 71.4f, 7.25f, 13, 3.5f, 6); };
+	check("toggle: finds all 4 walls", at(-63.5f, -9, 270) == Wall::RED_STATION && at(0, -63.8f, 180) == Wall::AUDIENCE && at(63.5f, 9, 90) == Wall::BLUE_STATION && at(0, 63.8f, 0) == Wall::FAR);
+	check("toggle: heading 630 or -90 is still the red wall", at(-63.5f, 0, 630) == Wall::RED_STATION && at(-63.5f, 0, -90) == Wall::RED_STATION);
+	{
+		std::mt19937 rng(7);
+		std::uniform_real_distribution<float> off(-5, 5), turned(-10, 10);
+		bool ok = true;
+		for (int i = 0; i < 100000; i++) ok &= at(-64 + off(rng), off(rng), 270 + turned(rng)) == Wall::RED_STATION;
+		check("toggle: position 5 in off and 10 deg turned: still the right wall (100,000 tries)", ok);
+	}
+	check("toggle: not at one: middle of the field, or facing away", at(0, 0, 270) == Wall::NONE && at(-63.5f, 0, 90) == Wall::NONE && at(-63.5f, -50, 270) == Wall::NONE);
+	// a pretend toggle: turning brings the next face up every 200 motor degrees
+	struct Try { ToggleJob::Result how; int faces, ms; double ahead; };
+	auto play = [](Wall wall, int face, bool red, double faceDeg, bool works, bool agree, int stopAt = -1) {
+		const Face order[2][3] = {{Face::YELLOW, Face::BLUE, Face::RED}, {Face::YELLOW, Face::RED, Face::BLUE}};
+		const Face* o = order[wall == Wall::RED_STATION || wall == Wall::AUDIENCE ? 0 : 1];
+		ToggleJob j;
+		j.FACE_DEG = faceDeg;
+		j.start(red);
+		double deg = 0, ahead = 0, turned = 0;
+		int ms = 0;
+		while (j.busy() && ms < 10000) {
+			double part = std::fmod(turned / 200, 1);
+			Face now = part > 0.1 && part < 0.9 ? Face::UNCLEAR : o[(face + static_cast<int>(std::lround(turned / 200))) % 3];
+			ToggleJob::Power p = j.update(wall, now, agree ? now : Face::UNCLEAR, deg, ahead, 10);
+			deg += p.turner * 20, turned += works ? p.turner * 20 : 0;
+			if (p.drive < 0 || ahead < 0) ahead += p.drive * 0.002;
+			if ((ms += 10) == stopAt) j.stop();
+		}
+		return Try {j.how(), static_cast<int>(std::lround(turned / 200)), ms, ahead};
+	};
+	Try t = play(Wall::RED_STATION, 1, true, 200, true, true);
+	check("toggle: blue at our wall: one face, back off, read again, ours", t.how == ToggleJob::OURS && t.faces == 1 && t.ahead < -1.4 && t.ms < 1500);
+	t = play(Wall::BLUE_STATION, 0, true, 200, true, true);
+	check("toggle: yellow at the blue wall: the same", t.how == ToggleJob::OURS && t.faces == 1);
+	t = play(Wall::RED_STATION, 2, true, 200, true, true);
+	check("toggle: already ours: never moves", t.how == ToggleJob::OURS && t.faces == 0 && t.ahead == 0);
+	t = play(Wall::RED_STATION, 0, true, 200, true, true);
+	check("toggle: needs a pull: says so and never turns it", t.how == ToggleJob::NEEDS_PULL && t.faces == 0 && t.ahead == 0);
+	t = play(Wall::RED_STATION, 1, true, 200, true, false);
+	check("toggle: the opticals disagree: does nothing", t.how == ToggleJob::CANT_READ && t.faces == 0 && t.ahead == 0);
+	t = play(Wall::RED_STATION, 1, true, 200, false, true);
+	check("toggle: it doesn't turn: tries twice, then gives up", t.how == ToggleJob::NOT_TURNED && t.ms < 5000);
+	t = play(Wall::RED_STATION, 1, true, 0, true, true);
+	check("toggle: FACE_DEG not measured: never turns", t.how == ToggleJob::NOT_MEASURED && t.faces == 0);
+	t = play(Wall::RED_STATION, 1, true, 200, true, true, 150);
+	check("toggle: the driver can stop it", t.how == ToggleJob::STOPPED && t.ms == 150);
+	{ // the intake pops up while a cup gets flipped, not for a pin
+		ColorSort s;
+		s.press();
+		int cup = 0, pin = 0;
+		for (int i = 0; i < 100; i++) s.update(i < 5 ? End::DARK : End::NOTHING, false, 600, 10), cup += s.popUp() * 10;
+		s.press();
+		for (int i = 0; i < 100; i++) s.update(i < 5 ? End::ALLIANCE : End::NOTHING, false, 600, 10), pin += s.popUp() * 10;
+		check("color sort: a cup's flip pops the intake up for 0.25 s, a pin's doesn't", cup == 250 && pin == 0);
+		s.press();
+		for (int i = 0; i < 5; i++) s.update(End::DARK, false, 600, 10);
+		bool was = s.popUp();
+		s.release();
+		check("color sort: letting go brings it down", was && !s.popUp());
+	}
+}
+
 int main() {
+	toggles();
 	mechanism();
 	colorSort();
 	nudge(), identify();

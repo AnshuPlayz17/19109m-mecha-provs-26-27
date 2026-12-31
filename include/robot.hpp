@@ -39,7 +39,7 @@ extern pros::Motor intakeMotor, clawMotor, fourBarMotor;
 extern DualImu imu;
 extern pros::Rotation verticalEnc, horizontalEnc, cascadeRot;
 extern pros::Distance distLeft, distRight, clawDist;
-extern pros::Optical optical1, optical2, intakeOptical;
+extern pros::Optical opticalLeft, opticalRight, intakeOptical;
 extern lemlib::Chassis chassis;
 extern pros::Controller controller;
 
@@ -87,9 +87,17 @@ bool liftIsUp();
 // ---- intake ----
 /** Spins the intake (-127..127, + = in). */
 void intake(int power);
-/** The front wedge (does nothing until WEDGE_PISTON is set). */
+/** The front wedge (2 pistons, 1 solenoid). */
 void wedgeOut(bool out);
 bool wedgeIsOut();
+/** Tilts the claw: false = it reaches down, true = the piece stands up. */
+void armFlip(bool out);
+bool armFlipped();
+/** Lifts the intake. */
+void intakeUp(bool up);
+bool intakeIsUp();
+/** Color sort only: pops it up for a moment while a cup flips, then it goes back to where the driver had it. */
+void intakePop(bool up);
 
 // ---- claw (a motor; the ratchet holds) ----
 // Stacks on the field: open wide, back onto it, clawClose. Stacks on the wall and the loader: clawClose first (narrow, the
@@ -123,17 +131,34 @@ bool loadFromBack();
  * nothing came in time. */
 bool loadFromIntake(int timeout = 3000);
 
-// ---- toggle arm (driven by the intake) ----
-/** Flips a toggle: runs the intake at TOGGLE_INTAKE_POWER for TOGGLE_INTAKE_MS, then stops it.
- * Waits until done, so the robot can keep driving if this runs in its own task. Does nothing
- * until TOGGLE_INTAKE_MS is measured. */
-void toggleHit();
-/** The toggle puller (does nothing until TOGGLE_PULLER_PISTON is set). */
-void togglePuller(bool down);
-bool togglePullerDown();
+// ---- where are we? ----
+/** Whether the position is real: an auto started from its start spot, or the driver set it (atOurToggle). */
+bool placeKnown();
+void placeKnown(bool known);
+/** The driver says: "the front is straight on the toggle on OUR station wall". Sets the position and heading from that.
+ * Returns false (and changes nothing) if the two opticals don't both see a toggle. */
+bool atOurToggle();
+
+// ---- toggles ----
+/** What each toggle optical sees: the upper face. UNCLEAR if nothing is close or the color isn't clear. */
+mlib::Face toggleFace(pros::Optical& sensor);
+/** The toggle the front is at (NONE if the position isn't known). */
+mlib::Wall toggleHere();
+/** What the table says to do with it right now (NOTHING if the opticals disagree). */
+mlib::ToggleMove toggleAdvice();
+/** Sets the toggle in front to our color, one face at a time. Driver control: start it, then call step every 10 ms while
+ * it returns true (it drives a little by itself). */
+void toggleStart();
+bool toggleStep();
+void toggleStop();
+/** How the last one went, a few words for the screens. */
+const char* toggleHow();
+/** Autos: the whole thing, for at most `most` ms. True = it's ours. */
+bool toggleSet(int most);
 
 // ---- 4-bar ----
-/** To one end (false = where it starts) or the other. Works while the lift moves. */
+/** Everything is on the back. false = low, tucked in (0 deg, where it starts; picks up near here), true = up and out the back to score.
+ * Works while the lift moves. */
 void fourBar(bool over);
 bool fourBarOver();
 /** Its angle, degrees from where it started. */
@@ -143,17 +168,6 @@ double fourBarDegrees();
 enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, INTAKE_JAM, FOUR_BAR_STUCK };
 /** The newest one since the last call (driver control buzzes the controller with it). */
 Trouble takeTrouble();
-
-// ---- toggle optical ----
-enum class ToggleColor { NONE, RED, BLUE };
-/** Which toggle optical (both face the front). */
-enum class Side { ONE, TWO };
-/** The color a toggle optical sees (NONE if nothing is close or the color isn't clear). */
-ToggleColor toggleColor(Side side);
-/** Whether the toggle in front of that sensor shows our alliance's color. */
-bool toggleIsOurs(Side side);
-/** The hue that sensor reads (check screen). */
-double toggleHue(Side side);
 
 // ---- wall resets ----
 /** Which walls a reset used (for the report). */
