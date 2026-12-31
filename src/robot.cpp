@@ -444,7 +444,7 @@ void clawTask() {
 		// with the 4-bar high, or lying down, it only opens a little; stood up at the low stop it opens the rest
 		double bar = fourBarDegrees();
 		bool high = bar > FOUR_BAR_SPIN_FROM;
-		bool wide = !high && bar >= FOUR_BAR_LOW_MIN_DEG - 0.5 && armTilt.out() && !armTilt.moving(STAND_MS); // room for all of it
+		bool wide = !high && bar >= FOUR_BAR_LOW_MIN_DEG && armTilt.out() && !armTilt.moving(STAND_MS); // room for all of it
 		claw.OPEN_MS = high ? CLAW_OPEN_HIGH_MS : wide ? CLAW_OPEN_MS : bar < CLAW_ROOM_DEG || armTilt.moving(STAND_MS) ? CLAW_OPEN_IN_MS : CLAW_OPEN_LYING_MS;
 		if (!wide && !clawIsClosed && !claw.wide()) partOpen = true;
 		if (clawIsClosed) partOpen = false;
