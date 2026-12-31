@@ -48,10 +48,12 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 - Used in: `stackTask` in `src/robot.cpp`.
 
 ### `colorsort.hpp`: which way up?
-- **`ColorSort`**: hold one button and it flips a pin or cup until the end you want goes in first, then stops it when it's home.
-  WAITING (what's in front?) -> KICK (wrong end: run backwards, it flips) -> PASS (right end: take it in) -> HOME.
-- **`readEnd`**: what the optical sees: yellow, red or blue, the clear or the dark half of a cup, or nothing.
-- **`SortNumbers`**: every time, speed and color, and the order to tune them in. All starting values.
+- **`ColorSort`**: hold one button and it flips a pin or cup until the end you want goes in first, then stops it when it's in.
+  FEED -> READ (5 equal readings) -> FLIP (wrong end: motor backward) or TAKE_IN (right end) -> HOLD. STUCK if it doesn't work.
+- A flip ends when the RIGHT color shows, not when the optical goes blank: it's blank in the middle of every flip.
+- While the motor is still turning round, readings don't count: that is the piece rolling on, not the flip.
+- **`readEnd`**: what the optical sees: yellow, red, blue, the clear or the solid half of a cup, unclear, or nothing.
+- **`SortNumbers`**: every time, speed and color. The robot's are in `include/config.hpp` (`SORT`).
 - Used in: `src/colorsort.cpp`, which reads the sensors and turns the motor.
 
 ### `mechanism.hpp`: move it without breaking or dropping anything
@@ -64,7 +66,7 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 ### `toggle.hpp`: turn it or pull it?
 - **`toggleWall`**: which of the 4 walls' toggles the front is at. The position may be some inches off: it only has to pick the right wall.
 - **`toggleMove`**: the team's table. The wall and the upper face's color say turn, pull or leave it.
-- **`ToggleJob`**: reads it, moves ONE face (turn: turners, then back off; pull: lift to the puller, back up once, fold it), reads again. Never moves twice without a new reading. Does nothing if the two opticals disagree.
+- **`ToggleJob`**: reads it, moves ONE face (turn: turners until the opticals see our color, then back off; pull: puller down, back up once, fold it), reads again. Never moves twice without a new reading. Does nothing if the two opticals disagree.
 - **`ToggleWatch`**: starts it by itself in driver control when the robot stands at a toggle that needs a move.
 - Used in: `src/robot.cpp` (driver control and autos), the screens.
 

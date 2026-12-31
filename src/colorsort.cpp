@@ -1,4 +1,5 @@
 #include "colorsort.hpp"
+#include "autos.hpp"
 #include "blackbox.hpp"
 #include "config.hpp"
 #include "main.h"
@@ -8,13 +9,10 @@
 #include <atomic>
 #include <cstdio>
 
-// ============================================================================
-// Ports are in include/config.hpp (INTAKE_MOTOR, INTAKE_OPTICAL, SEAT_SWITCH), the times, speeds and
-// colors at the top of include/mlib/colorsort.hpp. The motor and the optical are set up in robotStart().
-// ============================================================================
 constexpr int LOOP_MS = 10;
-constexpr int PRINT_MS = 100;     // the printout for tuning (pros terminal)
+constexpr int PRINT_MS = 100;       // the readings, for calibrating the optical (pros terminal), while the sort is off
 constexpr int BUTTON_LOST_MS = 100; // no sort_button() for this long = let go (the field stopped driver control)
+constexpr int AGAIN_MS = 1500;      // "too many pieces", but pressed again within this: the driver knows better
 
 using mlib::ColorSort;
 using mlib::End;
@@ -22,86 +20,90 @@ using mlib::End;
 namespace {
 pros::adi::DigitalIn seatSwitch(cfg::SEAT_SWITCH);
 
-std::atomic<bool> held {false}, yellowFirst {true}, clearFirst {true}, home {false}, running {false}, flipping {false}, pulling {false}, jammed {false};
+std::atomic<bool> held {false}, pinYellow {true}, running {false}, stuck {false};
 std::atomic<std::uint32_t> heldAt {0};
+std::atomic<ColorSort::Note> news {ColorSort::Note::NONE};
 
 const char* name(End e) {
-	switch (e) {
-		case End::YELLOW: return "YELLOW";
-		case End::ALLIANCE: return "ALLIANCE";
-		case End::CLEAR: return "CLEAR";
-		case End::DARK: return "DARK";
-		default: return "nothing";
-	}
+	const char* names[] = {"nothing", "unclear", "YELLOW", "RED", "BLUE", "CLEAR", "SOLID"};
+	return names[static_cast<int>(e)];
 }
 const char* name(ColorSort::State s) {
-	switch (s) {
-		case ColorSort::State::WAITING: return "WAITING";
-		case ColorSort::State::KICK: return "KICK";
-		case ColorSort::State::PASS: return "PASS";
-		case ColorSort::State::HOME: return "HOME";
-		default: return "off";
+	const char* names[] = {"IDLE", "FEED", "READ", "FLIP", "TAKE_IN", "HOLD", "STUCK"};
+	return names[static_cast<int>(s)];
+}
+
+Piece asPiece(End e) {
+	switch (e) {
+		case End::YELLOW: return Piece::YELLOW;
+		case End::RED: return Piece::RED;
+		case End::BLUE: return Piece::BLUE;
+		case End::CLEAR:
+		case End::SOLID: return Piece::CUP;
+		default: return Piece::NONE;
 	}
-}
-
-void drive(const mlib::SortMotor& m) {
-	if (m.kind == mlib::SortMotor::POWER) intakeMotor.move_voltage(m.value);
-	else if (m.kind == mlib::SortMotor::SPEED) intakeMotor.move_velocity(m.value);
-	else intake(0); // brakes
-}
-
-/** One end of the piece that just got home, for the stack on the brain screen. */
-Piece asPiece(End e, bool red) {
-	return e == End::YELLOW ? Piece::YELLOW : e == End::ALLIANCE ? (red ? Piece::RED : Piece::BLUE) : e == End::NOTHING ? Piece::NONE : Piece::CUP;
 }
 
 void sortTask() {
 	ColorSort sort;
-	bool was = false, red = true;
+	sort.n = cfg::SORT;
+	bool was = false, wasRunning = false;
 	int sincePrint = 0;
+	std::uint32_t tooManyAt = 0;
 	std::uint32_t wake = pros::millis();
 	while (true) {
 		mlib::OpticalReading r {intakeOptical.get_hue(), intakeOptical.get_saturation(), intakeOptical.get_brightness(),
 		                        static_cast<int>(intakeOptical.get_proximity())};
-		End end = mlib::readEnd(r, sort.n);
-		if (end == End::ALLIANCE) red = r.hue < sort.n.BLUE_MIN || r.hue > sort.n.BLUE_MAX;
-		bool seat = seatSwitch.get_value() == 1;
+		mlib::SortInput in;
+		in.end = mlib::readEnd(r, sort.n);
+		in.seat = piece_seated();
+		in.claw = clawHasPin();
+		in.clawWorks = cfg::CLAW_PIN_MM > 0;
+		in.rpm = intakeMotor.get_actual_velocity();
+		in.degrees = intakeMotor.get_position();
+		in.mA = intakeMotor.get_current_draw();
+		const ColorSort::State before = sort.state();
 
 		bool now = held && pros::millis() - heldAt < static_cast<std::uint32_t>(BUTTON_LOST_MS);
 		if (now && !was) {
-			sort.pinFirst(yellowFirst);
-			sort.cupFirst(clearFirst);
-			sort.press();
-			running = true;
-		}
-		if (now) {
-			bool wasHome = sort.home();
-			mlib::SortMotor m = sort.update(end, seat, intakeMotor.get_actual_velocity(), LOOP_MS);
-			drive(m);
-			intakePop(sort.popUp());
-			jammed = sort.clearingJam();
-			flipping = m.value < 0 || jammed;
-			pulling = m.value > 0;
-			if (sort.home() && !wasHome) {
-				stackAdd(asPiece(sort.first(), red));
-				if (sort.isPin()) stackAdd(asPiece(sort.second(), red));
-			}
-		} else if (was) { // let go: off once, then hands off the motor (the toggle and the autos use it too)
+			sort.pinFirst(!cfg::SORT_PINS ? End::NOTHING : pinYellow ? End::YELLOW : isRed ? End::RED : End::BLUE);
+			sort.cupFirst(!cfg::SORT_CUPS ? End::NOTHING : cfg::SORT_CUP_SOLID_TOP ? End::SOLID : End::CLEAR);
+			if (tooManyAt != 0 && pros::millis() - tooManyAt < static_cast<std::uint32_t>(AGAIN_MS)) stackForget();
+			bool pin = false, cup = false; // at most 1 of each on the robot (rule SG6)
+			StackReader stack = robotStack();
+			for (int i = 0; i < stack.count(); i++) (stack.part(i) == Piece::CUP ? cup : pin) = true;
+			sort.press(pin, cup);
+		} else if (!now && was) {
 			sort.release();
-			drive({});
-			intakePop(false);
-			running = flipping = pulling = jammed = false;
 		}
 		was = now;
-		home = sort.home();
 
-		// Not in a match, and not while an auto is being sent to the laptop.
-		if ((sincePrint += LOOP_MS) >= PRINT_MS) {
+		int mv = sort.update(in, LOOP_MS);
+		if (sort.running()) intakeVoltage(mv);
+		else if (wasRunning) intake(0); // off once, then hands off the motor (the toggles and the autos use it too)
+		running = wasRunning = sort.running();
+		stuck = sort.state() == ColorSort::State::STUCK;
+		intakePop(sort.raise());
+
+		ColorSort::Note note = sort.takeNote();
+		if (note == ColorSort::Note::HOME) {
+			stackAdd(asPiece(sort.first()));
+			if (sort.isPin()) stackAdd(asPiece(sort.second()));
+		}
+		if (note == ColorSort::Note::DROPPED) stackForget();
+		if (note == ColorSort::Note::TOO_MANY) tooManyAt = pros::millis();
+		if (note != ColorSort::Note::NONE) news = note;
+
+		// the log: every change of state, and the readings while it's off. Not in a match, and not while an auto is being sent
+		sincePrint += LOOP_MS;
+		bool changed = sort.state() != before;
+		if (changed || (!sort.running() && sincePrint >= PRINT_MS)) {
 			sincePrint = 0;
 			if (!pros::competition::is_connected() && !blackbox::sending())
-				std::printf("sort: h %.0f  s %.2f  b %.2f  p %d  (%s)  seat %d  -> %s  [%s%s, %d kicks]\n", r.hue, r.saturation,
-				            r.brightness, r.proximity, intakeHasStack() ? "piece" : "empty", seat, name(end),
-				            name(sort.state()), sort.clearingJam() ? " jam" : "", sort.kicks());
+				std::printf("sort %lu ms: %s%s%s  h %.0f  s %.2f  b %.2f  p %d = %s  D %d  claw %d  %.0f rpm  %d mA  %.0f C  flips %d\n",
+				            static_cast<unsigned long>(pros::millis()), changed ? name(before) : "", changed ? " -> " : "", name(sort.state()),
+				            r.hue, r.saturation, r.brightness, r.proximity, name(in.end), in.seat, in.claw, in.rpm, in.mA,
+				            intakeMotor.get_temperature(), sort.flips());
 		}
 		pros::Task::delay_until(&wake, LOOP_MS);
 	}
@@ -115,11 +117,19 @@ void sort_button(bool isHeld) {
 	heldAt = pros::millis();
 	held = isHeld;
 }
-void sort_pin_first(bool yellow) { yellowFirst = yellow; }
-void sort_cup_first(bool clear) { clearFirst = clear; }
-bool piece_home() { return home; }
+void sort_pin_yellow(bool yellow) { pinYellow = yellow; }
+bool sort_pin_yellow() { return pinYellow; }
 bool sort_running() { return running; }
-bool sort_flipping() { return flipping; }
-bool sort_pulling() { return pulling; }
-bool sort_jammed() { return jammed; }
+bool sorter_empty() { return !running && !stuck && !intakeHasStack() && !piece_seated(); }
 bool piece_seated() { return seatSwitch.get_value() == 1; }
+
+bool sort_news(const char*& words, const char*& buzz) {
+	switch (news.exchange(ColorSort::Note::NONE)) {
+		case ColorSort::Note::HOME: words = "PIECE IN", buzz = "."; return true;
+		case ColorSort::Note::AS_IT_IS: words = "PIN: WRONG COLORS", buzz = ".."; return true;
+		case ColorSort::Note::STUCK: words = "STUCK: BACK UP 9 IN", buzz = "..."; return true;
+		case ColorSort::Note::TOO_MANY: words = "MAX 1 PIN + 1 CUP", buzz = "---"; return true;
+		case ColorSort::Note::DROPPED: words = "PIECE DROPPED", buzz = "-."; return true;
+		default: return false;
+	}
+}

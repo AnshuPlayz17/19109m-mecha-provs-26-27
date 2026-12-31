@@ -87,11 +87,14 @@ pros::Distance distLeft(DIST_LEFT), distRight(DIST_RIGHT), clawDist(CLAW_DIST);
 pros::Optical opticalLeft(OPTICAL_LEFT), opticalRight(OPTICAL_RIGHT), intakeOptical(INTAKE_OPTICAL);
 
 namespace {
-/** A piston on a 3-wire port. All start in. */
+std::atomic<int> airUsed {0};
+/** A piston on a 3-wire port. All start in. Never fires one that is already there (that would waste air). */
 class Piston {
 	public:
 		explicit Piston(char port) : air(port, false) {}
 		void set(bool out) {
+			if (out == air.is_extended()) return;
+			airUsed++;
 			if (out) air.extend();
 			else air.retract();
 		}
@@ -99,9 +102,12 @@ class Piston {
 	private:
 		pros::adi::Pneumatics air;
 };
-Piston wedge(WEDGE_PISTON), armTilt(ARM_FLIP_PISTON), intakeRaise(INTAKE_RAISE_PISTON);
+Piston wedge(WEDGE_PISTON), armTilt(ARM_FLIP_PISTON), intakeRaise(INTAKE_RAISE_PISTON), puller(PULLER_PISTON);
 std::atomic<Trouble> trouble {Trouble::NONE};
 } // namespace
+
+int airMoves() { return airUsed; }
+void airMovesReset() { airUsed = 0; }
 
 Trouble takeTrouble() { return trouble.exchange(Trouble::NONE); }
 
@@ -114,7 +120,7 @@ pros::Controller controller(pros::E_CONTROLLER_MASTER);
 // LemLib
 // ============================================================================
 
-lemlib::Drivetrain drivetrain(&leftDrive, &rightDrive, TRACK_WIDTH, lemlib::Omniwheel::NEW_325, DRIVE_RPM,
+lemlib::Drivetrain drivetrain(&leftDrive, &rightDrive, TRACK_WIDTH, DRIVE_WHEEL, DRIVE_RPM,
                               HORIZONTAL_DRIFT);
 lemlib::TrackingWheel verticalWheel(&verticalEnc, TRACK_WHEEL_DIAMETER, VERTICAL_OFFSET);
 lemlib::TrackingWheel horizontalWheel(&horizontalEnc, TRACK_WHEEL_DIAMETER, HORIZONTAL_OFFSET);
@@ -312,10 +318,24 @@ namespace {
 std::atomic<int> intakePower {0}; // the last power sent, for the stack reader
 }
 
+namespace {
+std::atomic<bool> intakeLocked {true}; // from boot until the auto or driver control starts
+}
+void intakeLock(bool on) {
+	intakeLocked = on;
+	if (on) intakeMotor.brake();
+}
+
 void intake(int power) {
+	if (intakeLocked) power = 0;
 	intakePower = power;
 	if (power == 0) intakeMotor.brake();
 	else intakeMotor.move(power);
+}
+
+void intakeVoltage(int mV) {
+	if (mV == 0 || intakeLocked) intakeMotor.brake();
+	else intakeMotor.move_voltage(mV);
 }
 
 void wedgeOut(bool out) { wedge.set(out); }
@@ -354,6 +374,7 @@ void clawCommand(bool close) {
 
 void clawTask() {
 	mlib::MotorClaw claw;
+	claw.CLOSE_MS = CLAW_CLOSE_MS, claw.OPEN_MS = CLAW_OPEN_MS, claw.ROLL_MAX_MS = CLAW_ROLL_MAX_MS, claw.DROP_MS = CLAW_DROP_MS;
 	int done = clawWant;
 	int last = 0;
 	while (true) {
@@ -427,25 +448,20 @@ pros::Mutex stackLock;
 void stackTask() {
 	bool wasClosed = clawClosed();
 	mlib::IntakeWatch watch;
-	bool wasJammed = false;
 	while (true) {
 		Piece seen = intakePiece();
 		bool inIntake = intakeHasStack(), closed = clawClosed();
 		stackLock.take();
 		// while the color sort flips a piece the same ends go past again and again: it adds the piece itself once it's home
-		bool dropped = wasClosed && !closed && !inIntake;
+		bool dropped = wasClosed && !closed && !inIntake && !piece_seated();
 		stack.update(sort_running() ? Piece::NONE : seen, sort_running() ? 0 : intakePower.load(), inIntake || clawHasPin(), dropped, 10);
 		stackLock.give();
 		wasClosed = closed;
-		// a piece that went in and never arrived, or a jam (flipping a piece isn't losing it: the intake can't spit one out)
-		bool flipping = sort_flipping(), pulling = !flipping && (sort_pulling() || (!sort_running() && intakePower > 0));
-		auto alarm = watch.update(inIntake, piece_seated() || clawHasPin(), pulling, flipping, intakeMotor.get_current_draw(), 10);
-		// while the claw sensor isn't measured, a stack that went into the claw would look lost. Turning a toggle also takes
-		// current, so a jam only counts while the driver takes in a piece
+		// autos: a piece that went in and never arrived. The color sort notices its own (sort_news)
+		auto alarm = watch.update(inIntake, piece_seated() || clawHasPin(), !sort_running() && intakePower > 0, sort_running(),
+		                          intakeMotor.get_current_draw(), 10);
+		// while the claw sensor isn't measured, a stack that went into the claw would look lost
 		if (alarm == mlib::IntakeWatch::LOST && CLAW_PIN_MM > 0) trouble = Trouble::INTAKE_LOST;
-		bool jam = sort_jammed(); // the sort noticed it first (too slow)
-		if ((alarm == mlib::IntakeWatch::JAM && sort_running()) || (jam && !wasJammed)) trouble = Trouble::INTAKE_JAM;
-		wasJammed = jam;
 		pros::delay(10);
 	}
 }
@@ -454,6 +470,12 @@ void stackTask() {
 void stackAdd(Piece part) {
 	stackLock.take();
 	stack.add(part);
+	stackLock.give();
+}
+
+void stackForget() {
+	stackLock.take();
+	stack.clear();
 	stackLock.give();
 }
 
@@ -514,6 +536,7 @@ std::atomic<bool> fourBarIsOver {false};
 
 void fourBarTask() {
 	mlib::FourBar bar;
+	bar.STALL_MS = FOUR_BAR_STALL_MS;
 	int done = 0;
 	bool wasStuck = false;
 	while (true) {
@@ -533,11 +556,13 @@ void fourBarTask() {
 } // namespace
 
 void fourBar(bool over) {
+	if (puller.out()) return; // both out = longer than 24 in, illegal
 	int n = std::abs(fourBarWant.load()) + 1;
 	fourBarWant = over ? n : -n;
 	fourBarIsOver = over;
 }
 bool fourBarOver() { return fourBarIsOver; }
+bool fourBarIn() { return !fourBarIsOver && std::abs(fourBarDegrees()) <= FOUR_BAR_IN_DEG; } // motor unplugged = not in
 double fourBarDegrees() {
 	double deg = fourBarMotor.get_position();
 	return good(deg) ? deg / FOUR_BAR_RATIO : NAN;
@@ -553,7 +578,6 @@ namespace {
 std::atomic<bool> known {false};
 mlib::ToggleJob toggleJob;
 mlib::ToggleWatch toggleWatch;
-double toggleLift = NAN; // where the toggle job sent the lift last
 
 double robotAhead() { // how far it is along the way it faces
 	lemlib::Pose p = chassis.getPose(true);
@@ -577,7 +601,7 @@ mlib::Face toggleFace(pros::Optical& sensor) {
 mlib::Wall toggleHere() {
 	if (!known) return mlib::Wall::NONE;
 	lemlib::Pose p = chassis.getPose();
-	return mlib::toggleWall({p.x, p.y, p.theta}, field::WALL, ROBOT_HALF_LENGTH, TOGGLE_HALF_BAR_IN, TOGGLE_REACH_IN, TOGGLE_SPARE_IN);
+	return mlib::toggleWall({p.x, p.y, p.theta}, field::WALL, ROBOT_FRONT_IN, TOGGLE_HALF_BAR_IN, TOGGLE_REACH_IN, TOGGLE_SPARE_IN);
 }
 
 mlib::ToggleMove toggleAdvice() {
@@ -587,22 +611,33 @@ mlib::ToggleMove toggleAdvice() {
 }
 
 bool toggleWanted() {
-	return toggleWatch.update(toggleHere(), toggleAdvice(), robotAhead(), !liftIsUp() && !sort_running(), 10);
+	mlib::ToggleMove move = toggleAdvice();
+	bool free = !liftIsUp() && !sort_running() && (move == mlib::ToggleMove::PULL ? fourBarIn() : sorter_empty());
+	return toggleWatch.update(toggleHere(), move, robotAhead(), free, 10);
 }
 
 void toggleStart() {
-	toggleJob.FACE_DEG = TOGGLE_FACE_DEG;
-	toggleJob.PULL_LIFT_IN = cascadeSetUp() ? PULLER_LIFT_IN : 0; // it can't pull before the lift is measured
 	toggleJob.PULL_IN = PULL_BACK_IN;
-	toggleJob.FOLD_LIFT_IN = PULLER_FOLD_IN;
-	toggleLift = NAN;
+	toggleJob.DROP_MS = PULLER_DROP_MS;
+	toggleJob.FOLD_MS = PULLER_FOLD_MS;
+	toggleJob.TURN_MAX_DEG = TOGGLE_TURN_MAX_DEG;
+	toggleJob.TURN_MAX_MS = TOGGLE_TURN_MAX_MS;
+	toggleJob.BACK_IN = TOGGLE_BACK_IN;
+	toggleJob.BACK_POWER = TOGGLE_DRIVE_POWER;
+	toggleJob.READ_MS = TOGGLE_READ_MS;
 	toggleJob.start(isRed);
 }
 
 bool toggleStep() {
-	mlib::ToggleJob::Power p = toggleJob.update(toggleHere(), toggleFace(opticalLeft), toggleFace(opticalRight),
-	                                            intakeMotor.get_position(), robotAhead(), cascadeInches(), 10);
-	if (!std::isnan(p.lift) && p.lift != toggleLift) cascadeTo(toggleLift = p.lift);
+	mlib::ToggleJob::Input in;
+	in.wall = toggleHere();
+	in.left = toggleFace(opticalLeft), in.right = toggleFace(opticalRight);
+	in.motorDeg = intakeMotor.get_position();
+	in.ahead = robotAhead();
+	in.barIn = fourBarIn();
+	in.sorterEmpty = sorter_empty();
+	mlib::ToggleJob::Power p = toggleJob.update(in, 10);
+	puller.set(p.puller);
 	intake(p.turner * TOGGLE_INTAKE_POWER);
 	chassis.tank(p.drive, p.drive, true);
 	if (!toggleJob.busy()) toggleWatch.finished(toggleJob.how() == mlib::ToggleJob::OURS);
@@ -610,8 +645,8 @@ bool toggleStep() {
 }
 
 void toggleStop() {
+	puller.set(false); // always, also after the field cut an auto off in the middle of a pull
 	if (!toggleJob.busy()) return;
-	if (toggleJob.pullerOut()) cascadeTo(PULLER_FOLD_IN);
 	toggleJob.stop();
 	toggleWatch.finished(false);
 	intake(0);
@@ -625,8 +660,8 @@ const char* toggleHow() {
 		case J::NO_PLACE: return known ? "NOT AT A TOGGLE?" : "PLACE NOT KNOWN";
 		case J::CANT_READ: return "TOGGLE NOT CLEAR";
 		case J::PULL_NOT_SET: return "PULL NOT MEASURED";
-		case J::LIFT_STUCK: return "LIFT STUCK";
-		case J::NOT_MEASURED: return "MEASURE FACE_DEG";
+		case J::BAR_OUT: return "4-BAR IN FIRST";
+		case J::SORTER_FULL: return "PIECE IN SORTER";
 		case J::NOT_MOVED: return "TOGGLE DIDN'T MOVE";
 		case J::BUSY: return "TOGGLE...";
 		default: return "TOGGLE STOPPED";

@@ -1,188 +1,256 @@
 #pragma once
 
 #include <algorithm>
-// The color sort: flips a pin or cup until the end we want goes in first, then stops it when it's home.
-// No PROS in here: one reading in, what the motor should do out. The robot side is src/colorsort.cpp.
-//
-// How the intake behaves: FORWARD everything pulls in. REVERSE only the kicker and the exit roller turn back (a swing
-// gear keeps the front roller and the conveyor pulling in), so the piece stands up and flips end for end. It can never
-// spit a piece out. The end that goes in first ends up on TOP.
-//
-// TUNING ORDER (nothing here has run on a real robot: every number is a starting value)
-//   1. Robot up on blocks, hands clear.
-//   2. Hold each pin half and cup half in the lane and read the printout (pros terminal). Set the hues, saturation,
-//      brightness and proximity.
-//   3. Pins the right way round: tune CREEP_RPM until the pin stops in the right spot.
-//   4. Pins the wrong way round: tune the PIN_KICK times.
-//   5. Cups: tune the CUP_KICK times, then CUP_HOME_MS.
+#include <cmath>
 
+// The color sort: one motor takes a piece in (+) or flips it end over end (-) while the front roller and conveyor keep
+// pulling in. Backward can NOT spit a piece out. No PROS in here: readings in, motor power out.
+// The robot uses the numbers in include/config.hpp (SORT); the ones here are only the same starting values for the tests.
 namespace mlib {
 
 struct SortNumbers {
-		// ---- reading the optical, checked in this order ----
-		int MIN_PROXIMITY = 80;                      // under this = nothing there
-		float COLOR_SATURATION = 0.3f;               // this or more = a color (pin), less = a cup
-		float YELLOW_MIN = 35, YELLOW_MAX = 90;      // hues
-		float RED_MAX = 28, RED_MIN = 330;           // red: under / over
+		// ---- reading the optical ----
+		int MIN_PROXIMITY = 80;            // under this = nothing there
+		float COLOR_SATURATION = 0.3f;     // this or more = a color (pin), less = a cup
+		float YELLOW_MIN = 35, YELLOW_MAX = 90; // hues
+		float RED_MAX = 28, RED_MIN = 330;      // red: under / over
 		float BLUE_MIN = 180, BLUE_MAX = 260;
-		float CLEAR_BRIGHTNESS = 0.25f;              // a GUESS: a cup half this bright or more = the clear one
-		// ---- times (ms) ----
-		int SEEN_MS = 20;                            // an end counts after this long in a row
-		int GONE_MS = 30;                            // nothing for this long = it has gone past
-		int PIN_KICK_MIN_MS = 240, PIN_KICK_CLEAR_MS = 90, PIN_KICK_MAX_MS = 400;
-		int CUP_KICK_MIN_MS = 80, CUP_KICK_CLEAR_MS = 200, CUP_KICK_MAX_MS = 900;
-		int CUP_POP_MS = 250;                        // the intake pops up this long when a cup gets flipped
-		int MAX_KICKS = 8;                           // on one piece, then it goes in as it is
-		int CREEP_MAX_MS = 1500;                     // creeping without the seat switch: stop anyway
-		int CUP_HOME_MS = 700;                       // a cup keeps going this long after it has gone past
-		// ---- motor ----
-		int FULL_MV = 12000;
-		int CREEP_RPM = 180;
-		// ---- jam ----
-		int JAM_RPM = 60, JAM_MS = 200;              // slower than this for this long = jammed
-		int JAM_IGNORE_MS = 250;                     // after the motor starts or turns round
-		int JAM_BACK_MS = 150;                       // the other way for this long
+		float CLEAR_BRIGHTNESS = 0.25f;    // a cup half this bright or more = the clear one
+		// ---- motor, mV ----
+		int FEED_MV = 10200;               // 85%
+		int SLOW_MV = 4800;                // no clear color yet
+		int FLIP_MV = 11900;               // 99%
+		int TAKE_IN_MV = 11900;
+		int ZERO_RPM = 40, ZERO_MAX_MS = 150; // before it turns round: wait until it's slower than this
+		// ---- times, ms ----
+		int READ_MS = 50;                  // the same answer 5 times in a row
+		int GONE_MS = 40;                  // nothing for this long = gone
+		int UNCLEAR_MS = 300;              // no clear color for this long: feed slowly
+		int FLIP_MAX_MS = 600;
+		int CUP_RAISE_MS = 250;            // the last try for a cup: intake raised for this long
+		int TAKE_IN_MAX_MS = 2000;         // not in by then = stuck
+		int LOST_MS = 1000;                // nobody sees it for this long = dropped
+		int MAX_FLIPS = 3;
+		// ---- after it has passed the optical, the motor turns this much more ----
+		double PIN_DEG = 300, CUP_DEG = 700;
+		// ---- stuck: high current and hardly turning ----
+		int JAM_MA = 2200, JAM_RPM = 40, JAM_MS = 250;
+		int JAM_IGNORE_MS = 250;           // after the motor starts or turns round
 };
 
-/** What the optical sees. ALLIANCE = the red or blue half of a pin; CLEAR and DARK = the halves of a cup. */
-enum class End { NOTHING, YELLOW, ALLIANCE, CLEAR, DARK };
+/** What the optical sees. SOLID and CLEAR = the halves of a cup. UNCLEAR = a piece, but no clear color. */
+enum class End { NOTHING, UNCLEAR, YELLOW, RED, BLUE, CLEAR, SOLID };
 
 struct OpticalReading {
 		double hue = 0, saturation = 0, brightness = 0;
 		int proximity = 0;
 };
 
-/** The table, from top to bottom: the first row that fits. */
 inline End readEnd(const OpticalReading& r, const SortNumbers& n = {}) {
 	if (!(r.proximity >= n.MIN_PROXIMITY && r.proximity <= 255)) return End::NOTHING; // PROS errors are huge numbers
 	if (!(r.hue >= 0 && r.hue <= 360 && r.saturation >= 0 && r.saturation <= 1)) return End::NOTHING;
 	if (r.saturation >= n.COLOR_SATURATION) {
 		if (r.hue >= n.YELLOW_MIN && r.hue <= n.YELLOW_MAX) return End::YELLOW;
-		if (r.hue < n.RED_MAX || r.hue > n.RED_MIN || (r.hue >= n.BLUE_MIN && r.hue <= n.BLUE_MAX)) return End::ALLIANCE;
-		return End::NOTHING;
+		if (r.hue < n.RED_MAX || r.hue > n.RED_MIN) return End::RED;
+		if (r.hue >= n.BLUE_MIN && r.hue <= n.BLUE_MAX) return End::BLUE;
+		return End::UNCLEAR;
 	}
-	return r.brightness >= n.CLEAR_BRIGHTNESS ? End::CLEAR : End::DARK;
+	return r.brightness >= n.CLEAR_BRIGHTNESS ? End::CLEAR : End::SOLID;
 }
 
-/** What the motor should do. */
-struct SortMotor {
-		enum Kind { OFF, POWER, SPEED } kind = OFF; // OFF = brake, POWER = mV, SPEED = rpm (velocity control)
-		int value = 0;                               // + = in
-		bool operator==(const SortMotor&) const = default;
+/** Everything the sort looks at, every loop. */
+struct SortInput {
+		End end = End::NOTHING;
+		bool seat = false;       // switch D: a lone pin is all the way in
+		bool claw = false;       // the claw distance sensor sees a piece
+		bool clawWorks = false;  // ... and that sensor is measured
+		double rpm = 0, degrees = 0; // the motor's own
+		int mA = 0;
 };
 
 class ColorSort {
 	public:
-		enum class State { OFF, WAITING, KICK, PASS, HOME };
+		enum class State { IDLE, FEED, READ, FLIP, TAKE_IN, HOLD, STUCK };
+		/** Something to tell the driver, once. */
+		enum class Note { NONE, HOME, AS_IT_IS, STUCK, TOO_MANY, DROPPED };
 		SortNumbers n;
 
-		/** Which end goes in first (it ends up on top). Counts from the next press. */
-		void pinFirst(bool yellow) { yellowFirst = yellow; }
-		void cupFirst(bool clear) { clearFirst = clear; }
+		/** The end that goes in first, so it ends up on top. NOTHING = don't sort those. Counts from the next press. */
+		void pinFirst(End e) { pinWant = e; }
+		void cupFirst(End e) { cupWant = e; }
 
-		/** The button went down: start fresh, forget the last piece. */
-		void press() {
-			wantPin = yellowFirst ? End::YELLOW : End::ALLIANCE;
-			wantCup = clearFirst ? End::CLEAR : End::DARK;
-			firstEnd = secondEnd = seen = End::NOTHING;
-			kickCount = seenMs = turning = backMs = popMs = 0;
-			go(State::WAITING);
+		/** The button went down. `hasPin`, `hasCup`: already on the robot (at most 1 of each, rule SG6). After STUCK it goes on
+		 * where it was, so the piece can't go in the wrong way round. */
+		void press(bool hasPin = false, bool hasCup = false) {
+			pinOn = hasPin, cupOn = hasCup;
+			if (now != State::STUCK) forget(), wantPin = pinWant, wantCup = cupWant;
+			held = true;
+			raiseMs = 0;
+			go(State::FEED);
+			if (hasPin && hasCup) note = Note::TOO_MANY, go(State::IDLE);
 		}
-		/** The button was let go: motor off. A piece that is home stays home. */
+		/** The button was let go: motor off, whatever it was doing. STUCK stays, so the next press goes on with that piece. */
 		void release() {
-			if (now != State::HOME) now = State::OFF;
-			popMs = 0;
+			held = false;
+			raiseMs = 0;
+			if (now != State::HOLD && now != State::STUCK) go(State::IDLE);
 		}
 
-		/** One reading, every `ms`. `seat`: the seat switch is pressed. `rpm`: the motor's real speed (+ = in). */
-		SortMotor update(End end, bool seat, double rpm, int ms) {
-			if (now == State::OFF || now == State::HOME) return {};
-			popMs = std::max(0, popMs - ms);
-			if (backMs > 0) { // clearing a jam: the state waits
-				backMs -= ms;
-				if (backMs > 0) return power(-jamWay);
-				seenMs = 0; // look again
-			} else if (jammed(rpm, ms)) {
-				backMs = n.JAM_BACK_MS;
-				jamWay = turning;
-				return power(-jamWay);
-			}
-			seenMs = end == seen ? seenMs + ms : ms;
-			seen = end;
+		/** One loop. Returns the motor power in mV: + = take in, - = flip, 0 = brake. */
+		int update(const SortInput& in, int ms) {
+			raiseMs = std::max(0, raiseMs - ms);
+			seenMs = in.end == seen ? seenMs + ms : ms;
+			goneMs = in.end == End::NOTHING ? goneMs + ms : 0;
+			seen = in.end;
 			timer += ms;
-
-			if (now == State::WAITING && seen != End::NOTHING && seenMs >= n.SEEN_MS) {
-				pin = seen == End::YELLOW || seen == End::ALLIANCE;
-				if (seen == (pin ? wantPin : wantCup) || kickCount >= n.MAX_KICKS) {
-					firstEnd = seen;
-					go(State::PASS);
-				} else {
-					kickCount++;
-					if (!pin) popMs = n.CUP_POP_MS;
-					go(State::KICK);
-				}
-			} else if (now == State::KICK) {
-				bool gone = seen == End::NOTHING && seenMs >= (pin ? n.PIN_KICK_CLEAR_MS : n.CUP_KICK_CLEAR_MS);
-				if ((timer >= (pin ? n.PIN_KICK_MIN_MS : n.CUP_KICK_MIN_MS) && gone) || timer >= (pin ? n.PIN_KICK_MAX_MS : n.CUP_KICK_MAX_MS)) {
-					go(State::WAITING);
-					seen = End::NOTHING, seenMs = 0; // whichever end comes next
-				}
-			} else if (now == State::PASS && pin) {
-				bool second = (seen == End::YELLOW || seen == End::ALLIANCE) && seen != firstEnd && seenMs >= n.SEEN_MS;
-				if (second) secondEnd = seen;
-				if (seat || (creeping && timer >= n.CREEP_MAX_MS)) go(State::HOME);
-				else if (!creeping && (second || (seen == End::NOTHING && seenMs >= n.GONE_MS))) creeping = true, timer = 0;
-			} else if (now == State::PASS) {
-				if (!cupPast && seen == End::NOTHING && seenMs >= n.GONE_MS) cupPast = true, timer = 0;
-				else if (cupPast && timer >= n.CUP_HOME_MS) go(State::HOME);
+			int mv = step(in);
+			int way = mv > 0 ? 1 : mv < 0 ? -1 : 0;
+			if (way == 0) {
+				if (std::abs(in.rpm) <= n.ZERO_RPM) lastWay = 0;
+				runMs = jamMs = zeroMs = 0;
+				return 0;
 			}
-
-			switch (now) {
-				case State::WAITING: return power(1);
-				case State::KICK: return power(-1);
-				case State::PASS: return creeping ? SortMotor {SortMotor::SPEED, n.CREEP_RPM} : power(1);
-				default: return {};
+			if (lastWay != 0 && way != lastWay) { // through zero first, or the swinging gear skips
+				zeroMs += ms;
+				if (zeroMs <= ms || (std::abs(in.rpm) > n.ZERO_RPM && zeroMs < n.ZERO_MAX_MS)) return 0;
+				timer = 0; // the state's time counts from when the motor really runs
+				runMs = jamMs = 0;
 			}
+			zeroMs = 0;
+			lastWay = way;
+			runMs += ms;
+			jamMs = runMs > n.JAM_IGNORE_MS && std::abs(in.rpm) < n.JAM_RPM && in.mA >= n.JAM_MA ? jamMs + ms : 0;
+			if (jamMs >= n.JAM_MS) return stuck(Note::STUCK);
+			return mv;
 		}
 
 		State state() const { return now; }
-		bool home() const { return now == State::HOME; }
-		int kicks() const { return kickCount; }
+		bool home() const { return now == State::HOLD; }
+		/** It uses the motor. */
+		bool running() const { return now == State::FEED || now == State::READ || now == State::FLIP || now == State::TAKE_IN; }
+		/** The intake should be raised right now: the last try for a cup, or stuck until the next press. */
+		bool raise() const { return now == State::STUCK || raiseMs > 0; }
+		int flips() const { return flipCount; }
 		bool isPin() const { return pin; }
-		/** The intake should be popped up right now (a cup is being flipped). */
-		bool popUp() const { return popMs > 0; }
-		bool clearingJam() const { return backMs > 0; }
-		/** The ends of the piece that is going in (first = top). second() is NOTHING if it was never seen. */
+		/** The ends of the piece (first = top). second() is NOTHING if it was never seen. */
 		End first() const { return firstEnd; }
 		End second() const { return secondEnd; }
+		Note takeNote() {
+			Note was = note;
+			note = Note::NONE;
+			return was;
+		}
 
 	private:
-		void go(State next) {
-			now = next;
-			timer = 0;
-			creeping = cupPast = false;
-		}
-		SortMotor power(int way) {
-			if (way != turning) turning = way, turnMs = slowMs = 0;
-			return {SortMotor::POWER, way * n.FULL_MV};
-		}
-		/** Told to turn but it doesn't. Never while a pin passes: creeping is slow on purpose. */
-		bool jammed(double rpm, int ms) {
-			if (turning == 0 || (now == State::PASS && pin)) return false;
-			turnMs += ms;
-			if (turnMs <= n.JAM_IGNORE_MS || rpm * turning >= n.JAM_RPM) slowMs = 0;
-			else slowMs += ms;
-			return slowMs >= n.JAM_MS;
-		}
+		State now = State::IDLE;
+		Note note = Note::NONE;
+		End pinWant = End::YELLOW, cupWant = End::SOLID, wantPin = End::YELLOW, wantCup = End::SOLID;
+		End seen = End::NOTHING, firstEnd = End::NOTHING, secondEnd = End::NOTHING, wrongEnd = End::NOTHING;
+		bool held = false, pin = false, had = false, asItIs = false, passed = false, arrived = false, clawBefore = false, pinOn = false, cupOn = false;
+		int timer = 0, seenMs = 0, goneMs = 0, flipCount = 0, raiseMs = 0, lastWay = 0, zeroMs = 0, runMs = 0, jamMs = 0;
+		double passedAt = 0;
 
-		State now = State::OFF;
-		bool yellowFirst = true, clearFirst = true;
-		End wantPin = End::YELLOW, wantCup = End::CLEAR;
-		End seen = End::NOTHING, firstEnd = End::NOTHING, secondEnd = End::NOTHING;
-		int seenMs = 0, timer = 0, kickCount = 0;
-		bool pin = true, creeping = false, cupPast = false;
-		int turning = 0, turnMs = 0, slowMs = 0; // which way the motor is told to turn, for how long
-		int backMs = 0, popMs = 0, jamWay = 0;
+		static bool isColor(End e) { return e == End::YELLOW || e == End::RED || e == End::BLUE; }
+		static bool isCup(End e) { return e == End::CLEAR || e == End::SOLID; }
+		void go(State s) { now = s, timer = seenMs = goneMs = 0; }
+		void forget() {
+			flipCount = 0;
+			had = asItIs = false;
+			firstEnd = secondEnd = wrongEnd = End::NOTHING;
+		}
+		int stuck(Note why) {
+			note = why;
+			go(State::STUCK);
+			return 0;
+		}
+		int takeIn(End e, const SortInput& in) {
+			firstEnd = e, secondEnd = End::NOTHING;
+			passed = arrived = false;
+			clawBefore = in.claw;
+			go(State::TAKE_IN);
+			return n.TAKE_IN_MV;
+		}
+		int step(const SortInput& in) {
+			switch (now) {
+				case State::FEED:
+					if (flipCount > 0 && in.rpm < n.ZERO_RPM) return n.FEED_MV; // after a flip: first really push it forward again
+					if (seen != End::NOTHING) {
+						go(State::READ);
+						seenMs = 10;
+					} else if (had && goneMs >= n.LOST_MS) {
+						note = Note::DROPPED;
+						forget();
+					}
+					return n.FEED_MV;
+				case State::READ:
+					if (goneMs >= n.GONE_MS) go(State::FEED);
+					else if (seen != End::NOTHING && seen != End::UNCLEAR && seenMs >= n.READ_MS) return decide(in);
+					return timer >= n.UNCLEAR_MS ? n.SLOW_MV : n.FEED_MV;
+				case State::FLIP: {
+					// ends when the right end shows, never because the optical goes blank: it does that in the middle of the flip
+					if (in.rpm > -n.ZERO_RPM) seenMs = 0; // not flipping yet: that is still the piece rolling on
+					bool sure = seenMs >= n.READ_MS && (pin ? isColor(seen) : isCup(seen));
+					if (sure && seen == (pin ? wantPin : wantCup)) return takeIn(seen, in);
+					if (sure && pin && seen != wrongEnd) { // both ends seen and neither is the one we want
+						asItIs = true;
+						note = Note::AS_IT_IS;
+						return takeIn(seen, in);
+					}
+					if (timer < n.FLIP_MAX_MS) return -n.FLIP_MV;
+					if (flipCount >= n.MAX_FLIPS) {
+						if (!pin) return stuck(Note::STUCK);
+						asItIs = true; // it goes in whichever way it comes next
+						note = Note::AS_IT_IS;
+					}
+					go(State::FEED); // forward until the optical sees it again, then another try
+					return n.FEED_MV;
+				}
+				case State::TAKE_IN: {
+					bool there = (pin && in.seat) || (in.claw && !clawBefore);
+					if (pin && isColor(seen) && seen != firstEnd && seenMs >= 20) secondEnd = seen;
+					if (!there && !passed && goneMs >= n.GONE_MS) passed = true, passedAt = in.degrees;
+					if (!there && passed && seen != End::NOTHING && seen != End::UNCLEAR && seenMs >= n.READ_MS) { // bounced back
+						go(State::READ);
+						seenMs = n.READ_MS;
+						return n.FEED_MV;
+					}
+					if (there || (passed && std::abs(in.degrees - passedAt) >= (pin ? n.PIN_DEG : n.CUP_DEG))) {
+						arrived = there;
+						note = Note::HOME;
+						go(State::HOLD);
+						return 0;
+					}
+					return timer >= n.TAKE_IN_MAX_MS ? stuck(Note::STUCK) : n.TAKE_IN_MV;
+				}
+				case State::HOLD:
+					arrived |= (pin && in.seat) || (in.claw && !clawBefore);
+					if (!arrived && in.clawWorks && timer >= n.LOST_MS) {
+						note = Note::DROPPED;
+						forget();
+						go(held ? State::FEED : State::IDLE);
+					}
+					return 0;
+				default: return 0;
+			}
+		}
+		/** The same clear reading 5 times: which way round is it? */
+		int decide(const SortInput& in) {
+			pin = isColor(seen);
+			had = true;
+			if (pin ? pinOn : cupOn) return stuck(Note::TOO_MANY);
+			End want = pin ? wantPin : wantCup;
+			if (asItIs || want == End::NOTHING || seen == want) return takeIn(seen, in);
+			if (flipCount >= n.MAX_FLIPS) {
+				if (!pin) return stuck(Note::STUCK);
+				note = Note::AS_IT_IS;
+				return takeIn(seen, in);
+			}
+			wrongEnd = seen;
+			flipCount++;
+			if (!pin && flipCount == n.MAX_FLIPS) raiseMs = n.CUP_RAISE_MS; // uses air, so only the last try
+			go(State::FLIP);
+			return -n.FLIP_MV;
+		}
 };
 
 } // namespace mlib

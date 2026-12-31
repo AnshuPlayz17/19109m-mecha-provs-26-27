@@ -17,10 +17,13 @@ void initialize() {
 
 void disabled() {}
 
-void competition_initialize() {}
+/** On the field before the match: the turners stand with a flat side to the toggle, so the intake motor may not move. */
+void competition_initialize() { intakeLock(true); }
 
 /** Runs the picked auto and shows the 30 s report after it. */
 void autonomous() {
+	intakeLock(false);
+	airMovesReset();
 	std::uint32_t start = pros::millis();
 	ui::clearReport();
 	ui::report("%s  %s   build %d", AUTOS[selectedAuto].name, isRed ? "RED" : "BLUE", ui::BUILD);
@@ -49,14 +52,17 @@ constexpr int DEADBAND = 5;
  *   L1: claw open wide / close (narrow, the rollers pull until the claw sensor sees a piece: short buzz)
  *   Matchloading: claw open and lift down, back onto the loader. When the aligner switch is pressed the claw closes and
  *   pulls the load in by itself.
- *   L2 (hold): color sort. Flips the piece the right way up, takes it in and stops by itself (short buzz). Let go and
- *   press again for the next one. The intake can't spit a piece out (running it backwards only flips the piece).
+ *   L2 (hold): color sort. Flips the piece the right way up, takes it in and stops by itself. Let go = cancel. Press again
+ *   for the next one, or after STUCK (it raised the intake: back up about 9 in, drive in again and hold L2, it goes on with
+ *   the same piece). The intake can't spit a piece out (running it backwards only flips the piece).
+ *   A: pins with yellow on top (we own that toggle) or our color on top (we don't). It starts with yellow.
  *   X: 4-bar up and out the back / low    Y: front wedge out / in
  *   Left: arm flip (claw tilt)    Right: intake up / down
  *   Toggles: no button. Push up to one and it sets itself to our color (reads it, turns or pulls one face, reads again).
  *   Turn, pull back hard or use the lift to stop it. It knows which toggle that is from where the auto started.
  *   Up: auto toggle off / on, only in case something is wrong with it.
- *   Buzzes: -- the claw dropped its piece    -. a piece got lost in the intake    ... intake jam    .- 4-bar stuck
+ *   Buzzes (the controller also says it in words): . piece in    .. pin without the wanted color    ... stuck    --- too many
+ *   -. dropped in the intake    -- dropped by the claw    .- 4-bar stuck
  *   Off the field only: hold Down, then Left / Right picks the auto and A the alliance (do it on the start spot:
  *   that's how it knows where it is without running an auto). B + Down together runs the picked auto (with the report).
  */
@@ -65,8 +71,9 @@ void opcontrol() {
 	int placedFor = selectedAuto * 2 + isRed;
 	liveResets(placeKnown()); // keep the position right from the walls while driving too (only if it was known)
 	toggleStop(); // in case the field cut an auto off mid-run
+	intakeLock(false);
 	intake(0);
-	bool wasHome = piece_home();
+	bool airTold = false;
 	while (true) {
 		int throttle = controller.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
 		int turn = controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
@@ -151,11 +158,21 @@ void opcontrol() {
 
 		// intake
 		sort_button(controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)); // its own task does the rest
-		if (piece_home() && !wasHome) controller.rumble(".");
-		wasHome = piece_home();
+		const char *words, *buzz;
+		if (sort_news(words, buzz)) ui::say(words), controller.rumble(buzz);
+		if (airMoves() >= cfg::AIR_WARN_MOVES && !airTold) {
+			airTold = true;
+			ui::say("AIR IS GETTING LOW");
+			controller.rumble("- -");
+		}
 
 		// Down held = picking the auto off the field (ui.cpp), so Left, Right and A don't move anything then
 		bool picking = !pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN);
+		// pins: yellow on top where we own the toggle, our color where we don't
+		if (!picking && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_A)) {
+			sort_pin_yellow(!sort_pin_yellow());
+			ui::say(sort_pin_yellow() ? "TOP: YELLOW" : "TOP: OUR COLOR");
+		}
 		// practice: picking an auto also says "I'm standing on its start spot"
 		if (!pros::competition::is_connected() && placedFor != selectedAuto * 2 + isRed) {
 			placedFor = selectedAuto * 2 + isRed;
@@ -173,7 +190,6 @@ void opcontrol() {
 		switch (takeTrouble()) {
 			case Trouble::CLAW_DROPPED: controller.rumble("--"); break;
 			case Trouble::INTAKE_LOST: controller.rumble("-."); break;
-			case Trouble::INTAKE_JAM: controller.rumble("..."); break;
 			case Trouble::FOUR_BAR_STUCK: controller.rumble(".-"); break;
 			default: break;
 		}

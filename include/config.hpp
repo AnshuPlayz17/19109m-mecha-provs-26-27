@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include "lemlib/chassis/trackingWheel.hpp"
+#include "mlib/colorsort.hpp"
 
 namespace cfg {
 
@@ -16,7 +17,7 @@ namespace cfg {
 // Change these to match how the robot is wired. A minus sign reverses a motor or sensor.
 // ============================================================================
 
-// Drive: 4 x 11 W, 450 rpm, 3.25" omnis
+// Drive: 4 x 11 W, blue carts, 450 rpm at the wheels, 2.75" omnis
 constexpr std::int8_t LEFT_FRONT = -1;
 constexpr std::int8_t LEFT_BACK = -2;
 constexpr std::int8_t RIGHT_FRONT = 3;
@@ -28,7 +29,7 @@ constexpr std::int8_t CASCADE_A = 5;
 constexpr std::int8_t CASCADE_B = -6;
 constexpr std::int8_t INTAKE_MOTOR = 7;
 constexpr std::int8_t CLAW_MOTOR = 8;       // 5.5 W, + = in (rollers pull, narrow), - = open wide. Port 8: the old 3rd lift motor's
-constexpr std::int8_t FOUR_BAR_MOTOR = 20;  // 5.5 W on the lift, geared 4:1
+constexpr std::int8_t FOUR_BAR_MOTOR = 20;  // 5.5 W on the lift, geared 3:1
 
 constexpr std::uint8_t OPTICAL_LEFT = 9;   // toggle optical next to the LEFT toggle turner (looking from behind toward the intake)
 
@@ -46,10 +47,11 @@ constexpr std::int8_t CASCADE_ROT = 19;
 // port 21: radio
 
 // 3-wire ports on the brain
-constexpr char WEDGE_PISTON = 'A';        // front wedge: 2 pistons, 1 solenoid
+constexpr char WEDGE_PISTON = 'A';        // front wedge: 1 piston, 1 solenoid
 constexpr char ARM_FLIP_PISTON = 'B';     // tilts the claw: in = it reaches down, out = the piece stands up
-constexpr char INTAKE_RAISE_PISTON = 'C'; // lifts the intake; the color sort also pops it up while flipping a cup
-// E and F are free. The toggle puller has no piston: the lift's height puts it out and folds it
+constexpr char INTAKE_RAISE_PISTON = 'C'; // lifts the intake; the color sort raises it for the last try on a cup, and when a piece is stuck
+constexpr char PULLER_PISTON = 'E';       // toggle puller: air on = drops, air off = rubber bands fold it
+// F is free
 constexpr char CASCADE_BOTTOM_SWITCH = 'G'; // limit switch pressed when the cascade is all the way down: re-zeroes the height
 constexpr char MATCHLOAD_SWITCH = 'H'; // limit switch on the matchload aligner: pressed when it touches the loader
 constexpr char SEAT_SWITCH = 'D'; // color sort: limit switch a lone pin presses when it is all the way in (a cup folds it flat)
@@ -58,8 +60,9 @@ constexpr char SEAT_SWITCH = 'D'; // color sort: limit switch a lone pin presses
 // Drive + odometry
 // ============================================================================
 
-// 4 x 3.25" omnis (2 per side), all omni, 450 rpm: about 77 in/s top speed
-constexpr float TRACK_WIDTH = 11;      // PLANNED: 13" overall (26 holes), wheels outside a single rail: middle of left wheels to middle of right wheels, in
+// 4 x 2.75" omnis (2 per side), all omni, 450 rpm: about 65 in/s top speed
+constexpr float TRACK_WIDTH = 10.24;   // from the CAD (Dec 31): middle of left wheels to middle of right wheels, in
+constexpr float DRIVE_WHEEL = lemlib::Omniwheel::NEW_275;
 constexpr float DRIVE_RPM = 450;
 constexpr float HORIZONTAL_DRIFT = 2;  // LemLib: 2 for an all-omni drive
 
@@ -93,10 +96,10 @@ constexpr float LIVE_RESET_BLEND = 0.2;      // live wall resets: move this frac
 constexpr float LIVE_RESET_MAX_JUMP = 2.0;   // live wall resets: ignore a reading further off than this, in
 
 // ============================================================================
-// Lift: about 49.5" at the top, up in about 0.5 s. Still being designed
+// Lift: up in about 0.5 s. Still being designed. The WHOLE robot, 4-bar and claw at their highest: 49.5 to 49.75" (limit 50")
 // ============================================================================
 
-constexpr double CASCADE_TRAVEL = 0;         // MEASURE: how far the claw rises from all the way down to all the way up, in (keep the whole robot under 50")
+constexpr double CASCADE_TRAVEL = 26;        // PLANNED (comes with the CAD): how far the claw rises from all the way down to all the way up, in
 constexpr double LIFT_SLOW_IN = 3.5;         // slow down for this last part, at the top and at the bottom
 constexpr int LIFT_SLOW_POWER = 45;          // PLANNED: power there (0-127)
 constexpr int LIFT_NOT_MEASURED_POWER = 50;  // until the lift is measured it can't know where the ends are: never faster than this
@@ -119,19 +122,25 @@ constexpr double LANDED_MIN_IN = 2;          // ignore it this close to the bott
 constexpr char SLACK_SWITCH = 0;             // optional: 3-wire port of a limit switch the tight string holds (none free now)
                                              // pressed; it opens when the string goes slack. 0 = none
 // ============================================================================
-// 4-bar on the lift (its times and powers: mlib/mechanism.hpp, FourBar)
+// 4-bar on the lift
 // ============================================================================
 
-constexpr double FOUR_BAR_RATIO = 4;         // motor turns for one turn of the bar
+constexpr double FOUR_BAR_RATIO = 3;         // motor turns for one turn of the bar
 constexpr double FOUR_BAR_DEG = 141;         // from one hard stop to the other. Starts the program at 0
 constexpr double FOUR_BAR_STOP_GAP = 2;      // PLANNED: aims this many degrees short of the hard stops
+constexpr double FOUR_BAR_IN_DEG = 5;        // PLANNED (comes with the CAD): up to here it counts as "in" (24" limit with the puller down)
+constexpr int FOUR_BAR_STALL_MS = 250;       // stalled this long: back off
 constexpr int FOUR_BAR_MA = 1500;            // current limit
 
 // ============================================================================
 // Claw
 // ============================================================================
 
-constexpr int CLAW_MS = 400;                 // PLANNED: longest wait for it to close / open (its times: mlib/mechanism.hpp, MotorClaw)
+constexpr int CLAW_MS = 400;                 // PLANNED: longest wait for it to close / open
+constexpr int CLAW_CLOSE_MS = 250;           // PLANNED: closing takes at least this long
+constexpr int CLAW_OPEN_MS = 300;            // PLANNED: until it's wide open
+constexpr int CLAW_ROLL_MAX_MS = 5000;       // PLANNED: the rollers give up after this without a piece
+constexpr int CLAW_DROP_MS = 100;            // it had a piece and the sensor reads empty this long = dropped
 constexpr int CLAW_PIN_MM = 0;               // MEASURE: claw distance sensor reading with a pin in the claw (+ a few mm)
 
 // Match loading. Main way: dropped into the claw from the back, then close and lift.
@@ -156,7 +165,7 @@ constexpr int SKILLS_LOAD_MS = 400;           // PLANNED: how long to wait for a
 constexpr int SKILLS_LOAD_MAX_MS = 1500;      // PLANNED: with the sensor: give up on a load after this
 constexpr int SKILLS_TOGGLE_MAX_MS = 2000;    // PLANNED: longest time for one toggle (read, turn, back off, read again)
 constexpr float SKILLS_END_S = 59.5;          // don't start another stack if it can't be on the goal (and parked) before this
-constexpr float ROBOT_HALF_WIDTH = 6.5, ROBOT_HALF_LENGTH = 7.25; // PLANNED: 26 x 29 holes
+constexpr float ROBOT_FRONT_IN = 10.1;        // from the CAD (Dec 31, will change): turning center to the front. The robot is 17.77" wide, 17.66" long folded
 // The routes were planned with the OLD robot (size, claw at the back, claw reach, start with a zip tie). They refuse to run
 // until the final CAD numbers are in and they are planned again. Then: true
 constexpr bool ROUTES_FIT_ROBOT = false;
@@ -213,10 +222,16 @@ constexpr double CUP_SATURATION_MAX = 0.25;  // 0-1: less colorful than this = t
 // Toggles (which move: mlib/toggle.hpp). The turners have no motor of their own: running the intake turns them.
 // ============================================================================
 
-constexpr double TOGGLE_FACE_DEG = 0;        // MEASURE: how far the intake motor turns to bring the next face up. Until then it never turns a toggle
-constexpr double PULLER_LIFT_IN = 0;         // MEASURE: lift height where the puller holds the toggle (about 1.5 to 3). Until then it never pulls
-constexpr double PULL_BACK_IN = 0;           // MEASURE: how far to back up to pull ONE face
-constexpr double PULLER_FOLD_IN = 0;         // PLANNED: lift height where the puller is folded again (0 = all the way down)
+// turn: it stops when both opticals see our color. These only stop it if they never do (now 3 motor turns = 1 turn of the turner)
+constexpr double TOGGLE_TURN_MAX_DEG = 540;  // PLANNED: motor degrees
+constexpr int TOGGLE_TURN_MAX_MS = 800;      // PLANNED
+constexpr double TOGGLE_BACK_IN = 1.5;       // PLANNED: back off this far to read it again
+constexpr int TOGGLE_READ_MS = 100;          // PLANNED: both opticals have to agree this long
+// pull: the puller drops, back up once, it folds, read again
+constexpr double PULL_BACK_IN = 0;           // MEASURE (comes with the CAD): how far to back up to pull ONE face. Until then it never pulls
+constexpr int PULLER_DROP_MS = 250;          // PLANNED: until it's down
+constexpr int PULLER_FOLD_MS = 250;          // PLANNED: until it's folded
+constexpr int TOGGLE_DRIVE_POWER = 35;       // PLANNED, 0-127: backing up, about 18 in/s (the old puller liked 10 to 25)
 constexpr int TOGGLE_INTAKE_POWER = 127;     // -127..127: make it negative if the toggle needs the intake run backwards
 constexpr float TOGGLE_HALF_BAR_IN = 13;     // the toggle bar reaches this far to each side of the middle of its wall
 constexpr float TOGGLE_REACH_IN = 3.5;       // PLANNED: how close the robot's front must be to the wall to count as "at the toggle"
@@ -228,6 +243,30 @@ constexpr float TOGGLE_MIN_WAIT_S = 0.3;     // PLANNED: auto: give it at least 
 // ============================================================================
 
 constexpr int BATTERY_MIN_PERCENT = 80;
+constexpr int AIR_WARN_MOVES = 38;           // PLANNED: piston moves in the air plan for one match (100 -> about 65 psi): warn the driver after this many
 constexpr double IMU_MAX_DISAGREE = 2;       // degrees between the two IMUs before the check turns red
+
+// ============================================================================
+// Color sort (how it works: mlib/colorsort.hpp). All starting values from the simulation of the old intake: tune them in
+// this order: optical colors, then one pin and one cup each way round, slowly first.
+// ============================================================================
+
+constexpr bool SORT_PINS = true, SORT_CUPS = true;    // false = those go in the way they come
+constexpr bool SORT_CUP_SOLID_TOP = true;             // solid half on top, clear half down: the pin under it still shows
+inline constexpr mlib::SortNumbers SORT {
+	.MIN_PROXIMITY = 80,
+	.COLOR_SATURATION = 0.3f,                         // this or more = a pin, less = a cup
+	.YELLOW_MIN = 35, .YELLOW_MAX = 90,               // hues
+	.RED_MAX = 28, .RED_MIN = 330,
+	.BLUE_MIN = 180, .BLUE_MAX = 260,
+	.CLEAR_BRIGHTNESS = 0.25f,                        // a cup half this bright or more = the clear one
+	.FEED_MV = 10200, .SLOW_MV = 4800, .FLIP_MV = 11900, .TAKE_IN_MV = 11900, // 12000 = full power
+	.ZERO_RPM = 40, .ZERO_MAX_MS = 150,               // it stops before it turns round
+	.READ_MS = 50, .GONE_MS = 40, .UNCLEAR_MS = 300,
+	.FLIP_MAX_MS = 600, .CUP_RAISE_MS = 250,
+	.TAKE_IN_MAX_MS = 2000, .LOST_MS = 1000, .MAX_FLIPS = 3,
+	.PIN_DEG = 300, .CUP_DEG = 700,                   // motor degrees after the piece has passed the optical
+	.JAM_MA = 2200, .JAM_RPM = 40, .JAM_MS = 250, .JAM_IGNORE_MS = 250,
+};
 
 } // namespace cfg

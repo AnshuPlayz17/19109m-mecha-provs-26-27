@@ -87,7 +87,15 @@ bool liftIsUp();
 // ---- intake ----
 /** Spins the intake (-127..127, + = in). */
 void intake(int power);
-/** The front wedge (2 pistons, 1 solenoid). */
+/** Before a match the turners stand with a flat side to the toggle: while locked, nothing can run the intake motor. Locked
+ * from boot; the auto and driver control unlock it. */
+void intakeLock(bool on);
+/** Color sort only: -12000..12000, 0 = brake. */
+void intakeVoltage(int mV);
+/** How many times the pistons moved since the match started (each one uses air). */
+int airMoves();
+void airMovesReset();
+/** The front wedge. */
 void wedgeOut(bool out);
 bool wedgeIsOut();
 /** Tilts the claw: false = it reaches down, true = the piece stands up. */
@@ -96,7 +104,7 @@ bool armFlipped();
 /** Lifts the intake. */
 void intakeUp(bool up);
 bool intakeIsUp();
-/** Color sort only: pops it up for a moment while a cup flips, then it goes back to where the driver had it. */
+/** Color sort only: raises it for a stubborn cup or a stuck piece, then it goes back to where the driver had it. */
 void intakePop(bool up);
 
 // ---- claw (a motor; the ratchet holds) ----
@@ -122,6 +130,8 @@ Piece intakePiece();
 StackReader robotStack();
 /** Adds a part to it (the color sort does this when a piece is home; the reader itself waits while it flips). */
 void stackAdd(Piece part);
+/** Forgets everything it thinks is on the robot. */
+void stackForget();
 
 // ---- match loading ----
 /** Main way: cascade down, claw open, wait for a load dropped in from the back, close, lift a
@@ -157,15 +167,17 @@ const char* toggleHow();
 bool toggleSet(int most);
 
 // ---- 4-bar ----
+/** Whether it is in (low, tucked in). With the puller down it has to be, or the robot is over 24 in. */
+bool fourBarIn();
 /** Everything is on the back. false = low, tucked in (0 deg, where it starts; picks up near here), true = up and out the back to score.
- * Works while the lift moves. */
+ * Works while the lift moves. Ignored while the toggle puller is down. */
 void fourBar(bool over);
 bool fourBarOver();
 /** Its angle, degrees from where it started. */
 double fourBarDegrees();
 
 // ---- dropped or stuck pieces ----
-enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, INTAKE_JAM, FOUR_BAR_STUCK };
+enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, FOUR_BAR_STUCK };
 /** The newest one since the last call (driver control buzzes the controller with it). */
 Trouble takeTrouble();
 

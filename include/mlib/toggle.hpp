@@ -39,22 +39,31 @@ inline Wall toggleWall(Spot robot, float wall, float halfLength, float halfBar, 
 
 /** Sets one toggle: reads it, moves ONE face (turn or pull), reads again. Never moves twice without a new reading, and does
  * nothing if the two opticals disagree.
- * Turn: the turners run, then it backs off. Pull: lift to the puller height, back up once, lift away so the puller folds. */
+ * Turn: the turners run until the opticals see our color, then it backs off. Pull: the puller drops, it backs up once, the
+ * puller folds. */
 class ToggleJob {
 	public:
-		enum Result { BUSY, OURS, NO_PLACE, CANT_READ, NOT_MEASURED, PULL_NOT_SET, NOT_MOVED, LIFT_STUCK, STOPPED };
+		enum Result { BUSY, OURS, NO_PLACE, CANT_READ, PULL_NOT_SET, NOT_MOVED, BAR_OUT, SORTER_FULL, STOPPED };
 		struct Power {
 				int turner = 0;    // -1..1
 				int drive = 0;     // -127..127, both sides
-				double lift = NAN; // the height the lift should go to, NAN = leave it alone
+				bool puller = false; // the puller piston
 		};
-		double FACE_DEG = 0;     // turn: how far the intake motor turns for one face (0 = not measured: never turns)
-		double PULL_LIFT_IN = 0; // pull: lift height where the puller holds the toggle (0 = not measured: never pulls)
+		/** What it looks at, every loop. */
+		struct Input {
+				Wall wall = Wall::NONE;
+				Face left = Face::UNCLEAR, right = Face::UNCLEAR;
+				double motorDeg = 0;     // the intake motor
+				double ahead = 0;        // how far it has driven forward, inches (any zero)
+				bool barIn = true;       // the 4-bar is in: with the puller down too the robot would be over 24 in
+				bool sorterEmpty = true; // turning a toggle also moves a piece in the sorter
+		};
 		double PULL_IN = 0;      // pull: how far to back up for one face (0 = not measured: never pulls)
-		double FOLD_LIFT_IN = 0; // pull: lift height where the puller is folded
-		double LIFT_CLOSE_IN = 0.3;
-		int LIFT_MAX_MS = 1000;
+		int DROP_MS = 250;       // pull: until the puller is down
+		int FOLD_MS = 250;       // pull: until it is folded again
 		int PULL_MAX_MS = 1000;
+		double TURN_MAX_DEG = 540; // turn: the motor never turns further than this in one go
+		int TURN_SEEN_MS = 20;   // turn: both opticals see our color this long = stop
 		int READ_MS = 100;       // both opticals have to agree this long
 		int READ_MAX_MS = 600;
 		int TURN_MAX_MS = 800;   // the turner is stuck: stop trying
@@ -76,18 +85,18 @@ class ToggleJob {
 		bool busy() const { return result == BUSY; }
 		Result how() const { return result; }
 		/** The puller is out right now: whoever stops the job has to fold it. */
-		bool pullerOut() const { return state == LIFT || state == PULL || state == FOLD; }
+		bool pullerOut() const { return result == BUSY && (state == DROP || state == PULL); }
 
-		/** `motorDeg`: the intake motor. `ahead`: how far it has driven forward, inches (any zero). `lift`: its height. */
-		Power update(Wall wall, Face left, Face right, double motorDeg, double ahead, double lift, int ms) {
+		Power update(const Input& in, int ms) {
+			const double motorDeg = in.motorDeg, ahead = in.ahead;
+			const Face face = in.left == in.right ? in.left : Face::UNCLEAR;
 			if (result != BUSY) return {};
 			timer += ms;
 			switch (state) {
 				case READ: {
-					Face face = left == right ? left : Face::UNCLEAR;
 					same = face != Face::UNCLEAR && face == last ? same + ms : 0;
 					last = face;
-					if (same >= READ_MS) decide(toggleMove(wall, face, red), motorDeg, ahead);
+					if (same >= READ_MS) decide(toggleMove(in.wall, face, red), in);
 					else if (timer >= READ_MAX_MS) result = CANT_READ;
 					return {};
 				}
@@ -96,7 +105,8 @@ class ToggleJob {
 					begin(motorDeg, ahead);
 					return {};
 				case TURN:
-					if (std::abs(motorDeg - turnFrom) < FACE_DEG && timer < TURN_MAX_MS) return {1, PUSH_POWER};
+					same = face == (red ? Face::RED : Face::BLUE) ? same + ms : 0;
+					if (same < TURN_SEEN_MS && std::abs(motorDeg - turnFrom) < TURN_MAX_DEG && timer < TURN_MAX_MS) return {1, PUSH_POWER};
 					touchAt = ahead;
 					go(BACK);
 					return {};
@@ -104,30 +114,25 @@ class ToggleJob {
 					if (ahead > touchAt - BACK_IN && timer < BACK_MAX_MS) return {0, -BACK_POWER};
 					go(READ);
 					return {};
-				case LIFT:
-					if (std::abs(lift - PULL_LIFT_IN) <= LIFT_CLOSE_IN) go(PULL);
-					else if (timer >= LIFT_MAX_MS) failed = true, go(FOLD);
-					return {0, 0, state == FOLD ? FOLD_LIFT_IN : PULL_LIFT_IN};
+				case DROP:
+					if (timer < DROP_MS) return {0, 0, true};
+					go(PULL);
+					return {0, 0, true};
 				case PULL:
-					if (ahead > touchAt - PULL_IN && timer < PULL_MAX_MS) return {0, -BACK_POWER, PULL_LIFT_IN};
+					if (ahead > touchAt - PULL_IN && timer < PULL_MAX_MS) return {0, -BACK_POWER, true};
 					go(FOLD);
-					return {0, 0, FOLD_LIFT_IN};
+					return {};
 				case FOLD:
-					if (std::abs(lift - FOLD_LIFT_IN) > LIFT_CLOSE_IN) {
-						if (timer < LIFT_MAX_MS) return {0, 0, FOLD_LIFT_IN};
-						failed = true;
-					}
-					go(READ);
-					if (failed) result = LIFT_STUCK;
-					return {0, 0, FOLD_LIFT_IN};
+					if (timer >= FOLD_MS) go(READ);
+					return {};
 			}
 			return {};
 		}
 
 	private:
-		enum State { READ, PUSH, TURN, BACK, LIFT, PULL, FOLD } state = READ;
+		enum State { READ, PUSH, TURN, BACK, DROP, PULL, FOLD } state = READ;
 		Result result = STOPPED;
-		bool red = true, failed = false;
+		bool red = true;
 		ToggleMove next = ToggleMove::NOTHING;
 		int timer = 0, same = 0, moves = 0;
 		double turnFrom = 0, touchAt = 0; // touchAt: where the front is on the toggle
@@ -136,19 +141,19 @@ class ToggleJob {
 		void go(State s) { state = s, timer = same = 0; }
 		void begin(double motorDeg, double ahead) {
 			moves++;
-			failed = false;
 			turnFrom = motorDeg;
 			touchAt = ahead;
-			go(next == ToggleMove::TURN ? TURN : LIFT);
+			go(next == ToggleMove::TURN ? TURN : DROP);
 		}
-		void decide(ToggleMove move, double motorDeg, double ahead) {
+		void decide(ToggleMove move, const Input& in) {
 			next = move;
 			if (move == ToggleMove::LEAVE) result = OURS;
 			else if (move == ToggleMove::NOTHING) result = NO_PLACE;
-			else if (move == ToggleMove::TURN && FACE_DEG <= 0) result = NOT_MEASURED;
-			else if (move == ToggleMove::PULL && (PULL_LIFT_IN <= 0 || PULL_IN <= 0)) result = PULL_NOT_SET;
+			else if (move == ToggleMove::TURN && !in.sorterEmpty) result = SORTER_FULL;
+			else if (move == ToggleMove::PULL && PULL_IN <= 0) result = PULL_NOT_SET;
+			else if (move == ToggleMove::PULL && !in.barIn) result = BAR_OUT;
 			else if (moves >= MAX_MOVES) result = NOT_MOVED;
-			else if (moves == 0) begin(motorDeg, ahead); // the driver (or the auto) already drove up to it
+			else if (moves == 0) begin(in.motorDeg, in.ahead); // the driver (or the auto) already drove up to it
 			else go(PUSH);
 		}
 };

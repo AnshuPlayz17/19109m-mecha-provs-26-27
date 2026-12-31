@@ -263,160 +263,214 @@ static void identify() {
 	check("measure: no samples, no numbers", !DriveFit().fit().ok);
 }
 
-// ---- color sort: a pretend intake. The piece sits in front of the optical, `ends` go past in order ----
+// ---- color sort: a pretend intake with a motor that needs time to turn round ----
 struct SortRig {
 	ColorSort s;
-	SortMotor m;
-	bool jam = false, seat = false;
-	int ms = 0;
-	/** Runs for `t` ms with this in front of the sensor. The motor does what it's told, unless jammed. */
-	void see(End e, int t) {
-		for (int i = 0; i < t; i += 10) m = s.update(e, seat, jam ? 0 : rpm(), 10), ms += 10;
+	SortInput in;
+	int mv = 0, ms = 0, quickTurn = 0, lastSign = 0;
+	bool jam = false;
+	std::string states = "I";
+	void step(End e) {
+		in.end = e;
+		mv = s.update(in, 10);
+		ms += 10;
+		int sign = mv > 0 ? 1 : mv < 0 ? -1 : 0;
+		if (sign && lastSign && sign != lastSign && std::abs(in.rpm) > 60) quickTurn++; // turned round without stopping first
+		if (sign) lastSign = sign;
+		in.rpm += ((jam ? 0 : mv / 20.0) - in.rpm) * 0.3;
+		in.degrees += in.rpm * 6 * 0.01;
+		in.mA = jam && mv ? 2500 : 900;
+		const char* letters = "IFRXTHS"; // X = flip
+		char now = letters[static_cast<int>(s.state())];
+		if (states.back() != now) states += now;
 	}
-	double rpm() const { return m.kind == SortMotor::SPEED ? m.value : m.kind == SortMotor::POWER ? m.value / 20.0 : 0; }
-	bool in() const { return m == SortMotor {SortMotor::POWER, 12000}; }
-	bool back() const { return m == SortMotor {SortMotor::POWER, -12000}; }
-	bool creep() const { return m == SortMotor {SortMotor::SPEED, 180}; }
-	bool off() const { return m == SortMotor {}; }
-	bool goodPin() { // a pin the right way round, all the way home
-		seat = false;
-		see(End::NOTHING, 100), see(End::YELLOW, 100);
-		bool ok = in();
-		see(End::ALLIANCE, 20);
-		ok &= creep();
-		see(End::ALLIANCE, 100), see(End::NOTHING, 100);
-		ok &= creep();
-		seat = true, see(End::NOTHING, 10);
-		return ok && off() && s.home();
+	void see(End e, int t) { for (int i = 0; i < t; i += 10) step(e); }
+	bool in_() const { return mv > 0; }
+	bool back() const { return mv < 0; }
+};
+/** A pretend piece: `ends[0]` comes first. Forward it goes past the optical; backward for a while it turns over, and the
+ * optical is blank in the middle of that. `bad`: this many flips that don't work (it only comes back). */
+struct Piece2 {
+	End ends[2];
+	int bad = 0;
+	double at = -80, turn = 0; // at: ms of forward running until it's in front of the optical
+	bool flipped = false;
+	End see(const SortRig& r, bool seat) {
+		if (r.in.rpm > 60) at += 10, turn = 0, flipped = false;
+		else if (r.in.rpm < -60 && at > 0) {
+			turn += 10;
+			at = 10; // the conveyor keeps the bottom in front of the kicker
+			if (turn >= 300 && !flipped) {
+				flipped = true;
+				if (bad > 0) bad--;
+				else std::swap(ends[0], ends[1]);
+			}
+			if (turn >= 120 && turn < 420) return End::NOTHING; // in the middle of the somersault
+		}
+		if (seat || at <= 0) return End::NOTHING;
+		return at < 130 ? ends[0] : at < 200 ? ends[1] : End::NOTHING;
 	}
 };
 static void colorSort() {
 	using S = ColorSort::State;
+	using N = ColorSort::Note;
 	auto eye = [](double h, double s, double b, int p) { return readEnd({h, s, b, p}); };
-	check("sort: reads both pin colors", eye(60, .6, .5, 200) == End::YELLOW && eye(10, .6, .5, 200) == End::ALLIANCE && eye(345, .6, .5, 200) == End::ALLIANCE && eye(220, .6, .5, 200) == End::ALLIANCE);
-	check("sort: reads both cup halves", eye(60, .1, .25, 200) == End::CLEAR && eye(60, .29, .24, 200) == End::DARK);
-	check("sort: too far, a strange color or a dead sensor = nothing", eye(60, .6, .5, 79) == End::NOTHING && eye(130, .6, .5, 200) == End::NOTHING && eye(30, .6, .5, 200) == End::NOTHING && eye(INFINITY, INFINITY, INFINITY, 2147483647) == End::NOTHING);
-	{
-		SortRig r;
+	check("sort: reads the pin colors", eye(60, .6, .5, 200) == End::YELLOW && eye(10, .6, .5, 200) == End::RED && eye(345, .6, .5, 200) == End::RED && eye(220, .6, .5, 200) == End::BLUE);
+	check("sort: reads both cup halves", eye(60, .1, .25, 200) == End::CLEAR && eye(60, .29, .24, 200) == End::SOLID);
+	check("sort: too far or a dead sensor = nothing; a strange color = unclear", eye(60, .6, .5, 79) == End::NOTHING && eye(130, .6, .5, 200) == End::UNCLEAR && eye(INFINITY, INFINITY, INFINITY, 2147483647) == End::NOTHING);
+	auto run = [](Piece2 p, End pinWant, SortRig& r, int most = 8000) {
+		r.s.pinFirst(pinWant);
 		r.s.press();
-		check("sort: right-way pin: never backwards, slows at the 2nd color, brakes on the switch", r.goodPin() && r.s.kicks() == 0);
-		r.see(End::YELLOW, 500);
-		check("sort: home = off, even with the button still held", r.off() && r.s.home());
-		r.s.release();
-		check("sort: still home after letting go", r.s.home());
-		bool three = true;
-		for (int i = 0; i < 3; i++) r.s.press(), three &= !r.s.home() && r.goodPin(), r.s.release();
-		check("sort: three pieces, one press each", three);
-	}
-	{
-		SortRig r;
-		r.s.press(), r.see(End::NOTHING, 100), r.see(End::ALLIANCE, 10);
-		bool ok = r.in();
-		r.see(End::ALLIANCE, 10);
-		check("sort: wrong-way pin: backwards at the 2nd reading", ok && r.back());
-		r.see(End::ALLIANCE, 100);
-		int kick = 100;
-		while (r.back() && kick < 1000) r.see(End::NOTHING, 10), kick += 10;
-		check("sort: the kick takes 240 to 400 ms", kick >= 240 && kick <= 400);
-		check("sort: ... then the pin goes in", r.goodPin() && r.s.kicks() == 1);
-		SortRig q;
-		q.s.press(), q.see(End::ALLIANCE, 20);
-		for (kick = 0; q.back() && kick < 1000; kick += 10) q.see(End::ALLIANCE, 10);
-		check("sort: a pin that stays in front is never kicked longer than 400 ms", kick == 400);
-	}
-	{
-		SortRig r;
-		r.s.press(), r.see(End::NOTHING, 50), r.see(End::ALLIANCE, 10), r.see(End::NOTHING, 50), r.see(End::YELLOW, 10), r.see(End::NOTHING, 50);
-		check("sort: one stray reading does nothing", r.in() && r.s.state() == S::WAITING);
-	}
-	{
-		SortRig r;
-		r.s.press();
-		int kicks = 0;
-		for (int i = 0; i < 20 && r.s.state() != S::PASS; i++) {
-			r.see(End::ALLIANCE, 20);
-			if (!r.back()) break;
-			kicks++;
-			while (r.back()) r.see(End::NOTHING, 10);
+		N last = N::NONE;
+		std::string notes;
+		for (int t = 0; t < most && r.s.state() != S::HOLD && r.s.state() != S::STUCK; t += 10) {
+			r.step(p.see(r, false));
+			last = r.s.takeNote();
+			if (last != N::NONE) notes += "NHASTD"[static_cast<int>(last)];
 		}
-		r.see(End::YELLOW, 20);
-		bool slow = r.creep();
-		r.seat = true, r.see(End::YELLOW, 10);
-		check("sort: a pin that keeps coming back wrong goes in after 8 kicks", kicks == 8 && slow && r.s.home());
+		return notes; // H = home, A = as it is, S = stuck, T = too many, D = dropped
+	};
+	{
+		SortRig r;
+		std::string notes = run({{End::YELLOW, End::RED}}, End::YELLOW, r);
+		check("sort: right-way pin: straight in, never backward", notes == "H" && r.states == "IFRTH" && r.s.flips() == 0 && r.s.first() == End::YELLOW && r.s.second() == End::RED);
+		r.see(End::NOTHING, 500);
+		check("sort: in = motor off, even with the button still held", r.mv == 0 && r.s.home());
 	}
 	{
 		SortRig r;
-		r.seat = true; // a cup folds the switch flat
-		r.s.press(), r.see(End::CLEAR, 100), r.see(End::DARK, 100);
-		bool ok = r.in();
-		r.see(End::NOTHING, 720);
-		ok &= r.in();
-		r.see(End::NOTHING, 20);
-		check("sort: right-way cup: 700 ms more after it has gone past, the switch is ignored", ok && r.off() && r.s.home() && r.s.kicks() == 0);
-		r.s.press(), r.see(End::DARK, 20);
-		ok = r.back();
-		int kick = 0;
-		while (r.back() && kick < 2000) r.see(kick < 60 ? End::DARK : End::NOTHING, 10), kick += 10;
-		ok &= kick >= 250 && kick <= 270; // 60 + 200 ms of nothing
-		r.see(End::CLEAR, 100), r.see(End::DARK, 100), r.see(End::NOTHING, 740);
-		check("sort: wrong-way cup: one kick, then in", ok && r.s.home() && r.s.kicks() == 1);
-		r.s.press(), r.see(End::DARK, 20);
-		for (kick = 0; r.back() && kick < 2000; kick += 10) r.see(End::CLEAR, 10);
-		check("sort: a cup is never kicked longer than 900 ms", kick == 900);
+		std::string notes = run({{End::RED, End::YELLOW}}, End::YELLOW, r);
+		check("sort: wrong-way pin: ONE flip, though the optical goes blank in the middle", notes == "H" && r.s.flips() == 1 && r.s.first() == End::YELLOW);
+		check("sort: the motor stops before it turns round", r.quickTurn == 0);
+		SortRig q;
+		notes = run({{End::YELLOW, End::BLUE}}, End::BLUE, q);
+		check("sort: our color on top (blue): flips a yellow-first pin", notes == "H" && q.s.flips() == 1 && q.s.first() == End::BLUE);
+		SortRig o;
+		notes = run({{End::RED, End::YELLOW}}, End::NOTHING, o);
+		check("sort: sorting off: takes it as it comes", notes == "H" && o.s.flips() == 0);
+	}
+	{
+		SortRig r, q;
+		std::string notes = run({{End::SOLID, End::CLEAR}}, End::YELLOW, r);
+		bool ok = notes == "H" && r.s.flips() == 0 && r.s.first() == End::SOLID;
+		notes = run({{End::CLEAR, End::SOLID}}, End::YELLOW, q);
+		check("sort: cups: solid half goes in first (on top), one flip if it's the wrong way", ok && notes == "H" && q.s.flips() == 1 && q.s.first() == End::SOLID);
+	}
+	{
+		SortRig r, q;
+		std::string notes = run({{End::RED, End::BLUE}}, End::YELLOW, r);
+		check("sort: a red-blue pin when we want yellow: taken in after both ends, and the driver knows", notes == "AH" && r.s.flips() == 1);
+		notes = run({{End::YELLOW, End::YELLOW}}, End::RED, q);
+		check("sort: a yellow-yellow pin when we want red: 3 flips at most, then in, and the driver knows", notes == "AH" && q.s.flips() == 3);
 	}
 	{
 		SortRig r;
-		r.s.press(), r.see(End::YELLOW, 50), r.see(End::ALLIANCE, 20);
+		r.s.press();
+		int raised = 0, raisedAt = -1;
+		Piece2 cup {{End::CLEAR, End::SOLID}, 99};
+		for (int t = 0; t < 9000 && r.s.state() != S::STUCK; t += 10) {
+			r.step(cup.see(r, false));
+			if (r.s.raise() && r.s.state() != S::STUCK) raised += 10, raisedAt = raisedAt < 0 ? r.s.flips() : raisedAt;
+		}
+		check("sort: a cup that won't flip: raises the intake 0.25 s only for the 3rd try, then STUCK", r.s.state() == S::STUCK && raised >= 240 && raised <= 250 && raisedAt == 3 && r.mv == 0 && r.s.raise());
+		r.s.release(), r.see(End::NOTHING, 500);
+		bool ok = r.s.state() == S::STUCK;
+		r.s.press();
+		check("sort: STUCK isn't forgotten: the next press goes on with the same piece", ok && r.s.state() == S::FEED && r.s.flips() == 3 && !r.s.raise());
+		SortRig q;
+		std::string notes = run({{End::CLEAR, End::SOLID}, 1}, End::YELLOW, q);
+		check("sort: a flip that didn't work: tries again", notes == "H" && q.s.flips() == 2 && q.s.first() == End::SOLID);
+	}
+	{
+		SortRig r;
+		r.s.press(), r.see(End::NOTHING, 200), r.see(End::RED, 30), r.see(End::NOTHING, 100);
+		check("sort: a stray reading does nothing", r.in_() && r.s.state() == S::FEED && r.s.flips() == 0);
+		r.see(End::UNCLEAR, 280);
+		int fast = r.mv;
+		r.see(End::UNCLEAR, 100);
+		check("sort: no clear color for 0.3 s: feeds slowly", fast == 10200 && r.mv == 4800 && r.s.state() == S::READ);
+	}
+	{
+		SortRig r;
+		r.s.press(), r.see(End::NOTHING, 100), r.see(End::YELLOW, 150), r.see(End::NOTHING, 50);
+		r.in.seat = true, r.see(End::NOTHING, 10);
+		check("sort: a pin stops as soon as switch D is pressed", r.s.home() && r.mv == 0);
+		SortRig q;
+		q.s.press(), q.see(End::NOTHING, 100), q.see(End::SOLID, 150);
+		q.in.seat = true, q.see(End::NOTHING, 100);
+		bool ok = !q.s.home();
+		q.in.claw = true, q.see(End::NOTHING, 10);
+		check("sort: a cup ignores switch D and stops at the claw", ok && q.s.home());
+		SortRig c;
+		c.in.claw = true; // the claw already holds something
+		c.s.press(), c.see(End::NOTHING, 100), c.see(End::SOLID, 150), c.see(End::NOTHING, 100);
+		check("sort: a piece that was in the claw before doesn't count as this one", !c.s.home());
+	}
+	{
+		SortRig r;
+		r.s.press(), r.see(End::NOTHING, 300);
+		r.jam = true;
 		int t = 0;
-		while (!r.off() && t < 5000) r.see(End::NOTHING, 10), t += 10;
-		check("sort: the seat switch never presses: stops after 1500 ms", t == 1500 && r.s.home());
-		r.s.press(), r.see(End::YELLOW, 50), r.see(End::NOTHING, 20);
-		bool ok = r.in();
-		r.see(End::NOTHING, 10);
-		check("sort: no 2nd color: slows after 30 ms of nothing", ok && r.creep());
-		r.jam = true, r.see(End::NOTHING, 1000);
-		check("sort: never a jam kick while creeping", r.creep());
+		while (r.s.state() != S::STUCK && t < 3000) r.step(End::YELLOW), t += 10;
+		check("sort: jammed 0.25 s: STUCK, motor off, never backward", t <= 400 && r.mv == 0 && r.states.find('X') == std::string::npos && r.s.takeNote() == N::STUCK);
+		SortRig q;
+		q.s.press(), q.see(End::NOTHING, 100);
+		for (t = 0; q.s.state() != S::STUCK && t < 5000; t += 10) q.step(End::YELLOW);
+		check("sort: not in after 2 s: STUCK", t >= 2000 && t <= 2200);
 	}
 	{
 		SortRig r;
-		r.s.press(), r.jam = true;
-		int t = 0;
-		while (!r.back() && t < 2000) r.see(End::NOTHING, 10), t += 10;
-		bool ok = t >= 450 && t <= 470;
-		for (t = 0; r.back() && t < 2000; t += 10) r.see(End::NOTHING, 10);
-		ok &= t == 150 && r.in() && r.s.state() == S::WAITING && r.s.kicks() == 0;
-		r.jam = false;
-		check("sort: a jam while waiting: the other way for 150 ms, then on, not counted as a kick", ok && r.goodPin());
-		SortRig q; // jammed while kicking a cup: forward for 150 ms, then the kick goes on
-		q.s.press(), q.see(End::DARK, 20), q.jam = true;
-		for (t = 0; q.back() && t < 2000; t += 10) q.see(End::DARK, 10);
-		ok = t < 500 && q.in() && q.s.state() == S::KICK;
-		q.jam = false, q.see(End::DARK, 150);
-		check("sort: a jam in a cup kick: the kick carries on after it", ok && q.back() && q.s.kicks() == 1);
+		r.s.press(true, false), r.see(End::NOTHING, 100), r.see(End::RED, 100);
+		bool ok = r.s.state() == S::STUCK && r.s.takeNote() == N::TOO_MANY;
+		SortRig q;
+		q.s.press(true, false), q.see(End::NOTHING, 100), q.see(End::SOLID, 100);
+		ok &= q.s.state() == S::TAKE_IN; // a cup on top of the pin is fine
+		SortRig b;
+		b.s.press(true, true), b.see(End::NOTHING, 100);
+		check("sort: at most 1 pin + 1 cup (SG6)", ok && b.mv == 0 && b.s.state() == S::IDLE && b.s.takeNote() == N::TOO_MANY);
+	}
+	{
+		SortRig r;
+		r.in.clawWorks = true;
+		r.s.press(), r.see(End::NOTHING, 100), r.see(End::SOLID, 100), r.see(End::NOTHING, 800);
+		bool ok = r.s.home() && r.s.takeNote() == N::HOME;
+		r.see(End::NOTHING, 1100);
+		check("sort: in, but nobody sees it for 1 s: dropped, feeds again", ok && r.s.takeNote() == N::DROPPED && r.s.state() == S::FEED);
+		SortRig q;
+		q.s.press(), q.see(End::NOTHING, 100), q.see(End::SOLID, 100), q.see(End::NOTHING, 3000);
+		check("sort: claw sensor not measured: never says dropped", q.s.home() && q.s.takeNote() == N::HOME);
 	}
 	{
 		bool ok = true;
-		for (int where = 0; where < 6; where++) {
+		for (int stop = 10; stop < 3000; stop += 10) { // let go at any moment
 			SortRig r;
-			r.s.press(), r.see(End::NOTHING, 50);
-			if (where == 1) r.see(End::ALLIANCE, 50);                         // KICK
-			if (where == 2) r.see(End::YELLOW, 50);                           // PASS
-			if (where == 3) r.see(End::YELLOW, 50), r.see(End::ALLIANCE, 50); // creeping
-			if (where == 4) r.see(End::CLEAR, 50), r.see(End::NOTHING, 300);  // a cup
-			if (where == 5) r.jam = true, r.see(End::NOTHING, 420);           // clearing a jam
-			ok &= !r.off() && (where != 5 || r.s.clearingJam()), r.s.release(), r.see(End::YELLOW, 10), ok &= r.off();
-			r.jam = false, r.s.press(), ok &= r.goodPin(); // and the next press starts fresh
+			Piece2 p {{End::RED, End::YELLOW}};
+			r.s.press();
+			for (int t = 0; t < stop; t += 10) r.step(p.see(r, false));
+			r.s.release();
+			r.step(End::RED);
+			ok &= r.mv == 0 && !r.s.running();
 		}
-		check("sort: letting go stops the motor in every state, the next press starts fresh", ok);
+		check("sort: letting go stops the motor at any moment (300 moments)", ok);
 	}
-	{
-		SortRig r;
-		r.s.pinFirst(false), r.s.cupFirst(false);
-		r.s.press(), r.see(End::YELLOW, 20);
-		bool ok = r.back();
-		r.s.press(), r.see(End::ALLIANCE, 20), ok &= r.in() && r.s.state() == S::PASS;
-		r.s.press(), r.see(End::CLEAR, 20), ok &= r.back();
-		check("sort: the other end first, if we choose that", ok);
+	{ // 20,000 pieces: every kind, both ways round, some flips fail, the optical sometimes blinks
+		std::mt19937 rng(3);
+		auto chance = [&](double p) { return std::uniform_real_distribution<double>(0, 1)(rng) < p; };
+		int good = 0, wrong = 0, stuck = 0, quick = 0, n = 20000;
+		for (int k = 0; k < n; k++) {
+			bool isPin = chance(0.5);
+			Piece2 p {{isPin ? End::RED : End::CLEAR, isPin ? End::YELLOW : End::SOLID}, chance(0.1) ? 1 : 0};
+			if (chance(0.5)) std::swap(p.ends[0], p.ends[1]);
+			SortRig r;
+			r.s.press();
+			for (int t = 0; t < 9000 && r.s.state() != S::HOLD && r.s.state() != S::STUCK; t += 10) r.step(chance(0.02) ? End::NOTHING : p.see(r, false));
+			if (r.s.state() == S::HOLD) (r.s.first() == (isPin ? End::YELLOW : End::SOLID) && p.ends[0] == r.s.first() ? good : wrong)++;
+			else stuck++;
+			quick += r.quickTurn;
+		}
+		printf("      pretend intake, 20,000 pieces: %d right, %d wrong way, %d stuck\n", good, wrong, stuck);
+		// a few go wrong when the optical blinks twice while the first end goes past: the back end is then the first clear one
+		check("sort: the pretend intake gets them right (less than 1 in 1000 wrong)", wrong < n / 1000 && good >= n * 0.99 && quick == 0);
 	}
 }
 
@@ -537,32 +591,32 @@ static void toggles() {
 		check("toggle: position 5 in off and 10 deg turned: still the right wall (100,000 tries)", ok);
 	}
 	check("toggle: not at one: middle of the field, or facing away", at(0, 0, 270) == Wall::NONE && at(-63.5f, 0, 90) == Wall::NONE && at(-63.5f, -50, 270) == Wall::NONE);
-	// a pretend toggle: 200 motor degrees turn it one face up, backing 2 in with the puller holding it pulls one face the other way
-	struct Setup { double faceDeg = 200, pullLift = 2, pullIn = 2; bool works = true, agree = true, liftWorks = true; int stopAt = -1; };
-	struct Try { ToggleJob::Result how; int turned, pulled, ms, blind; double ahead, lift; bool out; };
+	// a pretend toggle: 200 motor degrees turn it one face up, backing 2 in with the puller down pulls one face the other way
+	struct Setup { double pullIn = 2; bool works = true, agree = true, barIn = true, sorterEmpty = true; int stopAt = -1; };
+	struct Try { ToggleJob::Result how; int turned, pulled, ms, blind; double ahead; bool puller, out; };
 	auto play = [](Wall wall, Face from, bool red, Setup s) {
 		const Face order[2][3] = {{Face::YELLOW, Face::BLUE, Face::RED}, {Face::YELLOW, Face::RED, Face::BLUE}};
 		const Face* o = order[wall == Wall::RED_STATION || wall == Wall::AUDIENCE ? 0 : 1];
 		int face = 0;
 		while (o[face] != from) face++;
 		ToggleJob j;
-		j.FACE_DEG = s.faceDeg, j.PULL_LIFT_IN = s.pullLift, j.PULL_IN = s.pullIn;
+		j.PULL_IN = s.pullIn;
 		j.start(red);
-		double deg = 0, ahead = 0, turned = 0, pulled = 0, lift = 0, want = 0;
-		int ms = 0, moves = 0, blind = 0, seen = 0;
+		double deg = 0, ahead = 0, turned = 0, pulled = 0;
+		bool puller = false;
+		int ms = 0, down = 0, moves = 0, blind = 0, seen = 0;
 		bool moving = false;
 		while (j.busy() && ms < 20000) {
 			double part = std::fmod(std::abs(turned / 200 - pulled / 2), 1);
 			Face now = part > 0.1 && part < 0.9 ? Face::UNCLEAR : o[((face + static_cast<int>(std::lround(turned / 200 - pulled / 2))) % 3 + 3) % 3];
-			ToggleJob::Power p = j.update(wall, now, s.agree ? now : Face::UNCLEAR, deg, ahead, lift, 10);
-			bool pulling = p.drive < 0 && std::abs(lift - 2) < 0.4;
+			ToggleJob::Power p = j.update({wall, now, s.agree ? now : Face::UNCLEAR, deg, ahead, s.barIn, s.sorterEmpty}, 10);
+			puller = p.puller, down = puller ? down + 10 : 0;
+			bool pulling = p.drive < 0 && down >= 200;
 			bool m = p.turner != 0 || pulling;
-			seen = m || p.drive != 0 || !std::isnan(p.lift) ? 0 : seen + 10;
+			seen = m || p.drive != 0 || p.puller ? 0 : seen + 10;
 			if (seen >= 100) moves = 0;
 			if (m && !moving && moves++ > 0) blind++; // a second move without 100 ms of reading
 			moving = m;
-			if (!std::isnan(p.lift)) want = p.lift;
-			if (s.liftWorks) lift += std::clamp(want - lift, -0.3, 0.3);
 			deg += p.turner * 20, turned += s.works ? p.turner * 20 : 0;
 			double step = p.drive < 0 || ahead < 0 ? p.drive * 0.002 : 0;
 			if (pulling && s.works) pulled -= step;
@@ -570,10 +624,10 @@ static void toggles() {
 			if ((ms += 10) == s.stopAt) {
 				bool out = j.pullerOut();
 				j.stop();
-				return Try {j.how(), 0, 0, ms, 0, ahead, lift, out};
+				return Try {j.how(), 0, 0, ms, 0, ahead, puller, out};
 			}
 		}
-		return Try {j.how(), static_cast<int>(std::lround(turned / 200)), static_cast<int>(std::lround(pulled / 2)), ms, blind, ahead, lift, false};
+		return Try {j.how(), static_cast<int>(std::lround(turned / 200)), static_cast<int>(std::lround(pulled / 2)), ms, blind, ahead, puller, false};
 	};
 	{ // every wall, every color, both alliances
 		bool ok = true;
@@ -581,7 +635,7 @@ static void toggles() {
 		for (int w = 0; w < 4; w++) for (int us = 0; us < 2; us++) for (int f = 0; f < 3; f++) {
 			Try t = play(walls[w], faces[f], us == 0, {});
 			ToggleMove m = table[w / 2][us][f];
-			ok &= t.how == ToggleJob::OURS && t.turned == (m == T) && t.pulled == (m == P) && t.blind == 0 && t.lift < 0.4;
+			ok &= t.how == ToggleJob::OURS && t.turned == (m == T) && t.pulled == (m == P) && t.blind == 0 && !t.puller;
 			slowest = std::max(slowest, t.ms);
 		}
 		printf("      slowest toggle in this pretend run: %d ms\n", slowest);
@@ -590,17 +644,19 @@ static void toggles() {
 	Try t = play(Wall::RED_STATION, Face::RED, true, {});
 	check("toggle: already ours: never moves", t.how == ToggleJob::OURS && t.ahead == 0);
 	t = play(Wall::RED_STATION, Face::YELLOW, true, {.pullIn = 0});
-	check("toggle: pull not measured: says so, doesn't move", t.how == ToggleJob::PULL_NOT_SET && t.ahead == 0 && t.lift == 0);
+	check("toggle: pull not measured: says so, doesn't move", t.how == ToggleJob::PULL_NOT_SET && t.ahead == 0 && !t.puller);
 	t = play(Wall::RED_STATION, Face::BLUE, true, {.agree = false});
 	check("toggle: the opticals disagree: does nothing", t.how == ToggleJob::CANT_READ && t.turned == 0 && t.ahead == 0);
 	t = play(Wall::RED_STATION, Face::BLUE, true, {.works = false});
 	check("toggle: it doesn't turn: tries twice, then gives up", t.how == ToggleJob::NOT_MOVED && t.blind == 0);
 	t = play(Wall::RED_STATION, Face::YELLOW, true, {.works = false});
-	check("toggle: the pull slips: a new reading before the second try, then gives up", t.how == ToggleJob::NOT_MOVED && t.blind == 0 && t.lift < 0.4);
-	t = play(Wall::RED_STATION, Face::YELLOW, true, {.liftWorks = false});
-	check("toggle: the lift doesn't get there: never backs up", t.how == ToggleJob::LIFT_STUCK && t.ahead == 0);
-	t = play(Wall::RED_STATION, Face::BLUE, true, {.faceDeg = 0});
-	check("toggle: FACE_DEG not measured: never turns", t.how == ToggleJob::NOT_MEASURED && t.turned == 0);
+	check("toggle: the pull slips: a new reading before the second try, then gives up", t.how == ToggleJob::NOT_MOVED && t.blind == 0 && !t.puller);
+	t = play(Wall::RED_STATION, Face::YELLOW, true, {.barIn = false});
+	check("toggle: 4-bar out: never drops the puller (24 in limit)", t.how == ToggleJob::BAR_OUT && t.ahead == 0 && !t.puller);
+	t = play(Wall::RED_STATION, Face::BLUE, true, {.sorterEmpty = false});
+	check("toggle: a piece in the sorter: doesn't turn", t.how == ToggleJob::SORTER_FULL && t.turned == 0);
+	t = play(Wall::RED_STATION, Face::YELLOW, true, {.sorterEmpty = false});
+	check("toggle: a piece in the sorter: pulling is fine", t.how == ToggleJob::OURS && t.pulled == 1);
 	t = play(Wall::RED_STATION, Face::YELLOW, true, {.stopAt = 300});
 	check("toggle: the driver can stop it, and it knows the puller is out", t.how == ToggleJob::STOPPED && t.out);
 	{ // driver control: it starts by itself
@@ -621,20 +677,6 @@ static void toggles() {
 		check("auto toggle: the other team changes it back while we're there: starts again", run(Wall::FAR, P, 0, true, 150) == 1);
 		w.finished(true);
 		check("auto toggle: not while driving, with the lift up, or when the opticals disagree", run(Wall::FAR, T, 20, true, 2000) == 0 && run(Wall::FAR, T, 0, false, 2000) == 0 && run(Wall::FAR, ToggleMove::NOTHING, 0, true, 2000) == 0);
-	}
-	{ // the intake pops up while a cup gets flipped, not for a pin
-		ColorSort s;
-		s.press();
-		int cup = 0, pin = 0;
-		for (int i = 0; i < 100; i++) s.update(i < 5 ? End::DARK : End::NOTHING, false, 600, 10), cup += s.popUp() * 10;
-		s.press();
-		for (int i = 0; i < 100; i++) s.update(i < 5 ? End::ALLIANCE : End::NOTHING, false, 600, 10), pin += s.popUp() * 10;
-		check("color sort: a cup's flip pops the intake up for 0.25 s, a pin's doesn't", cup == 250 && pin == 0);
-		s.press();
-		for (int i = 0; i < 5; i++) s.update(End::DARK, false, 600, 10);
-		bool was = s.popUp();
-		s.release();
-		check("color sort: letting go brings it down", was && !s.popUp());
 	}
 }
 
