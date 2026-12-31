@@ -65,7 +65,7 @@ const Port PORTS[] = {
 /** How many measurements in config.hpp are still placeholders. */
 int unmeasured() {
 	double values[] = {CASCADE_IN_PER_DEG, CASCADE_TRAVEL, CLAW_HEIGHT_DOWN, static_cast<double>(CLAW_PIN_MM), static_cast<double>(LANDED_CURRENT_MA),
-	                   TOGGLE_FACE_DEG, HELD_PIECE_BELOW_CLAW_IN, WALL_STACK_GRAB_IN};
+	                   TOGGLE_FACE_DEG, PULLER_LIFT_IN, PULL_BACK_IN, HELD_PIECE_BELOW_CLAW_IN, WALL_STACK_GRAB_IN};
 	int n = 0;
 	for (double v : values)
 		if (v == 0) n++;

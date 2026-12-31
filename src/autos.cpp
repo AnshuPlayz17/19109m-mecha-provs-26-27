@@ -844,10 +844,16 @@ const AutoEntry AUTOS[] = {
 };
 const int AUTO_COUNT = sizeof(AUTOS) / sizeof(AUTOS[0]);
 
+bool placeAtStart() {
+	const AutoEntry& a = AUTOS[selectedAuto];
+	bool real = a.startX != 0 || a.startY != 0; // "do nothing" and the tests have no start spot
+	chassis.setPose(mx(a.startX), my(a.startY), mh(a.startHeading));
+	placeKnown(real);
+	return real;
+}
+
 void runSelectedAuto() {
 	const AutoEntry& a = AUTOS[selectedAuto];
-	chassis.setPose(mx(a.startX), my(a.startY), mh(a.startHeading));
-	// the driver's toggle button needs to know where the robot is, so only trust a real start spot
-	placeKnown(ROUTES_FIT_ROBOT && (a.startX != 0 || a.startY != 0));
+	placeAtStart();
 	a.run();
 }

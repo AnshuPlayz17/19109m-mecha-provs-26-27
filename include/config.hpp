@@ -49,7 +49,7 @@ constexpr std::int8_t CASCADE_ROT = 19;
 constexpr char WEDGE_PISTON = 'A';        // front wedge: 2 pistons, 1 solenoid
 constexpr char ARM_FLIP_PISTON = 'B';     // tilts the claw: in = it reaches down, out = the piece stands up
 constexpr char INTAKE_RAISE_PISTON = 'C'; // lifts the intake; the color sort also pops it up while flipping a cup
-// E and F are free. The toggle puller has no piston
+// E and F are free. The toggle puller has no piston: the lift's height puts it out and folds it
 constexpr char CASCADE_BOTTOM_SWITCH = 'G'; // limit switch pressed when the cascade is all the way down: re-zeroes the height
 constexpr char MATCHLOAD_SWITCH = 'H'; // limit switch on the matchload aligner: pressed when it touches the loader
 constexpr char SEAT_SWITCH = 'D'; // color sort: limit switch a lone pin presses when it is all the way in (a cup folds it flat)
@@ -214,6 +214,9 @@ constexpr double CUP_SATURATION_MAX = 0.25;  // 0-1: less colorful than this = t
 // ============================================================================
 
 constexpr double TOGGLE_FACE_DEG = 0;        // MEASURE: how far the intake motor turns to bring the next face up. Until then it never turns a toggle
+constexpr double PULLER_LIFT_IN = 0;         // MEASURE: lift height where the puller holds the toggle (about 1.5 to 3). Until then it never pulls
+constexpr double PULL_BACK_IN = 0;           // MEASURE: how far to back up to pull ONE face
+constexpr double PULLER_FOLD_IN = 0;         // PLANNED: lift height where the puller is folded again (0 = all the way down)
 constexpr int TOGGLE_INTAKE_POWER = 127;     // -127..127: make it negative if the toggle needs the intake run backwards
 constexpr float TOGGLE_HALF_BAR_IN = 13;     // the toggle bar reaches this far to each side of the middle of its wall
 constexpr float TOGGLE_REACH_IN = 3.5;       // PLANNED: how close the robot's front must be to the wall to count as "at the toggle"

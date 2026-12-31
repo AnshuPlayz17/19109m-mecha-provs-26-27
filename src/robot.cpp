@@ -552,6 +552,7 @@ double fourBarDegrees() {
 namespace {
 std::atomic<bool> known {false};
 mlib::ToggleJob toggleJob;
+double toggleLift = NAN; // where the toggle job sent the lift last
 
 double robotAhead() { // how far it is along the way it faces
 	lemlib::Pose p = chassis.getPose(true);
@@ -572,17 +573,6 @@ mlib::Face toggleFace(pros::Optical& sensor) {
 	return mlib::Face::UNCLEAR;
 }
 
-bool atOurToggle() {
-	if (toggleFace(opticalLeft) == mlib::Face::UNCLEAR || toggleFace(opticalRight) == mlib::Face::UNCLEAR) return false;
-	// red's station wall is on the left (x = -WALL), blue's on the right
-	float x = (field::WALL - ROBOT_HALF_LENGTH) * (isRed ? -1 : 1);
-	chassis.setPose(x, 0, isRed ? 270 : 90);
-	// a side sensor gives y. The robot can only be this far from the middle and still have its front on the toggle
-	wallResetBlend(1.0f, TOGGLE_HALF_BAR_IN + ROBOT_HALF_WIDTH);
-	known = true;
-	return true;
-}
-
 mlib::Wall toggleHere() {
 	if (!known) return mlib::Wall::NONE;
 	lemlib::Pose p = chassis.getPose();
@@ -597,12 +587,17 @@ mlib::ToggleMove toggleAdvice() {
 
 void toggleStart() {
 	toggleJob.FACE_DEG = TOGGLE_FACE_DEG;
+	toggleJob.PULL_LIFT_IN = cascadeSetUp() ? PULLER_LIFT_IN : 0; // it can't pull before the lift is measured
+	toggleJob.PULL_IN = PULL_BACK_IN;
+	toggleJob.FOLD_LIFT_IN = PULLER_FOLD_IN;
+	toggleLift = NAN;
 	toggleJob.start(isRed);
 }
 
 bool toggleStep() {
 	mlib::ToggleJob::Power p = toggleJob.update(toggleHere(), toggleFace(opticalLeft), toggleFace(opticalRight),
-	                                            intakeMotor.get_position(), robotAhead(), 10);
+	                                            intakeMotor.get_position(), robotAhead(), cascadeInches(), 10);
+	if (!std::isnan(p.lift) && p.lift != toggleLift) cascadeTo(toggleLift = p.lift);
 	intake(p.turner * TOGGLE_INTAKE_POWER);
 	chassis.tank(p.drive, p.drive, true);
 	return toggleJob.busy();
@@ -610,6 +605,7 @@ bool toggleStep() {
 
 void toggleStop() {
 	if (!toggleJob.busy()) return;
+	if (toggleJob.pullerOut()) cascadeTo(PULLER_FOLD_IN);
 	toggleJob.stop();
 	intake(0);
 	chassis.tank(0, 0, true);
@@ -619,11 +615,12 @@ const char* toggleHow() {
 	using J = mlib::ToggleJob;
 	switch (toggleJob.how()) { // at most 19 letters, for the controller
 		case J::OURS: return "TOGGLE OURS";
-		case J::NO_PLACE: return known ? "NOT AT A TOGGLE?" : "WHERE AM I? HOLD A";
+		case J::NO_PLACE: return known ? "NOT AT A TOGGLE?" : "PLACE NOT KNOWN";
 		case J::CANT_READ: return "TOGGLE NOT CLEAR";
-		case J::NEEDS_PULL: return "NEEDS A PULL";
+		case J::PULL_NOT_SET: return "PULL NOT MEASURED";
+		case J::LIFT_STUCK: return "LIFT STUCK";
 		case J::NOT_MEASURED: return "MEASURE FACE_DEG";
-		case J::NOT_TURNED: return "DIDN'T TURN";
+		case J::NOT_MOVED: return "TOGGLE DIDN'T MOVE";
 		case J::BUSY: return "TOGGLE...";
 		default: return "TOGGLE STOPPED";
 	}

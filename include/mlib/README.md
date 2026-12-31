@@ -64,7 +64,7 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 ### `toggle.hpp`: turn it or pull it?
 - **`toggleWall`**: which of the 4 walls' toggles the front is at. The position may be some inches off: it only has to pick the right wall.
 - **`toggleMove`**: the team's table. The wall and the upper face's color say turn, pull or leave it.
-- **`ToggleJob`**: reads it, turns ONE face, backs off, reads again. Does nothing if the two opticals disagree.
+- **`ToggleJob`**: reads it, moves ONE face (turn: turners, then back off; pull: lift to the puller, back up once, fold it), reads again. Never moves twice without a new reading. Does nothing if the two opticals disagree.
 - Used in: `src/robot.cpp` (Up button and autos), the screens.
 
 ### `recorder.hpp`: what really happened?

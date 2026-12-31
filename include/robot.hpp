@@ -132,12 +132,10 @@ bool loadFromBack();
 bool loadFromIntake(int timeout = 3000);
 
 // ---- where are we? ----
-/** Whether the position is real: an auto started from its start spot, or the driver set it (atOurToggle). */
+/** Whether the position is real. An auto sets it from its start spot; the tracking wheels and wall sensors keep it right
+ * for the rest of the match, so the driver never has to do anything. */
 bool placeKnown();
 void placeKnown(bool known);
-/** The driver says: "the front is straight on the toggle on OUR station wall". Sets the position and heading from that.
- * Returns false (and changes nothing) if the two opticals don't both see a toggle. */
-bool atOurToggle();
 
 // ---- toggles ----
 /** What each toggle optical sees: the upper face. UNCLEAR if nothing is close or the color isn't clear. */

@@ -53,15 +53,17 @@ constexpr int DEADBAND = 5;
  *   press again for the next one. The intake can't spit a piece out (running it backwards only flips the piece).
  *   X: 4-bar up and out the back / low    Y: front wedge out / in
  *   Left: arm flip (claw tilt)    Right: intake up / down
- *   Up: set the toggle in front to our color (reads it, turns one face, backs off, reads again). Touch a stick to stop it.
- *   A (hold half a second): "my front is straight on the toggle on OUR station wall". Tells the robot where it is.
+ *   Up: set the toggle in front to our color (reads it, turns or pulls one face, reads again). Touch a stick to stop it.
+ *   It knows which toggle that is from where the auto started and how it drove since.
  *   Buzzes: -- the claw dropped its piece    -. a piece got lost in the intake    ... intake jam    .- 4-bar stuck
- *   Off the field only: hold Down, then Left / Right picks the auto and A the alliance. B + Down together runs the picked auto (with the report).
+ *   Off the field only: hold Down, then Left / Right picks the auto and A the alliance (do it on the start spot:
+ *   that's how it knows where it is without running an auto). B + Down together runs the picked auto (with the report).
  */
 void opcontrol() {
+	if (!placeKnown()) placeAtStart(); // no auto ran: it still stands on the picked auto's start spot
+	int placedFor = selectedAuto * 2 + isRed;
 	liveResets(placeKnown()); // keep the position right from the walls while driving too (only if it was known)
 	toggleStop(); // in case the field cut an auto off mid-run
-	int holdA = 0;
 	intake(0);
 	bool wasHome = piece_home();
 	while (true) {
@@ -72,8 +74,9 @@ void opcontrol() {
 		// with the lift up: speed up and brake gently, so it doesn't tip
 		static int gentle = 0;
 		gentle = liftIsUp() ? mlib::ramp(gentle, throttle, cfg::LIFT_UP_DRIVE_STEP) : throttle;
-		static bool toggling = false; // the toggle button drives by itself for a moment; touching a stick or L2 stops it
-		if (toggling && (throttle != 0 || turn != 0 || controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2))) toggleStop(), toggling = false;
+		static bool toggling = false; // the toggle button drives by itself for a moment; touching a stick, the lift or L2 stops it
+		if (toggling && (throttle != 0 || turn != 0 || controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2) || controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1) ||
+		                 controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2) || controller.get_digital(pros::E_CONTROLLER_DIGITAL_B))) toggleStop(), toggling = false;
 		if (toggling) {
 			toggling = toggleStep();
 			if (!toggling) {
@@ -146,13 +149,11 @@ void opcontrol() {
 		}
 		// Down held = picking the auto off the field (ui.cpp), so Left, Right and A don't move anything then
 		bool picking = !pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN);
-		// "I'm at our station wall's toggle": hold A for half a second
-		holdA = !picking && controller.get_digital(pros::E_CONTROLLER_DIGITAL_A) ? holdA + 10 : 0;
-		if (holdA == 500) {
-			bool ok = atOurToggle();
-			if (ok) liveResets(true);
-			ui::say(ok ? "PLACE SET" : "NO TOGGLE SEEN");
-			controller.rumble(ok ? "." : "--");
+		// practice: picking an auto also says "I'm standing on its start spot"
+		if (!pros::competition::is_connected() && placedFor != selectedAuto * 2 + isRed) {
+			placedFor = selectedAuto * 2 + isRed;
+			ui::say(placeAtStart() ? "PLACE: START SPOT" : "PLACE NOT KNOWN");
+			liveResets(placeKnown());
 		}
 
 		// pistons and the 4-bar

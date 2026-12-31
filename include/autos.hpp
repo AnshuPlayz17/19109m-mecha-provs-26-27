@@ -17,6 +17,9 @@ struct AutoEntry {
 extern const AutoEntry AUTOS[];
 extern const int AUTO_COUNT;
 
+/** The robot stands on the picked auto's start spot: sets the position from it. False if that auto has no spot. */
+bool placeAtStart();
+
 /** Which auto is picked (index into AUTOS). */
 extern std::atomic<int> selectedAuto;
 /** true = red, false = blue. */

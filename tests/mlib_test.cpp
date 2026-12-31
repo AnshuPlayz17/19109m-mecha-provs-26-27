@@ -512,6 +512,7 @@ static void toggles() {
 	bool same = true;
 	for (int w = 0; w < 4; w++) for (int us = 0; us < 2; us++) for (int f = 0; f < 3; f++) same &= toggleMove(walls[w], faces[f], us == 0) == table[w / 2][us][f];
 	check("toggle: all 24 cases of the team's table", same);
+	check("toggle: we're red, blue toggle on the blue side: PULL", toggleMove(Wall::BLUE_STATION, Face::BLUE, true) == ToggleMove::PULL && toggleMove(Wall::FAR, Face::BLUE, true) == ToggleMove::PULL);
 	check("toggle: no wall or no clear color = do nothing", toggleMove(Wall::NONE, Face::RED, true) == ToggleMove::NOTHING && toggleMove(Wall::FAR, Face::UNCLEAR, true) == ToggleMove::NOTHING);
 	{ // the table fits a real 3-sided toggle: every wall has one fixed order of colors, and both moves end on our color
 		bool ok = true;
@@ -536,42 +537,72 @@ static void toggles() {
 		check("toggle: position 5 in off and 10 deg turned: still the right wall (100,000 tries)", ok);
 	}
 	check("toggle: not at one: middle of the field, or facing away", at(0, 0, 270) == Wall::NONE && at(-63.5f, 0, 90) == Wall::NONE && at(-63.5f, -50, 270) == Wall::NONE);
-	// a pretend toggle: turning brings the next face up every 200 motor degrees
-	struct Try { ToggleJob::Result how; int faces, ms; double ahead; };
-	auto play = [](Wall wall, int face, bool red, double faceDeg, bool works, bool agree, int stopAt = -1) {
+	// a pretend toggle: 200 motor degrees turn it one face up, backing 2 in with the puller holding it pulls one face the other way
+	struct Setup { double faceDeg = 200, pullLift = 2, pullIn = 2; bool works = true, agree = true, liftWorks = true; int stopAt = -1; };
+	struct Try { ToggleJob::Result how; int turned, pulled, ms, blind; double ahead, lift; bool out; };
+	auto play = [](Wall wall, Face from, bool red, Setup s) {
 		const Face order[2][3] = {{Face::YELLOW, Face::BLUE, Face::RED}, {Face::YELLOW, Face::RED, Face::BLUE}};
 		const Face* o = order[wall == Wall::RED_STATION || wall == Wall::AUDIENCE ? 0 : 1];
+		int face = 0;
+		while (o[face] != from) face++;
 		ToggleJob j;
-		j.FACE_DEG = faceDeg;
+		j.FACE_DEG = s.faceDeg, j.PULL_LIFT_IN = s.pullLift, j.PULL_IN = s.pullIn;
 		j.start(red);
-		double deg = 0, ahead = 0, turned = 0;
-		int ms = 0;
-		while (j.busy() && ms < 10000) {
-			double part = std::fmod(turned / 200, 1);
-			Face now = part > 0.1 && part < 0.9 ? Face::UNCLEAR : o[(face + static_cast<int>(std::lround(turned / 200))) % 3];
-			ToggleJob::Power p = j.update(wall, now, agree ? now : Face::UNCLEAR, deg, ahead, 10);
-			deg += p.turner * 20, turned += works ? p.turner * 20 : 0;
-			if (p.drive < 0 || ahead < 0) ahead += p.drive * 0.002;
-			if ((ms += 10) == stopAt) j.stop();
+		double deg = 0, ahead = 0, turned = 0, pulled = 0, lift = 0, want = 0;
+		int ms = 0, moves = 0, blind = 0, seen = 0;
+		bool moving = false;
+		while (j.busy() && ms < 20000) {
+			double part = std::fmod(std::abs(turned / 200 - pulled / 2), 1);
+			Face now = part > 0.1 && part < 0.9 ? Face::UNCLEAR : o[((face + static_cast<int>(std::lround(turned / 200 - pulled / 2))) % 3 + 3) % 3];
+			ToggleJob::Power p = j.update(wall, now, s.agree ? now : Face::UNCLEAR, deg, ahead, lift, 10);
+			bool pulling = p.drive < 0 && std::abs(lift - 2) < 0.4;
+			bool m = p.turner != 0 || pulling;
+			seen = m || p.drive != 0 || !std::isnan(p.lift) ? 0 : seen + 10;
+			if (seen >= 100) moves = 0;
+			if (m && !moving && moves++ > 0) blind++; // a second move without 100 ms of reading
+			moving = m;
+			if (!std::isnan(p.lift)) want = p.lift;
+			if (s.liftWorks) lift += std::clamp(want - lift, -0.3, 0.3);
+			deg += p.turner * 20, turned += s.works ? p.turner * 20 : 0;
+			double step = p.drive < 0 || ahead < 0 ? p.drive * 0.002 : 0;
+			if (pulling && s.works) pulled -= step;
+			ahead = std::min(0.0, ahead + step);
+			if ((ms += 10) == s.stopAt) {
+				bool out = j.pullerOut();
+				j.stop();
+				return Try {j.how(), 0, 0, ms, 0, ahead, lift, out};
+			}
 		}
-		return Try {j.how(), static_cast<int>(std::lround(turned / 200)), ms, ahead};
+		return Try {j.how(), static_cast<int>(std::lround(turned / 200)), static_cast<int>(std::lround(pulled / 2)), ms, blind, ahead, lift, false};
 	};
-	Try t = play(Wall::RED_STATION, 1, true, 200, true, true);
-	check("toggle: blue at our wall: one face, back off, read again, ours", t.how == ToggleJob::OURS && t.faces == 1 && t.ahead < -1.4 && t.ms < 1500);
-	t = play(Wall::BLUE_STATION, 0, true, 200, true, true);
-	check("toggle: yellow at the blue wall: the same", t.how == ToggleJob::OURS && t.faces == 1);
-	t = play(Wall::RED_STATION, 2, true, 200, true, true);
-	check("toggle: already ours: never moves", t.how == ToggleJob::OURS && t.faces == 0 && t.ahead == 0);
-	t = play(Wall::RED_STATION, 0, true, 200, true, true);
-	check("toggle: needs a pull: says so and never turns it", t.how == ToggleJob::NEEDS_PULL && t.faces == 0 && t.ahead == 0);
-	t = play(Wall::RED_STATION, 1, true, 200, true, false);
-	check("toggle: the opticals disagree: does nothing", t.how == ToggleJob::CANT_READ && t.faces == 0 && t.ahead == 0);
-	t = play(Wall::RED_STATION, 1, true, 200, false, true);
-	check("toggle: it doesn't turn: tries twice, then gives up", t.how == ToggleJob::NOT_TURNED && t.ms < 5000);
-	t = play(Wall::RED_STATION, 1, true, 0, true, true);
-	check("toggle: FACE_DEG not measured: never turns", t.how == ToggleJob::NOT_MEASURED && t.faces == 0);
-	t = play(Wall::RED_STATION, 1, true, 200, true, true, 150);
-	check("toggle: the driver can stop it", t.how == ToggleJob::STOPPED && t.ms == 150);
+	{ // every wall, every color, both alliances
+		bool ok = true;
+		int slowest = 0;
+		for (int w = 0; w < 4; w++) for (int us = 0; us < 2; us++) for (int f = 0; f < 3; f++) {
+			Try t = play(walls[w], faces[f], us == 0, {});
+			ToggleMove m = table[w / 2][us][f];
+			ok &= t.how == ToggleJob::OURS && t.turned == (m == T) && t.pulled == (m == P) && t.blind == 0 && t.lift < 0.4;
+			slowest = std::max(slowest, t.ms);
+		}
+		printf("      slowest toggle in this pretend run: %d ms\n", slowest);
+		check("toggle: all 24 cases played: the right one move, ours, puller folded", ok);
+	}
+	Try t = play(Wall::RED_STATION, Face::RED, true, {});
+	check("toggle: already ours: never moves", t.how == ToggleJob::OURS && t.ahead == 0);
+	t = play(Wall::RED_STATION, Face::YELLOW, true, {.pullIn = 0});
+	check("toggle: pull not measured: says so, doesn't move", t.how == ToggleJob::PULL_NOT_SET && t.ahead == 0 && t.lift == 0);
+	t = play(Wall::RED_STATION, Face::BLUE, true, {.agree = false});
+	check("toggle: the opticals disagree: does nothing", t.how == ToggleJob::CANT_READ && t.turned == 0 && t.ahead == 0);
+	t = play(Wall::RED_STATION, Face::BLUE, true, {.works = false});
+	check("toggle: it doesn't turn: tries twice, then gives up", t.how == ToggleJob::NOT_MOVED && t.blind == 0);
+	t = play(Wall::RED_STATION, Face::YELLOW, true, {.works = false});
+	check("toggle: the pull slips: a new reading before the second try, then gives up", t.how == ToggleJob::NOT_MOVED && t.blind == 0 && t.lift < 0.4);
+	t = play(Wall::RED_STATION, Face::YELLOW, true, {.liftWorks = false});
+	check("toggle: the lift doesn't get there: never backs up", t.how == ToggleJob::LIFT_STUCK && t.ahead == 0);
+	t = play(Wall::RED_STATION, Face::BLUE, true, {.faceDeg = 0});
+	check("toggle: FACE_DEG not measured: never turns", t.how == ToggleJob::NOT_MEASURED && t.turned == 0);
+	t = play(Wall::RED_STATION, Face::YELLOW, true, {.stopAt = 300});
+	check("toggle: the driver can stop it, and it knows the puller is out", t.how == ToggleJob::STOPPED && t.out);
 	{ // the intake pops up while a cup gets flipped, not for a pin
 		ColorSort s;
 		s.press();
