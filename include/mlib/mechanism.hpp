@@ -29,6 +29,28 @@ class StallGuard {
 		int stuck = 0;
 };
 
+/** What the 4-bar may not do at the same time as something else (the robot would hit itself or be over 24 in). */
+struct BarRules {
+	double SPIN_FROM = 30, SPIN_TO = 110; // between these angles the intake motor has to be off, and the 4-bar never stops here
+	double IN_DEG = 3;                    // up to here it's tucked in
+	double STAND_LIFT_IN = 1.5;           // claw stood up and 4-bar in: the lift at least this high
+
+	enum Block { OK, PULLER_DOWN, STOPS_HALFWAY, CLAW_WIDE, LIFT_TOO_LOW };
+
+	/** Whether going from one angle to the other passes the part where the intake has to be off. */
+	bool passes(double from, double to) const { return std::max(from, to) > SPIN_FROM && std::min(from, to) < SPIN_TO; }
+	/** Claw stood up, 4-bar tucked in: only with the lift up. A height that isn't known (NAN) counts as low. */
+	bool standOk(double degrees, double lift) const { return degrees > IN_DEG || lift >= STAND_LIFT_IN; }
+	/** May it go from `now` to `goal`? */
+	Block mayGo(double now, double goal, bool pullerDown, bool clawWide, bool clawStands, double lift) const {
+		if (pullerDown) return PULLER_DOWN;
+		if (goal > SPIN_FROM && goal < SPIN_TO) return STOPS_HALFWAY;
+		if (clawWide && now <= SPIN_FROM && goal > SPIN_FROM) return CLAW_WIDE;
+		if (clawStands && !standOk(goal, lift)) return LIFT_TOO_LOW;
+		return OK;
+	}
+};
+
 /** The 4-bar: goes to an angle and lets go of the power there, so it never keeps pushing on a hard stop.
  * Stalled on the way: backs off a little and waits for the next command. */
 class FourBar {
@@ -102,6 +124,10 @@ class MotorClaw {
 			had = false;
 			timer = 0;
 		}
+		/** It was only opened a little (OPEN_MS was short): open the rest of the way. */
+		void widen() {
+			if (state == WIDE) state = OUT, timer = 0;
+		}
 		/** Returns +1 = in, -1 = out, 0 = off. */
 		int update(bool sees, bool sensorWorks, int ms) {
 			timer += ms;
@@ -123,6 +149,7 @@ class MotorClaw {
 			}
 			return 0;
 		}
+		bool wide() const { return state == WIDE; }
 		bool closed() const { return state == IN || state == HOLD; }
 		bool rolling() const { return state == IN; }
 		bool holding() const { return had; }

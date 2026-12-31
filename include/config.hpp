@@ -70,7 +70,7 @@ constexpr float TRACK_WHEEL_DIAMETER = lemlib::Omniwheel::NEW_2; // 2" omnis (2.
 // Offsets from the robot's turning center, inches.
 // Vertical wheel: + = right of center. Horizontal wheel: + = in front of center.
 // Both wheels go as close to the turning center as they fit (less error when turning).
-constexpr float VERTICAL_OFFSET = 0.28;  // from the CAD: 0.28" right of center (and 1.86" behind it, which doesn't matter for the math)
+constexpr float VERTICAL_OFFSET = 0.27;  // from the CAD: 0.27" right of center (and 1.86" behind it, which doesn't matter for the math)
 constexpr float HORIZONTAL_OFFSET = 1.84; // from the CAD: 1.84" in front of center (and 1.12" left of it)
 
 // If one IMU always reads a little more or less than the other over 10 turns, fix it here
@@ -99,14 +99,14 @@ constexpr float LIVE_RESET_MAX_JUMP = 2.0;   // live wall resets: ignore a readi
 // Lift: up in about 0.5 s. Still being designed. The WHOLE robot, 4-bar and claw at their highest: 49.5 to 49.75" (limit 50")
 // ============================================================================
 
-constexpr double CASCADE_TRAVEL = 26;        // PLANNED (comes with the CAD): how far the claw rises from all the way down to all the way up, in
+constexpr double CASCADE_TRAVEL = 24;        // from the CAD now, about 26 planned (NOT FINAL): how far the claw rises from all the way down to all the way up, in
 constexpr double LIFT_SLOW_IN = 3.5;         // slow down for this last part, at the top and at the bottom
 constexpr int LIFT_SLOW_POWER = 45;          // PLANNED: power there (0-127)
 constexpr int LIFT_NOT_MEASURED_POWER = 50;  // until the lift is measured it can't know where the ends are: never faster than this
 constexpr double LIFT_UP_IN = 10;            // PLANNED: higher than this = drive gently
 constexpr int LIFT_UP_DRIVE_STEP = 3;        // PLANNED: then the drive power changes at most this much every 10 ms (3 = 0.4 s to full)
 constexpr double CASCADE_IN_PER_DEG = 0;     // MEASURE: inches the claw rises per cascade rotation-sensor degree
-                                             // (raise to the top, CASCADE_TRAVEL / degrees shown on the screen)
+                                             // (raise to the top, CASCADE_TRAVEL / degrees shown on the screen). The CAD says roughly 0.028
 constexpr double CLAW_HEIGHT_DOWN = 0;       // MEASURE: floor to the bottom of the closed claw, cascade all the way down, in
 constexpr double CASCADE_KP = 25;            // power per inch of error
 constexpr int CASCADE_MIN_POWER = 20;        // enough to move it at all
@@ -126,9 +126,16 @@ constexpr char SLACK_SWITCH = 0;             // optional: 3-wire port of a limit
 // ============================================================================
 
 constexpr double FOUR_BAR_RATIO = 3;         // motor turns for one turn of the bar
-constexpr double FOUR_BAR_DEG = 141;         // from one hard stop to the other. Starts the program at 0
-constexpr double FOUR_BAR_STOP_GAP = 2;      // PLANNED: aims this many degrees short of the hard stops
-constexpr double FOUR_BAR_IN_DEG = 5;        // PLANNED (comes with the CAD): up to here it counts as "in" (24" limit with the puller down)
+// Angles from the CAD (NOT FINAL). Wall stacks, loader, short and tall goals: not known yet
+constexpr double FOUR_BAR_LOW_GOAL_DEG = 7;  // alliance goal
+constexpr double FOUR_BAR_FIELD_DEG = 18;    // picking up a stack from the field
+constexpr double FOUR_BAR_HIGH_DEG = 134;    // up and out the back: also its hard stop. It starts the program at 0
+constexpr double FOUR_BAR_STOP_GAP = 1;      // PLANNED: aims this many degrees short of the hard stops
+constexpr double FOUR_BAR_IN_DEG = 3;        // up to here it counts as "in" (24" limit with the puller down: only tucked at 0; at 7 with a piece it is 24.0)
+// What must not happen at the same time (from the CAD, mlib::BarRules)
+constexpr double FOUR_BAR_SPIN_FROM = 30, FOUR_BAR_SPIN_TO = 110; // between these: intake motor off (the turners spin too), and never stop here
+constexpr double STAND_LIFT_IN = 1.5;        // claw stood up with the 4-bar in: the lift has to be at least this high
+constexpr int CLAW_OPEN_HIGH_MS = 120;       // PLANNED: with the 4-bar high the claw only opens this long (wide open is not allowed there)
 constexpr int FOUR_BAR_STALL_MS = 250;       // stalled this long: back off
 constexpr int FOUR_BAR_MA = 1500;            // current limit
 
@@ -165,7 +172,7 @@ constexpr int SKILLS_LOAD_MS = 400;           // PLANNED: how long to wait for a
 constexpr int SKILLS_LOAD_MAX_MS = 1500;      // PLANNED: with the sensor: give up on a load after this
 constexpr int SKILLS_TOGGLE_MAX_MS = 2000;    // PLANNED: longest time for one toggle (read, turn, back off, read again)
 constexpr float SKILLS_END_S = 59.5;          // don't start another stack if it can't be on the goal (and parked) before this
-constexpr float ROBOT_FRONT_IN = 10.1;        // from the CAD (Dec 31, will change): turning center to the front. The robot is 17.77" wide, 17.66" long folded
+constexpr float ROBOT_FRONT_IN = 10.08;       // from the CAD (NOT FINAL): turning center to the front. 7.76" to the back; 17.84" long, 17.77" wide, 17.76" tall folded
 // The routes were planned with the OLD robot (size, claw at the back, claw reach, start with a zip tie). They refuse to run
 // until the final CAD numbers are in and they are planned again. Then: true
 constexpr bool ROUTES_FIT_ROBOT = false;

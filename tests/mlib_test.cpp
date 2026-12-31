@@ -474,6 +474,28 @@ static void colorSort() {
 	}
 }
 
+static void barRules() {
+	using B = mlib::BarRules;
+	B b;
+	check("4-bar: going high passes the turners, low to low doesn't", b.passes(1, 133) && b.passes(133, 1) && b.passes(50, 50) && !b.passes(1, 18) && !b.passes(133, 133));
+	check("4-bar: never with the puller down", b.mayGo(1, 18, true, false, false, 5) == B::PULLER_DOWN);
+	check("4-bar: never stops between 30 and 110", b.mayGo(1, 70, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 31, false, false, false, 5) == B::STOPS_HALFWAY);
+	check("4-bar: not up with the claw wide, down is fine", b.mayGo(18, 133, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 1, false, true, false, 5) == B::OK);
+	check("4-bar: claw stood up needs the lift up", b.mayGo(133, 1, false, false, true, 1) == B::LIFT_TOO_LOW && b.mayGo(133, 1, false, false, true, 1.6) == B::OK);
+	check("4-bar: a lift height nobody knows counts as low", !b.standOk(1, NAN) && b.standOk(18, NAN));
+	check("4-bar: holding a piece it goes up and to the low goal", b.mayGo(1, 133, false, false, false, 0) == B::OK && b.mayGo(18, 7, false, false, false, 0) == B::OK);
+	mlib::MotorClaw c; // opened a little up high, the rest once it's back down
+	c.OPEN_MS = 120;
+	c.out();
+	int n = 0;
+	for (int i = 0; i < 100; i++) n += c.update(false, false, 10) < 0;
+	c.OPEN_MS = 300;
+	c.widen();
+	int rest = 0;
+	for (int i = 0; i < 100; i++) rest += c.update(false, false, 10) < 0;
+	check("claw: a little open up high, then the rest", n < 15 && rest > 25 && c.wide());
+}
+
 static void mechanism() {
 	check("lift: full power in the middle, slow near the end it goes to", softEnds(127, 20, 40, 3.5, 45) == 127 && softEnds(127, 37, 40, 3.5, 45) == 45 && softEnds(-127, 3, 40, 3.5, 45) == -45);
 	check("lift: full power away from an end", softEnds(-127, 39, 40, 3.5, 45) == -127 && softEnds(127, 1, 40, 3.5, 45) == 127);
@@ -683,6 +705,7 @@ static void toggles() {
 int main() {
 	toggles();
 	mechanism();
+	barRules();
 	colorSort();
 	nudge(), identify();
 	geometry(), motion(), sensors(), timing(), stack(), recorder(), path(), sameAsBefore();

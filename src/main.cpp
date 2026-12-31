@@ -181,9 +181,13 @@ void opcontrol() {
 		}
 
 		// pistons and the 4-bar
-		if (!picking && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_LEFT)) armFlip(!armFlipped());
+		if (!picking && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_LEFT)) {
+			if (!armFlip(!armFlipped())) ui::say("LIFT UP FIRST"), controller.rumble("-");
+		}
 		if (!picking && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_RIGHT)) intakeUp(!intakeIsUp());
-		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) fourBar(!fourBarOver());
+		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) {
+			if (const char* why = fourBar(!fourBarOver())) ui::say(why), controller.rumble("-");
+		}
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_Y)) wedgeOut(!wedgeIsOut());
 
 		// something dropped or stuck: a different buzz for each

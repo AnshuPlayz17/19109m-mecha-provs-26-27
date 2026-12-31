@@ -92,6 +92,8 @@ void intake(int power);
 void intakeLock(bool on);
 /** Color sort only: -12000..12000, 0 = brake. */
 void intakeVoltage(int mV);
+/** The 4-bar is passing the turners: the intake motor stays off until it is through. */
+bool intakeIsBlocked();
 /** How many times the pistons moved since the match started (each one uses air). */
 int airMoves();
 void airMovesReset();
@@ -99,7 +101,8 @@ void airMovesReset();
 void wedgeOut(bool out);
 bool wedgeIsOut();
 /** Tilts the claw: false = it reaches down, true = the piece stands up. */
-void armFlip(bool out);
+/** False = not allowed now: with the 4-bar in, the lift has to be up first. */
+bool armFlip(bool out);
 bool armFlipped();
 /** Lifts the intake. */
 void intakeUp(bool up);
@@ -170,8 +173,11 @@ bool toggleSet(int most);
 /** Whether it is in (low, tucked in). With the puller down it has to be, or the robot is over 24 in. */
 bool fourBarIn();
 /** Everything is on the back. false = low, tucked in (0 deg, where it starts; picks up near here), true = up and out the back to score.
- * Works while the lift moves. Ignored while the toggle puller is down. */
-void fourBar(bool over);
+ * Works while the lift moves. Returns nullptr = it goes, or a few words why it may not (mlib::BarRules). It stops the intake first
+ * when it has to pass the turners. */
+const char* fourBar(bool over);
+/** The same for any angle: FOUR_BAR_LOW_GOAL_DEG, FOUR_BAR_FIELD_DEG ... */
+const char* fourBarTo(double degrees);
 bool fourBarOver();
 /** Its angle, degrees from where it started. */
 double fourBarDegrees();

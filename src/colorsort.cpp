@@ -64,7 +64,7 @@ void sortTask() {
 		in.mA = intakeMotor.get_current_draw();
 		const ColorSort::State before = sort.state();
 
-		bool now = held && pros::millis() - heldAt < static_cast<std::uint32_t>(BUTTON_LOST_MS);
+		bool now = held && !intakeIsBlocked() && pros::millis() - heldAt < static_cast<std::uint32_t>(BUTTON_LOST_MS);
 		if (now && !was) {
 			sort.pinFirst(!cfg::SORT_PINS ? End::NOTHING : pinYellow ? End::YELLOW : isRed ? End::RED : End::BLUE);
 			sort.cupFirst(!cfg::SORT_CUPS ? End::NOTHING : cfg::SORT_CUP_SOLID_TOP ? End::SOLID : End::CLEAR);
