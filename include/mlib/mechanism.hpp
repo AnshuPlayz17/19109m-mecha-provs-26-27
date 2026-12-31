@@ -31,9 +31,12 @@ class StallGuard {
 
 /** What the 4-bar may not do at the same time as something else (the robot would hit itself or be over 24 in). */
 struct BarRules {
-	double SPIN_FROM = 30, SPIN_TO = 110; // between these angles the intake motor has to be off, and the 4-bar never stops here
+	double SPIN_FROM = 30, SPIN_TO = 110; // between these angles the intake motor has to be off
 	double IN_DEG = 3;                    // up to here it's tucked in
 	double STAND_LIFT_IN = 1.5;           // claw stood up and 4-bar in: the lift at least this high
+
+	double STOP_TO = 55;                  // past this it never stops before SPIN_TO
+	double HIGH_OPEN_LIFT_IN = 12;        // 4-bar high: the claw only opens with the lift at least this high
 
 	enum Block { OK, PULLER_DOWN, STOPS_HALFWAY, CLAW_WIDE, LIFT_TOO_LOW };
 
@@ -41,10 +44,12 @@ struct BarRules {
 	bool passes(double from, double to) const { return std::max(from, to) > SPIN_FROM && std::min(from, to) < SPIN_TO; }
 	/** Claw stood up, 4-bar tucked in: only with the lift up. A height that isn't known (NAN) counts as low. */
 	bool standOk(double degrees, double lift) const { return degrees > IN_DEG || lift >= STAND_LIFT_IN; }
+	/** May the claw be open? High up only with the lift up, else it hits the loader aligner. */
+	bool openOk(double degrees, double lift) const { return degrees < SPIN_TO || lift >= HIGH_OPEN_LIFT_IN; }
 	/** May it go from `now` to `goal`? */
 	Block mayGo(double now, double goal, bool pullerDown, bool clawWide, bool clawStands, double lift) const {
 		if (pullerDown) return PULLER_DOWN;
-		if (goal > SPIN_FROM && goal < SPIN_TO) return STOPS_HALFWAY;
+		if (goal > STOP_TO && goal < SPIN_TO) return STOPS_HALFWAY;
 		if (clawWide && now <= SPIN_FROM && goal > SPIN_FROM) return CLAW_WIDE;
 		if (clawStands && !standOk(goal, lift)) return LIFT_TOO_LOW;
 		return OK;

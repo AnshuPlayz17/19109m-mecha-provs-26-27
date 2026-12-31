@@ -176,7 +176,7 @@ std::atomic<bool> cascadeThere {false};
 std::atomic<bool> landed {false};
 std::atomic<int> lastPower {0};
 
-const mlib::BarRules barRules {FOUR_BAR_SPIN_FROM, FOUR_BAR_SPIN_TO, FOUR_BAR_IN_DEG, STAND_LIFT_IN};
+const mlib::BarRules barRules {FOUR_BAR_SPIN_FROM, FOUR_BAR_SPIN_TO, FOUR_BAR_IN_DEG, STAND_LIFT_IN, FOUR_BAR_STOP_TO, HIGH_OPEN_LIFT_IN};
 std::atomic<double> fourBarGoal {0}; // the angle it was last sent to
 std::atomic<bool> intakeBlocked {false}; // the 4-bar is in, or on its way through, the part where the turners could hit it
 
@@ -194,6 +194,7 @@ void cascadePower(int power) {
 	if (std::isnan(in)) power = std::clamp(power, -LIFT_NOT_MEASURED_POWER, LIFT_NOT_MEASURED_POWER);
 	else power = mlib::softEnds(power, in, CASCADE_TRAVEL, LIFT_SLOW_IN, LIFT_SLOW_POWER);
 	if (power < 0 && armTilt.out() && !barRules.standOk(barLowest(), in)) power = 0; // the stood up claw would hit the robot
+	if (power < 0 && !clawClosed() && !barRules.openOk(fourBarDegrees(), in)) power = 0; // so would the open one, with the 4-bar high
 	lastPower = power;
 	if (power == 0) cascadeMotors.brake();
 	else cascadeMotors.move(power);
@@ -427,9 +428,11 @@ void clawClose(bool wait) {
 	while (clawIsRolling && pros::millis() - start < static_cast<std::uint32_t>(CLAW_MS)) pros::delay(5);
 }
 
-void clawOpen(bool wait) {
+bool clawOpen(bool wait) {
+	if (!barRules.openOk(fourBarDegrees(), cascadeInches())) return false;
 	clawCommand(false);
 	if (wait) pros::delay(CLAW_MS);
+	return true;
 }
 
 bool clawClosed() { return clawIsClosed; }

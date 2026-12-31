@@ -114,7 +114,8 @@ void intakePop(bool up);
 // Stacks on the field: open wide, back onto it, clawClose. Stacks on the wall and the loader: clawClose first (narrow, the
 // rollers turn), then back in. Both stop by themselves when the claw sensor sees the piece.
 void clawClose(bool wait = true);
-void clawOpen(bool wait = true);
+/** False = not allowed now: with the 4-bar high, the lift has to be up. */
+bool clawOpen(bool wait = true);
 bool clawClosed();
 /** Closed, but still pulling: the rollers turn. */
 bool clawRolling();

@@ -122,8 +122,7 @@ void opcontrol() {
 		bool down = controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2);
 		static bool wasManual = false;
 		static bool dropping = false; // landed, scored, going to the bottom: ignore R2 until it's let go
-		if (down && !dropping && clawClosed() && cascadeLanded()) {
-			clawOpen(false);
+		if (down && !dropping && clawClosed() && cascadeLanded() && clawOpen(false)) {
 			cascadeTo(0);
 			dropping = true;
 			controller.rumble(".");
@@ -142,8 +141,8 @@ void opcontrol() {
 
 		// claw
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_L1)) {
-			if (clawClosed()) clawOpen(false);
-			else clawClose(false);
+			if (!clawClosed()) clawClose(false);
+			else if (!clawOpen(false)) ui::say("LIFT UP FIRST"), controller.rumble("-");
 		}
 
 		// matchloading: at the loader the claw goes narrow and its rollers pull the load in, then stop when the claw sensor
