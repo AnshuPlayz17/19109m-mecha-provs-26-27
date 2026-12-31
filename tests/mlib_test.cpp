@@ -481,8 +481,8 @@ static void armPlan() {
 		A plan;
 		A::In in;
 		double turner = 40;
-		bool dead = false, tooEarly = false, spun = false, lowered = false;
-		int gaveUp = 0;
+		bool dead = false, tooEarly = false, spun = false, lowered = false, badTilt = false, stood = false;
+		int gaveUp = 0, lifts = 0, opens = 0;
 		double most = 0;
 		void run(double goal, int ms, bool from = true) {
 			if (from) plan.go(goal);
@@ -499,8 +499,10 @@ static void armPlan() {
 				if (middle && !in.flat) tooEarly = true;
 				if (middle && in.deg == before) tooEarly = true;
 				if (in.deg > 100 && !in.stands) spun = true;
-				if (in.deg < 3 && in.stands) lowered = true;
-				gaveUp += o.notFlat;
+				if (in.deg < 19.3 && in.stands) lowered = true;
+				if (in.stands != stood && !(in.deg >= 19.3 && in.deg < 23 && in.tiltOk && in.clawReady)) badTilt = true;
+				stood = in.stands;
+				gaveUp += o.fail == A::Fail::NOT_FLAT, lifts += o.fail == A::Fail::LIFT_LOW, opens += o.fail == A::Fail::CLAW_OPEN;
 			}
 		}
 	};
@@ -509,20 +511,36 @@ static void armPlan() {
 	check("arm: up only with the turners flat and the claw stood up", up.in.deg == 129 && up.in.stands && !up.tooEarly && !up.spun);
 	up.turner = 70, up.in.flat = false; // turned a toggle meanwhile
 	up.run(1, 6000);
-	check("arm: down again flat, then the claw is laid down, then it tucks in", up.in.deg == 1 && !up.in.stands && !up.tooEarly && !up.spun && !up.lowered);
+	check("arm: down again flat, then the claw is laid down, then it tucks in", up.in.deg == 1 && !up.in.stands && !up.tooEarly && !up.spun && !up.lowered && !up.badTilt);
 	Rig stay;
-	stay.run(129, 5000), stay.run(19, 5000);
-	check("arm: back at the low stop the claw stays stood up (saves air)", stay.in.deg == 19 && stay.in.stands);
+	stay.run(129, 5000), stay.run(19.8, 5000);
+	check("arm: back at the low stop the claw stays stood up (saves air)", stay.in.deg == 19.8 && stay.in.stands);
 	stay.in.tiltOk = false;
 	stay.run(1, 2000);
-	bool waits = stay.in.deg == 19 && stay.in.stands;
+	check("arm: lift too low to lay the claw down: stays at the low stop and says so once", stay.in.deg == 19.8 && stay.in.stands && stay.lifts == 1 && stay.plan.target() == 19.8);
 	stay.in.tiltOk = true;
-	stay.run(1, 3000, false);
-	check("arm: tucking in waits for the lift, then lays the claw down first", waits && stay.in.deg == 1 && !stay.in.stands && !stay.lowered);
+	stay.run(1, 3000);
+	check("arm: tucks in only after the claw is laid down", stay.in.deg == 1 && !stay.in.stands && !stay.lowered && !stay.badTilt);
+	stay.run(19.8, 2000);
+	check("arm: out to the low stop the claw stands up by itself", stay.in.deg == 19.8 && stay.in.stands && !stay.badTilt);
+	stay.in.stands = stay.stood = false; // the driver lays it down
+	stay.run(19.8, 1000, false);
+	check("arm: and stays down if the driver lays it down", !stay.in.stands);
+	Rig closing;
+	closing.in.clawReady = false;
+	closing.run(19.8, 600);
+	bool waited = closing.in.deg == 19.8 && !closing.in.stands;
+	closing.in.clawReady = true;
+	closing.run(19.8, 600, false);
+	check("arm: waits until the claw is closed before it stands up", waited && closing.in.stands && closing.opens == 0);
+	Rig open;
+	open.in.clawReady = false;
+	open.run(129, 5000);
+	check("arm: claw stays open: gives up and frees the intake", open.opens == 1 && open.most <= 19.8 && !open.in.stands && !open.plan.update(open.in, 10).block);
 	Rig lowLift;
 	lowLift.in.tiltOk = false;
 	lowLift.run(129, 3000);
-	check("arm: lift too low to stand the claw up: doesn't go", lowLift.most <= 19 && !lowLift.in.stands && lowLift.plan.target() < 20);
+	check("arm: lift too low to stand the claw up: doesn't go", lowLift.most <= 19.8 && !lowLift.in.stands && lowLift.lifts == 1);
 	// the high stop: starts 2 deg wrong, ends exactly on the screws
 	mlib::FourBar fb;
 	fb.STOP_DEG = 129.9, fb.CLOSE_DEG = 0.5;
@@ -545,15 +563,11 @@ static void armPlan() {
 	Rig dead;
 	dead.dead = true;
 	dead.run(129, 5000);
-	check("arm: turners never flat: stays low and says so once", dead.gaveUp == 1 && dead.most <= 19);
+	check("arm: turners never flat: stays low and says so once", dead.gaveUp == 1 && dead.most <= 19.8);
 	Rig back;
 	back.run(129, 400);
 	back.run(1, 4000); // changed their mind
 	check("arm: changing your mind before the swing is fine", back.in.deg == 1 && !back.tooEarly && !back.in.stands && !back.lowered);
-	Rig own;
-	own.in.deg = 19, own.in.stands = true; // the driver stood it up
-	own.run(19, 1000);
-	check("arm: leaves the claw alone if the driver stood it up", own.in.stands && !own.plan.itStands());
 	mlib::MotorClaw c;
 	c.more(300);
 	int n = 0;
@@ -577,13 +591,14 @@ static void barRules() {
 	using B = mlib::BarRules;
 	B b;
 	check("4-bar: going high passes the turners, low to low doesn't", b.passes(1, 133) && b.passes(133, 1) && b.passes(50, 50) && !b.passes(1, 18) && !b.passes(133, 133));
-	check("4-bar: never with the puller down", b.mayGo(1, 18, true, false, false, 5) == B::PULLER_DOWN);
-	check("4-bar: never stops between its low and high stop", b.mayGo(1, 70, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 48, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 19, false, false, false, 5) == B::OK);
+	check("4-bar: never with the puller down", b.mayGo(1, 19.8, true, false, false, 5) == B::PULLER_DOWN);
+	check("4-bar: never stops between its low and high stop", b.mayGo(1, 70, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 48, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 19.8, false, false, false, 5) == B::OK);
 	check("claw: high up it only opens with the lift up", !b.openOk(133, 5) && !b.openOk(133, NAN) && b.openOk(133, 12) && b.openOk(50, 0) && b.openOk(18, NAN));
-	check("4-bar: not up and not tucked in with the claw wide, down to the low stop is fine", b.mayGo(18, 133, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 1, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 19.3, false, true, false, 5) == B::OK);
-	check("4-bar: claw stood up needs the lift up", b.mayGo(133, 1, false, false, true, 1) == B::LIFT_TOO_LOW && b.mayGo(133, 1, false, false, true, 1.6) == B::OK);
-	check("4-bar: a lift height nobody knows counts as low", !b.standOk(1, NAN) && b.standOk(18, NAN));
-	check("4-bar: holding a piece it goes up and to the low goal", b.mayGo(1, 133, false, false, false, 0) == B::OK && b.mayGo(18, 7, false, false, false, 0) == B::OK);
+	check("4-bar: not up and not tucked in with the claw wide, down to the low stop is fine", b.mayGo(18, 133, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 1, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 19.8, false, true, true, 5) == B::OK);
+	check("claw: stands up and lies down only with the lift 2 in up", b.mayGo(19.8, 1, false, false, true, 1.9) == B::LIFT_TOO_LOW && b.mayGo(19.8, 1, false, false, true, 2) == B::OK && b.mayGo(1, 19.8, false, false, false, 1.9) == B::LIFT_TOO_LOW && b.mayGo(1, 133, false, false, false, NAN) == B::LIFT_TOO_LOW);
+	check("claw: and only closed", b.mayGo(1, 19.8, false, true, false, 5) == B::CLAW_WIDE);
+	check("claw: stood up it goes down to lift 0 at the low stop, not lower with the 4-bar", b.standOk(19.8, 0) && b.standOk(19.8, NAN) && !b.standOk(12, 1) && !b.standOk(1, NAN));
+	check("4-bar: from the low stop up it doesn't need the lift", b.mayGo(19.8, 129.9, false, false, true, 0) == B::OK);
 	mlib::MotorClaw c; // opened a little up high, the rest once it's back down
 	c.OPEN_MS = 120;
 	c.out();

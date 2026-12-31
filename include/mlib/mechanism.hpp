@@ -34,10 +34,11 @@ class StallGuard {
 struct BarRules {
 	double SPIN_FROM = 30, SPIN_TO = 110; // between these angles the intake motor has to be off
 	double IN_DEG = 3;                    // up to here it's tucked in
-	double STAND_LIFT_IN = 1.5;           // claw stood up and 4-bar in: the lift at least this high
+	double STAND_LIFT_IN = 2;             // while the claw stands up or lies down: the lift at least this high
 
 	double STOP_TO = 20;                  // past this it never stops before SPIN_TO
 	double HIGH_OPEN_LIFT_IN = 12;        // 4-bar high: the claw only opens with the lift at least this high
+	double STAND_MIN_DEG = 19.3;          // claw stood up: the 4-bar never lower than this (the low stop)
 
 	enum Block { OK, PULLER_DOWN, STOPS_HALFWAY, CLAW_WIDE, LIFT_TOO_LOW };
 
@@ -45,8 +46,10 @@ struct BarRules {
 	bool passes(double from, double to) const { return std::max(from, to) > SPIN_FROM && std::min(from, to) < SPIN_TO; }
 	/** May the claw stand up or lie down now? Lower, its frame hits the lift stop on the way. Unknown (NAN) = no. */
 	bool tiltOk(double lift) const { return lift >= STAND_LIFT_IN; }
-	/** Claw stood up, 4-bar tucked in: only with the lift up. A height that isn't known (NAN) counts as low. */
-	bool standOk(double degrees, double lift) const { return degrees > IN_DEG || lift >= STAND_LIFT_IN; }
+	/** Going to `goal` the claw has to stand up or lie down: it stands everywhere but tucked in. */
+	bool tilts(double goal, bool stands) const { return stands != (goal >= STAND_MIN_DEG); }
+	/** Claw stood up: may the lift go down here? Only with the 4-bar at the low stop or higher. */
+	bool standOk(double degrees, double lift) const { return degrees >= STAND_MIN_DEG - 0.5 || lift >= STAND_LIFT_IN; }
 	/** May the claw be open? High up only with the lift up, else it hits the loader aligner. */
 	bool openOk(double degrees, double lift) const { return degrees < SPIN_TO || lift >= HIGH_OPEN_LIFT_IN; }
 	/** May it go from `now` to `goal`? */
@@ -55,102 +58,121 @@ struct BarRules {
 		if (goal > STOP_TO && goal < SPIN_TO) return STOPS_HALFWAY;
 		if (clawWide && now <= SPIN_FROM && goal > SPIN_FROM) return CLAW_WIDE;
 		if (clawWide && now > IN_DEG && goal <= IN_DEG) return CLAW_WIDE; // no room for it tucked in
-		if (clawStands && !standOk(goal, lift)) return LIFT_TOO_LOW;
+		if (tilts(goal, clawStands)) {
+			if (clawWide) return CLAW_WIDE;
+			if (!tiltOk(lift)) return LIFT_TOO_LOW;
+		}
 		return OK;
 	}
 };
 
-/** Gets everything ready before the 4-bar swings through the middle, and puts it back after. Going up: 4-bar to its low stop, claw
- * stood up, turners parked flat, then up without stopping. Going down: turners flat first, and the claw stays stood up (saves air) until
- * the 4-bar tucks in. Call go(), then update() every loop and do what it says. */
+/** Keeps the claw and the turners out of the way of the 4-bar. The claw stands up at the low stop and higher, and lies down only
+ * when the 4-bar is tucked in; both happen AT the low stop. Before it swings through the middle the turners are parked flat, then it
+ * goes without stopping. Call go(), then update() every loop and do what it says. */
 class ArmPlan {
 	public:
-		double LOW_DEG = 19, SPIN_FROM = 30, SPIN_TO = 110; // the low stop; the part it swings through (BarRules)
+		double LOW_DEG = 19.8, LOW_MIN_DEG = 19.3;  // the low stop; claw stood up never lower than MIN
+		double SPIN_FROM = 30, SPIN_TO = 110;       // the part it swings through (BarRules)
 		double NEAR_DEG = 3;
 		int STAND_MS = 400, FLAT_MS = 50, PARK_MAX_MS = 1500;
 		double STILL_RPM = 20;
 
 		struct In {
-			double deg = 0;       // where the 4-bar is
-			bool flat = false;    // the turner switch
-			double rpm = 0;       // the intake motor's
-			bool stands = false;  // the claw's piston
-			bool tiltOk = true;   // the lift is high enough to stand it up or lay it down
+			double deg = 0;        // where the 4-bar is
+			bool flat = false;     // the turner switch
+			double rpm = 0;        // the intake motor's
+			bool stands = false;   // the claw's piston
+			bool tiltOk = true;    // the lift is high enough to stand it up or lay it down
+			bool clawReady = true; // the claw is closed, so it may stand up or lie down
 		};
+		enum class Fail { NONE, NOT_FLAT, LIFT_LOW, CLAW_OPEN };
 		struct Out {
 			double bar = 0;       // send the 4-bar here now
 			bool stand = false;   // where the claw's piston should be
 			bool park = false;    // run the intake slowly
 			bool block = false;   // nobody else may run the intake
-			bool liftLow = false; // for one loop: gave up, the lift is too low to stand the claw up
-			bool notFlat = false; // for one loop: gave up, the turners don't get flat
+			Fail fail = Fail::NONE; // for one loop: gave up, and why. It stays where it waited
 		};
 
-		void go(double degrees) { goal = degrees, parkMs = 0; }
+		void go(double degrees) { goal = degrees, parkMs = waitMs = 0, standUp = degrees >= LOW_MIN_DEG; }
 		double target() const { return goal; }
-		/** It stood the claw up itself, so it lays it down again too. */
-		bool itStands() const { return mine; }
 
 		Out update(const In& in, int ms) {
 			Out o;
 			o.stand = in.stands;
 			standMs = in.stands ? standMs + ms : 0;
 			layMs = in.stands ? 0 : layMs + ms;
+			if (in.stands) laying = false;
 			bool low = in.deg <= SPIN_FROM, middle = !low && in.deg < SPIN_TO;
 			if (middle) { // never stop in here
 				o.block = true;
 				o.bar = goal;
 				return o;
 			}
+			bool there = in.deg >= LOW_MIN_DEG && in.deg <= LOW_DEG + NEAR_DEG; // the only place where the claw may tilt
 			bool swing = low ? goal > SPIN_FROM : goal < SPIN_TO;
 			if (!swing) {
 				ready = false;
 				parkMs = flatMs = 0;
 				o.bar = goal;
-				if (!in.stands) mine = false; // the driver laid it down
-				if (low && mine && goal < LOW_DEG - NEAR_DEG) {
-					if (in.tiltOk) o.stand = false, mine = false, laying = true;
-					else o.bar = LOW_DEG; // waits for the lift
+				if (!low) return o;
+				if (goal < LOW_MIN_DEG) { // tucking in: the claw lies down first
+					if (in.stands) {
+						o.bar = LOW_DEG;
+						if (there && in.tiltOk && in.clawReady) o.stand = false, laying = true, layMs = 0;
+						else if (there && gaveUp(o, in, LOW_DEG, ms)) return o;
+					} else if (laying) {
+						if (layMs < STAND_MS) o.bar = LOW_DEG;
+						else laying = false;
+					}
+				} else if (standUp && in.stands) {
+					standUp = false;
+				} else if (standUp && there) { // only once per command, so the driver can still lay it down
+					if (in.tiltOk && in.clawReady) o.stand = true;
+					else gaveUp(o, in, goal, ms);
 				}
-				if (laying && !o.stand && layMs >= STAND_MS) laying = false;
-				if (laying) o.bar = std::max(goal, LOW_DEG); // not tucked in before the claw is down
 				return o;
 			}
 			o.block = true;
 			double hold = low ? LOW_DEG : heldHigh(in.deg);
 			o.bar = ready ? goal : hold;
 			if (ready) return o;
-			bool stood = !low || standMs >= STAND_MS;
-			if (low && !in.stands && !in.tiltOk) {
-				goal = hold;
-				o.block = false;
-				o.liftLow = true;
-				return o;
+			if (low && !in.stands && there) {
+				if (in.tiltOk && in.clawReady) o.stand = true;
+				else if (gaveUp(o, in, hold, ms)) return o;
 			}
-			if (low && !in.stands && std::abs(in.deg - LOW_DEG) <= NEAR_DEG) o.stand = true, mine = true, laying = false;
 			flatMs = in.flat && std::abs(in.rpm) <= STILL_RPM ? flatMs + ms : 0;
 			if (!in.flat) {
 				parkMs += ms;
-				if (parkMs > PARK_MAX_MS) {
-					goal = hold;
-					o.block = false;
-					o.notFlat = true;
-					return o;
-				}
+				if (parkMs > PARK_MAX_MS) return giveUp(o, hold, Fail::NOT_FLAT);
 				o.park = true;
 			}
-			ready = stood && flatMs >= FLAT_MS;
+			ready = (!low || standMs >= STAND_MS) && flatMs >= FLAT_MS;
 			return o;
 		}
 
 	private:
 		double goal = 0, high = 0;
-		bool mine = false, ready = false, laying = false;
-		int standMs = 0, layMs = 0, flatMs = 0, parkMs = 0;
+		bool ready = false, laying = false, standUp = false;
+		int standMs = 0, layMs = 0, flatMs = 0, parkMs = 0, waitMs = 0;
 		/** Where it was when it was told to come down. */
 		double heldHigh(double deg) {
 			if (parkMs == 0 && flatMs == 0) high = deg;
 			return high;
+		}
+		Out& giveUp(Out& o, double stay, Fail why) {
+			goal = o.bar = stay;
+			standUp = false;
+			o.park = o.block = false;
+			o.fail = why;
+			return o;
+		}
+		/** The claw can't tilt now: lift too low = give up, still closing = wait a moment. */
+		bool gaveUp(Out& o, const In& in, double stay, int ms) {
+			waitMs += ms;
+			if (in.tiltOk && waitMs <= PARK_MAX_MS) return false;
+			giveUp(o, stay, in.tiltOk ? Fail::CLAW_OPEN : Fail::LIFT_LOW);
+			return true;
 		}
 };
 

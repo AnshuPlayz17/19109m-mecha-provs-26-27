@@ -190,7 +190,7 @@ bool fourBarAtLow();
 double fourBarDegrees();
 
 // ---- dropped or stuck pieces ----
-enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, FOUR_BAR_STUCK, TURNERS_NOT_FLAT, LIFT_TOO_LOW };
+enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, FOUR_BAR_STUCK, TURNERS_NOT_FLAT, LIFT_TOO_LOW, CLAW_IS_OPEN };
 /** The newest one since the last call (driver control buzzes the controller with it). */
 Trouble takeTrouble();
 

@@ -181,10 +181,11 @@ std::atomic<bool> cascadeThere {false};
 std::atomic<bool> landed {false};
 std::atomic<int> lastPower {0};
 
-const mlib::BarRules barRules {FOUR_BAR_SPIN_FROM, FOUR_BAR_SPIN_TO, FOUR_BAR_IN_DEG, STAND_LIFT_IN, FOUR_BAR_STOP_TO, HIGH_OPEN_LIFT_IN};
+const mlib::BarRules barRules {FOUR_BAR_SPIN_FROM, FOUR_BAR_SPIN_TO, FOUR_BAR_IN_DEG, STAND_LIFT_IN, FOUR_BAR_STOP_TO, HIGH_OPEN_LIFT_IN, FOUR_BAR_LOW_MIN_DEG};
 std::atomic<double> fourBarGoal {0}; // the angle it was last sent to
-std::atomic<bool> armIsAuto {false}; // the 4-bar stood the claw up itself, and lays it down again
 std::atomic<bool> intakeBlocked {false}; // the 4-bar is in, or on its way through, the part where the turners could hit it
+
+bool clawNarrow();
 
 std::atomic<bool> liftWaits {false};
 std::atomic<float> liftWaitX {0}, liftWaitY {0};
@@ -379,9 +380,13 @@ bool intakeIsBlocked() { return intakeBlocked; }
 void wedgeOut(bool out) { wedge.set(out); }
 bool wedgeIsOut() { return wedge.out(); }
 const char* armFlip(bool out) {
+	if (out == armTilt.out()) return nullptr;
+	double deg = fourBarDegrees();
+	if (std::max(deg, fourBarGoal.load()) > FOUR_BAR_SPIN_FROM) return "4-BAR IS HIGH";
+	if (!(deg >= FOUR_BAR_LOW_MIN_DEG && fourBarAtLow())) return "4-BAR LOW FIRST";
 	if (std::isnan(cascadeInches())) return "LIFT NOT MEASURED";
-	if (out != armTilt.out() && !barRules.tiltOk(cascadeInches())) return "LIFT UP FIRST";
-	if (!out && std::max(fourBarDegrees(), fourBarGoal.load()) > FOUR_BAR_SPIN_FROM) return "4-BAR IS HIGH";
+	if (!barRules.tiltOk(cascadeInches())) return "LIFT UP FIRST";
+	if (!clawNarrow()) return "CLOSE CLAW FIRST";
 	armTilt.set(out);
 	return nullptr;
 }
@@ -408,11 +413,16 @@ namespace {
 // The claw's own task turns the motor. Commands only set these, so an auto the field stops can't leave a lock behind
 std::atomic<int> clawWant {0}; // counts up with every command: odd = close, even = open
 std::atomic<bool> clawIsClosed {true}, clawIsRolling {false};
+std::atomic<std::uint32_t> clawClosedAt {0};
+
+/** Closed, and long enough that it really is. */
+bool clawNarrow() { return clawIsClosed && (clawClosedAt == 0 || pros::millis() - clawClosedAt >= static_cast<std::uint32_t>(CLAW_CLOSE_MS)); }
 
 void clawCommand(bool close) {
 	int was = clawWant, next;
 	do next = was + ((was % 2 == 1) == close ? 2 : 1);
 	while (!clawWant.compare_exchange_weak(was, next));
+	if (close && !clawIsClosed) clawClosedAt = pros::millis();
 	clawIsClosed = close; // right away, for whoever asks next
 	clawIsRolling = close && !clawHasPin();
 }
@@ -431,13 +441,14 @@ void clawTask() {
 			else claw.out();
 			done = want;
 		}
-		// with the 4-bar high or tucked in it only opens a little; at the low stop it opens the rest
+		// with the 4-bar high, or lying down, it only opens a little; stood up at the low stop it opens the rest
 		double bar = fourBarDegrees();
-		bool high = bar > FOUR_BAR_SPIN_FROM, tucked = bar < CLAW_ROOM_DEG;
-		claw.OPEN_MS = high ? CLAW_OPEN_HIGH_MS : tucked ? CLAW_OPEN_IN_MS : CLAW_OPEN_MS;
-		if ((high || tucked) && !clawIsClosed) partOpen = true;
+		bool high = bar > FOUR_BAR_SPIN_FROM;
+		bool wide = !high && bar >= FOUR_BAR_LOW_MIN_DEG - 0.5 && armTilt.out() && !armTilt.moving(STAND_MS); // room for all of it
+		claw.OPEN_MS = high ? CLAW_OPEN_HIGH_MS : wide ? CLAW_OPEN_MS : bar < CLAW_ROOM_DEG || armTilt.moving(STAND_MS) ? CLAW_OPEN_IN_MS : CLAW_OPEN_LYING_MS;
+		if (!wide && !clawIsClosed && !claw.wide()) partOpen = true;
 		if (clawIsClosed) partOpen = false;
-		if (!high && !tucked && partOpen && claw.wide()) claw.widen(), partOpen = false;
+		if (wide && partOpen && claw.wide()) claw.widen(), partOpen = false;
 		// just stood up with a piece: pull it in a little more
 		stoodMs = armTilt.out() ? stoodMs + 10 : 0;
 		if (stoodMs == STAND_MS && clawIsClosed && (CLAW_PIN_MM == 0 || clawHasPin())) claw.more(STAND_ROLL_MS);
@@ -599,7 +610,7 @@ void fourBarTask() {
 	bar.STALL_MS = FOUR_BAR_STALL_MS;
 	bar.CLOSE_DEG = FOUR_BAR_CLOSE_DEG, bar.STOP_DEG = FOUR_BAR_HIGH_DEG, bar.PRESS_POWER = FOUR_BAR_PRESS_POWER;
 	mlib::ArmPlan plan;
-	plan.LOW_DEG = FOUR_BAR_LOW_DEG, plan.SPIN_FROM = FOUR_BAR_SPIN_FROM, plan.SPIN_TO = FOUR_BAR_SPIN_TO;
+	plan.LOW_DEG = FOUR_BAR_LOW_DEG, plan.LOW_MIN_DEG = FOUR_BAR_LOW_MIN_DEG, plan.SPIN_FROM = FOUR_BAR_SPIN_FROM, plan.SPIN_TO = FOUR_BAR_SPIN_TO;
 	plan.STAND_MS = STAND_MS, plan.PARK_MAX_MS = PARK_MAX_MS;
 	int done = 0;
 	double sent = 0;
@@ -610,16 +621,18 @@ void fourBarTask() {
 		if (ask != done) plan.go(fourBarGoal), done = ask, sent = NAN;
 		if (!std::isnan(deg)) {
 			double rpm = intakeMotor.get_actual_velocity();
-			mlib::ArmPlan::Out o = plan.update({deg, turnersFlat(), good(rpm) ? rpm : 0, armTilt.out(), barRules.tiltOk(cascadeInches())}, 10);
-			armIsAuto = plan.itStands();
+			mlib::ArmPlan::Out o = plan.update({deg, turnersFlat(), good(rpm) ? rpm : 0, armTilt.out(), barRules.tiltOk(cascadeInches()), clawNarrow()}, 10);
 			armTilt.set(o.stand);
 			bool was = intakeBlocked.exchange(o.block);
 			if (o.park && !intakeLocked) intakeMotor.move(PARK_POWER);
 			else if (o.block || was) intakeMotor.brake();
-			if (o.notFlat || o.liftLow) {
+			using Fail = mlib::ArmPlan::Fail;
+			if (o.fail != Fail::NONE) {
 				if (ask == fourBarAsk) fourBarGoal = plan.target();
-				trouble = o.notFlat ? Trouble::TURNERS_NOT_FLAT : Trouble::LIFT_TOO_LOW;
+				trouble = o.fail == Fail::NOT_FLAT ? Trouble::TURNERS_NOT_FLAT : o.fail == Fail::LIFT_LOW ? Trouble::LIFT_TOO_LOW : Trouble::CLAW_IS_OPEN;
 			}
+			// it sagged below the low stop with the claw stood up: push it back
+			if (o.stand && o.bar == FOUR_BAR_LOW_DEG && deg < FOUR_BAR_LOW_MIN_DEG && bar.there()) sent = NAN;
 			if (o.bar != sent) bar.go(o.bar), sent = o.bar;
 		}
 		int power = bar.update(deg, fourBarMotor.get_actual_velocity(), 10);
@@ -637,18 +650,12 @@ const char* fourBarTo(double degrees) {
 	using B = mlib::BarRules;
 	double goal = std::clamp(degrees, FOUR_BAR_STOP_GAP, FOUR_BAR_HIGH_DEG), now = fourBarDegrees();
 	if (std::isnan(now)) return "4-BAR UNPLUGGED?";
-	switch (barRules.mayGo(now, goal, puller.out(), !clawClosed(), armFlipped() && !armIsAuto, cascadeInches())) {
+	switch (barRules.mayGo(now, goal, puller.out(), !clawClosed(), armFlipped(), cascadeInches())) {
 		case B::PULLER_DOWN: return "PULLER IS DOWN";
 		case B::STOPS_HALFWAY: return "4-BAR: BAD ANGLE";
 		case B::CLAW_WIDE: return "CLOSE CLAW FIRST";
-		case B::LIFT_TOO_LOW: return "LIFT UP FIRST";
+		case B::LIFT_TOO_LOW: return std::isnan(cascadeInches()) ? "LIFT NOT MEASURED" : "LIFT UP FIRST";
 		case B::OK: break;
-	}
-	bool standUp = goal > FOUR_BAR_SPIN_FROM && now <= FOUR_BAR_SPIN_FROM && !armFlipped();
-	bool layDown = goal < CLAW_ROOM_DEG && armFlipped() && armIsAuto;
-	if (standUp || layDown) {
-		if (std::isnan(cascadeInches())) return "LIFT NOT MEASURED";
-		if (!barRules.tiltOk(cascadeInches())) return "LIFT UP FIRST";
 	}
 	fourBarGoal = goal;
 	fourBarAsk++;

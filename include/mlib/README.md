@@ -65,7 +65,7 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 ### `mechanism.hpp`: move it without breaking or dropping anything
 - **`softEnds`**: the lift slows down for the last inches. **`ramp`**: gentle driving while the lift is up.
 - **`BarRules`**: what the 4-bar may not do at the same time as something else.
-- **`ArmPlan`**: going up high in the right order: claw stood up, turners flat, then up without stopping. Down again the other way round.
+- **`ArmPlan`**: the right order for the 4-bar: the claw stands up or lies down only at the low stop, turners flat, then up without stopping.
 - **`FourBar`**: goes to an angle and stops pushing there; backs off if it's stuck.
 - **`MotorClaw`**: in until the sensor sees the piece, out to let go, and it notices a drop.
 - **`IntakeWatch`**: a piece that went in and never arrived, or a jam.

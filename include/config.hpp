@@ -130,9 +130,10 @@ constexpr char SLACK_SWITCH = 0;             // optional: 3-wire port of a limit
 
 constexpr double FOUR_BAR_RATIO = 3;         // motor turns for one turn of the bar
 // From the CAD (v28k). 0 = where it starts, tucked in: only for the start and for taking a piece from the robot, never score there
-constexpr double FOUR_BAR_LOW_DEG = 19.3;    // low stop: field, loader, low goals. No metal stop there, the motor holds it
+constexpr double FOUR_BAR_LOW_MIN_DEG = 19.3; // low stop: field, loader, low goals. No metal stop there, the motor holds it. NEVER lower with the claw stood up
+constexpr double FOUR_BAR_LOW_DEG = 19.8;    // so it aims a little above that (0.07" at the claw)
 constexpr double FOUR_BAR_HIGH_DEG = 129.9;  // high stop: two screws (one turn of both = 0.10" at the claw). It pushes on them softly and sets its angle there
-constexpr double FOUR_BAR_CLOSE_DEG = 0.5;   // PLANNED: this close = there (0.3 deg = 0.04" at the claw)
+constexpr double FOUR_BAR_CLOSE_DEG = 0.3;   // PLANNED: this close = there (0.3 deg = 0.04" at the claw)
 constexpr int FOUR_BAR_PRESS_POWER = 30;     // PLANNED: how softly it pushes on the screws
 // Where the claw's middle is: height above the floor = one of these + the lift, reach = behind the turning center
 inline constexpr mlib::ArmShape ARM {.LEVEL_DEG = 74.6, .BAR_IN = 8, .LEVEL_HEIGHT = 9.75, .LEVEL_REACH = 11.42};
@@ -157,10 +158,13 @@ constexpr double STAND_FROM_DEG = 100;       // above this only with the claw st
 constexpr int STAND_MS = 400;                // MEASURE: how long the piston takes to stand it up or lay it down (400 is a guess)
 constexpr int STAND_ROLL_MS = 300;           // stood up with a piece: the claw's wheels pull it in this much longer
 constexpr double HIGH_OPEN_LIFT_IN = 12;     // 4-bar high: only let go with the lift at least this high (lower: hits the loader aligner; 0 to 12" was not checked)
-constexpr double STAND_LIFT_IN = 1.5;        // the lift has to be at least this high while the claw stands up or lies down, and with it stood up and the 4-bar in
+constexpr double STAND_LIFT_IN = 2;          // the lift has to be at least this high while the claw stands up or lies down (at 1.9 it still hits the lift stop). Stood up it can go all the way down
 constexpr int CLAW_OPEN_HIGH_MS = 120;       // MEASURE: with the 4-bar out the claw only opens this long. At most 18 deg per side (3.4" gap), at 24 deg it touches the 4-bar bands. 120 is a guess
-constexpr double CLAW_ROOM_DEG = 16;         // 4-bar under this = tucked in: the claw only has room to open 4 deg of its 28 (it meets the intake chain)
-constexpr int CLAW_OPEN_IN_MS = 40;          // MEASURE: so there it only opens this long. 40 is a guess
+// The claw opens all the way (28 deg) only stood up with the 4-bar at the low stop. Lying down it has room for 4 deg with the
+// 4-bar under this, and 8 deg from here to the low stop
+constexpr double CLAW_ROOM_DEG = 8;
+constexpr int CLAW_OPEN_IN_MS = 40;          // MEASURE: opens this long for the 4 deg. A guess
+constexpr int CLAW_OPEN_LYING_MS = 80;       // MEASURE: and this long for the 8 deg. A guess
 constexpr int DOWN_TAP_MS = 300;             // Down let go sooner than this = a tap (4-bar), longer = held (picks autos in practice)
 constexpr int FOUR_BAR_STALL_MS = 250;       // stalled this long: back off
 constexpr int FOUR_BAR_MA = 1500;            // current limit
@@ -261,7 +265,7 @@ constexpr double TOGGLE_TURN_MAX_DEG = 540;  // PLANNED: motor degrees
 constexpr int TOGGLE_TURN_MAX_MS = 800;      // PLANNED
 constexpr double TOGGLE_BACK_IN = 1.5;       // PLANNED: back off this far to read it again
 constexpr int TOGGLE_READ_MS = 100;          // PLANNED: both opticals have to agree this long
-// The puller is being redesigned (rubber bands, ONE use per match, no piston yet), so these will change. Back up at 10 to 25 in/s
+// The puller is being redesigned: it gets its own piston on 3-wire E. Back up at 10 to 25 in/s
 // pull: the puller drops, back up once, it folds, read again
 constexpr double PULL_BACK_IN = 0;           // MEASURE (comes with the CAD): how far to back up to pull ONE face. Until then it never pulls
 constexpr int PULLER_DROP_MS = 250;          // PLANNED: until it's down
