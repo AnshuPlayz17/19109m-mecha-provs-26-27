@@ -599,7 +599,7 @@ static void barRules() {
 	check("claw: and only closed", b.mayGo(1, 19.8, false, true, false, 5) == B::CLAW_WIDE);
 	check("claw: stood up it goes down to lift 0 at the low stop, not lower with the 4-bar", b.standOk(19.8, 0) && b.standOk(19.8, NAN) && !b.standOk(12, 1) && !b.standOk(1, NAN));
 	check("4-bar: from the low stop up it doesn't need the lift", b.mayGo(19.8, 129.9, false, false, true, 0) == B::OK);
-	mlib::MotorClaw c; // opened a little up high, the rest once it's back down
+	mlib::MotorClaw c; // opened a little lying down, the rest once it stands up
 	c.OPEN_MS = 120;
 	c.out();
 	int n = 0;
@@ -608,7 +608,19 @@ static void barRules() {
 	c.widen();
 	int rest = 0;
 	for (int i = 0; i < 100; i++) rest += c.update(false, false, 10) < 0;
-	check("claw: a little open up high, then the rest", n < 15 && rest > 25 && c.wide());
+	check("claw: a little open, then only the rest (there is no hard stop)", n == 12 && rest == 18 && c.wide());
+	c.in(); // closed only halfway, then opened again: never further than from closed
+	for (int i = 0; i < 12; i++) c.update(false, false, 10);
+	c.out();
+	int again = 0;
+	for (int i = 0; i < 100; i++) again += c.update(false, false, 10) < 0;
+	check("claw: opened again from halfway, not too far", again >= 12 && again <= 16);
+	c.in();
+	for (int i = 0; i < 100; i++) c.update(false, false, 10);
+	c.out();
+	int whole = 0;
+	for (int i = 0; i < 100; i++) whole += c.update(false, false, 10) < 0;
+	check("claw: from closed it opens the whole way", whole == 30);
 }
 
 static void mechanism() {

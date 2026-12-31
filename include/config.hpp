@@ -159,10 +159,9 @@ constexpr int STAND_MS = 400;                // MEASURE: how long the piston tak
 constexpr int STAND_ROLL_MS = 300;           // stood up with a piece: the claw's wheels pull it in this much longer
 constexpr double HIGH_OPEN_LIFT_IN = 12;     // 4-bar high: only let go with the lift at least this high (lower: hits the loader aligner; 0 to 12" was not checked)
 constexpr double STAND_LIFT_IN = 2;          // the lift has to be at least this high while the claw stands up or lies down (at 1.9 it still hits the lift stop). Stood up it can go all the way down
-constexpr int CLAW_OPEN_HIGH_MS = 120;       // MEASURE: with the 4-bar out the claw only opens this long. At most 18 deg per side (3.4" gap), at 24 deg it touches the 4-bar bands. 120 is a guess
-// The claw opens all the way (24 deg) only stood up with the 4-bar at 19.3 or more. Lying down: at most 3 deg with the 4-bar at
-// 0 to 8, at most 7 deg at 12 to 19.3. Nobody gave a number for 8 to 12, so the small one holds up to here
-constexpr double CLAW_ROOM_DEG = 12;
+// The claw opens all the way (22 deg, see CLAW_OPEN_MS) only stood up with the 4-bar at 19.3 or more, up high too (checked in the
+// CAD up to 129.9). Lying down: at most 3 deg with the 4-bar under this, at most 7 deg from here to 19.3
+constexpr double CLAW_ROOM_DEG = 9;
 constexpr int CLAW_OPEN_IN_MS = 30;          // MEASURE: opens this long for the 3 deg. A guess
 constexpr int CLAW_OPEN_LYING_MS = 70;       // MEASURE: and this long for the 7 deg. A guess
 constexpr int DOWN_TAP_MS = 300;             // Down let go sooner than this = a tap (4-bar), longer = held (picks autos in practice)
@@ -175,7 +174,10 @@ constexpr int FOUR_BAR_MA = 1500;            // current limit
 
 constexpr int CLAW_MS = 400;                 // PLANNED: longest wait for it to close / open
 constexpr int CLAW_CLOSE_MS = 250;           // PLANNED: closing takes at least this long
-constexpr int CLAW_OPEN_MS = 250;            // MEASURE: until it's wide open, 24 deg at most. A guess
+// NO HARD STOP YET: at 24 deg the gap is 0.03", at about 25 the wheel shafts hit the metal end link. So it aims for 22, by time
+constexpr int CLAW_OPEN_MS = 230;            // MEASURE: opens this long for the 22 deg. A guess: start lower on the robot
+constexpr int CLAW_OPEN_MA = 500;            // MEASURE: current limit while opening, so it can't push hard into the link. A guess
+constexpr int CLAW_MA = 2500;                // current limit for everything else (the motor's normal one)
 constexpr int CLAW_ROLL_MAX_MS = 5000;       // PLANNED: the rollers give up after this without a piece
 constexpr int CLAW_DROP_MS = 100;            // it had a piece and the sensor reads empty this long = dropped
 constexpr int CLAW_PIN_MM = 0;               // MEASURE: claw distance sensor reading with a pin in the claw (+ a few mm). The CAD says about 23 from a held cup

@@ -249,7 +249,7 @@ class MotorClaw {
 		int SETTLE_MS = 80;     // the sensor has to see the piece this long
 		int NO_SENSOR_MS = 400; // in, while the sensor isn't measured yet
 		int ROLL_MAX_MS = 5000; // rollers give up after this without a piece
-		int OPEN_MS = 300;      // out: until it's wide
+		int OPEN_MS = 300;      // out: until it's wide, all the opening since it was closed together (there may be no hard stop)
 		int DROP_MS = 100;      // it had a piece and the sensor reads empty this long = dropped
 
 		void in() {
@@ -257,26 +257,27 @@ class MotorClaw {
 			state = IN;
 			had = false;
 			timer = seenMs = 0;
+			openedFrom = opened;
 		}
 		void out() {
 			if (state == OUT || state == WIDE) return;
 			state = OUT;
 			had = false;
-			timer = 0;
 		}
 		/** Holding a piece: run the wheels in for this much longer. */
 		void more(int ms) {
 			if (state == HOLD) moreMs = ms;
 		}
-		/** It was only opened a little (OPEN_MS was short): open the rest of the way. */
+		/** It was only opened a little (OPEN_MS was short): open only the rest of the way. */
 		void widen() {
-			if (state == WIDE) state = OUT, timer = 0;
+			if (state == WIDE) state = OUT;
 		}
 		/** Returns +1 = in, -1 = out, 0 = off. */
 		int update(bool sees, bool sensorWorks, int ms) {
 			timer += ms;
 			drop = false;
 			if (state == IN) {
+				opened = timer >= CLOSE_MS ? 0 : openedFrom - openedFrom * timer / CLOSE_MS; // let go halfway: it's still partly open
 				seenMs = sees ? seenMs + ms : 0;
 				bool got = sensorWorks ? seenMs >= SETTLE_MS && timer >= CLOSE_MS : timer >= NO_SENSOR_MS;
 				if (!got && timer < ROLL_MAX_MS) return 1;
@@ -284,7 +285,10 @@ class MotorClaw {
 				had = got && sensorWorks;
 				emptyMs = 0;
 			} else if (state == OUT) {
-				if (timer < OPEN_MS) return -1;
+				if (opened < OPEN_MS) {
+					opened += ms;
+					return -1;
+				}
 				state = WIDE;
 			} else if (state == HOLD && moreMs > 0) {
 				moreMs -= ms;
@@ -307,6 +311,7 @@ class MotorClaw {
 		enum { IN, HOLD, OUT, WIDE } state = HOLD; // it starts with the preload in it
 		bool had = false, drop = false;
 		int timer = 0, seenMs = 0, emptyMs = 0, moreMs = 0;
+		int opened = 0, openedFrom = 0; // how far open it is, in ms of opening
 };
 
 /** Notices a piece that went into the intake and never arrived, and a jam. */

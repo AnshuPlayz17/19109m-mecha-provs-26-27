@@ -441,11 +441,10 @@ void clawTask() {
 			else claw.out();
 			done = want;
 		}
-		// with the 4-bar high, or lying down, it only opens a little; stood up at the low stop it opens the rest
+		// lying down it only opens a little; stood up, at the low stop or higher, it opens the rest
 		double bar = fourBarDegrees();
-		bool high = bar > FOUR_BAR_SPIN_FROM;
-		bool wide = !high && bar >= FOUR_BAR_LOW_MIN_DEG && armTilt.out() && !armTilt.moving(STAND_MS); // room for all of it
-		claw.OPEN_MS = high ? CLAW_OPEN_HIGH_MS : wide ? CLAW_OPEN_MS : bar < CLAW_ROOM_DEG || armTilt.moving(STAND_MS) ? CLAW_OPEN_IN_MS : CLAW_OPEN_LYING_MS;
+		bool wide = bar >= FOUR_BAR_LOW_MIN_DEG && armTilt.out() && !armTilt.moving(STAND_MS); // room for all of it
+		claw.OPEN_MS = wide ? CLAW_OPEN_MS : bar < CLAW_ROOM_DEG || armTilt.moving(STAND_MS) ? CLAW_OPEN_IN_MS : CLAW_OPEN_LYING_MS;
 		if (!wide && !clawIsClosed && !claw.wide()) partOpen = true;
 		if (clawIsClosed) partOpen = false;
 		if (wide && partOpen && claw.wide()) claw.widen(), partOpen = false;
@@ -453,6 +452,7 @@ void clawTask() {
 		stoodMs = armTilt.out() ? stoodMs + 10 : 0;
 		if (stoodMs == STAND_MS && clawIsClosed && (CLAW_PIN_MM == 0 || clawHasPin())) claw.more(STAND_ROLL_MS);
 		int way = claw.update(clawHasPin(), CLAW_PIN_MM > 0, 10);
+		if (way != last && way != 0) clawMotor.set_current_limit(way < 0 ? CLAW_OPEN_MA : CLAW_MA);
 		if (way != 0) clawMotor.move(way * 127);
 		else if (last != 0) clawMotor.brake(); // the ratchet holds
 		last = way;
