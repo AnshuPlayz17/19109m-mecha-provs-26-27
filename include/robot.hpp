@@ -144,6 +144,8 @@ mlib::Face toggleFace(pros::Optical& sensor);
 mlib::Wall toggleHere();
 /** What the table says to do with it right now (NOTHING if the opticals disagree). */
 mlib::ToggleMove toggleAdvice();
+/** Driver control, every loop while no toggle job runs: true = the robot stands at a toggle that needs a move, start now. */
+bool toggleWanted();
 /** Sets the toggle in front to our color, one face at a time. Driver control: start it, then call step every 10 ms while
  * it returns true (it drives a little by itself). */
 void toggleStart();

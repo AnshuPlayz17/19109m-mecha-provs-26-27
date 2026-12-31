@@ -53,8 +53,9 @@ constexpr int DEADBAND = 5;
  *   press again for the next one. The intake can't spit a piece out (running it backwards only flips the piece).
  *   X: 4-bar up and out the back / low    Y: front wedge out / in
  *   Left: arm flip (claw tilt)    Right: intake up / down
- *   Up: set the toggle in front to our color (reads it, turns or pulls one face, reads again). Touch a stick to stop it.
- *   It knows which toggle that is from where the auto started and how it drove since.
+ *   Toggles: no button. Push up to one and it sets itself to our color (reads it, turns or pulls one face, reads again).
+ *   Turn, pull back hard or use the lift to stop it. It knows which toggle that is from where the auto started.
+ *   Up: auto toggle off / on, only in case something is wrong with it.
  *   Buzzes: -- the claw dropped its piece    -. a piece got lost in the intake    ... intake jam    .- 4-bar stuck
  *   Off the field only: hold Down, then Left / Right picks the auto and A the alliance (do it on the start spot:
  *   that's how it knows where it is without running an auto). B + Down together runs the picked auto (with the report).
@@ -74,9 +75,20 @@ void opcontrol() {
 		// with the lift up: speed up and brake gently, so it doesn't tip
 		static int gentle = 0;
 		gentle = liftIsUp() ? mlib::ramp(gentle, throttle, cfg::LIFT_UP_DRIVE_STEP) : throttle;
-		static bool toggling = false; // the toggle button drives by itself for a moment; touching a stick, the lift or L2 stops it
-		if (toggling && (throttle != 0 || turn != 0 || controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2) || controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1) ||
-		                 controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2) || controller.get_digital(pros::E_CONTROLLER_DIGITAL_B))) toggleStop(), toggling = false;
+		// toggles set themselves to our color when the driver pushes up to one. It drives by itself for a moment (pushing forward
+		// is fine then); turning, pulling back hard, the lift or L2 stops it
+		static bool toggling = false, autoToggle = true;
+		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_UP)) {
+			autoToggle = !autoToggle;
+			ui::say(autoToggle ? "AUTO TOGGLE ON" : "AUTO TOGGLE OFF");
+		}
+		bool liftButton = controller.get_digital(pros::E_CONTROLLER_DIGITAL_R1) || controller.get_digital(pros::E_CONTROLLER_DIGITAL_R2) || controller.get_digital(pros::E_CONTROLLER_DIGITAL_B);
+		bool driverWants = std::abs(turn) > 40 || throttle < -60 || liftButton || controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2);
+		if (toggling && (driverWants || !autoToggle)) toggleStop(), toggling = false;
+		if (!toggling && autoToggle && !driverWants && toggleWanted()) {
+			toggleStart();
+			toggling = true;
+		}
 		if (toggling) {
 			toggling = toggleStep();
 			if (!toggling) {
@@ -142,11 +154,6 @@ void opcontrol() {
 		if (piece_home() && !wasHome) controller.rumble(".");
 		wasHome = piece_home();
 
-		// toggle: our color, one face at a time
-		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_UP) && !sort_running()) {
-			toggleStart();
-			toggling = true;
-		}
 		// Down held = picking the auto off the field (ui.cpp), so Left, Right and A don't move anything then
 		bool picking = !pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN);
 		// practice: picking an auto also says "I'm standing on its start spot"

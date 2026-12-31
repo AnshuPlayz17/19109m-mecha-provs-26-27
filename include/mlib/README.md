@@ -65,7 +65,8 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 - **`toggleWall`**: which of the 4 walls' toggles the front is at. The position may be some inches off: it only has to pick the right wall.
 - **`toggleMove`**: the team's table. The wall and the upper face's color say turn, pull or leave it.
 - **`ToggleJob`**: reads it, moves ONE face (turn: turners, then back off; pull: lift to the puller, back up once, fold it), reads again. Never moves twice without a new reading. Does nothing if the two opticals disagree.
-- Used in: `src/robot.cpp` (Up button and autos), the screens.
+- **`ToggleWatch`**: starts it by itself in driver control when the robot stands at a toggle that needs a move.
+- Used in: `src/robot.cpp` (driver control and autos), the screens.
 
 ### `recorder.hpp`: what really happened?
 - **`Recorder`**: the black box. 50 times a second it notes where the robot is, and when each step arrived and finished.

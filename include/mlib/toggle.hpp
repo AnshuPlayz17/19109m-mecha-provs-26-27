@@ -153,4 +153,33 @@ class ToggleJob {
 		}
 };
 
+/** Driver control: says when to start a toggle by itself. The robot stands at one, both opticals agree and it needs a move.
+ * After one that didn't end on our color (or the driver stopped it) it waits until the robot has left that toggle. */
+class ToggleWatch {
+	public:
+		int STILL_MS = 120;     // standing there this long
+		double STILL_IN = 0.3;  // moving less than this = standing
+
+		/** Every loop while no job runs. `free`: the lift is down and the intake isn't busy. */
+		bool update(Wall wall, ToggleMove move, double ahead, bool free, int ms) {
+			if (wall == Wall::NONE) waiting = false;
+			bool wants = move == ToggleMove::TURN || move == ToggleMove::PULL;
+			if (waiting || !free || !wants || std::abs(ahead - from) > STILL_IN) {
+				from = ahead;
+				still = 0;
+				return false;
+			}
+			still += ms;
+			if (still < STILL_MS) return false;
+			still = 0;
+			return true;
+		}
+		void finished(bool ours) { waiting = !ours, still = 0; }
+
+	private:
+		double from = 0;
+		int still = 0;
+		bool waiting = false;
+};
+
 } // namespace mlib

@@ -603,6 +603,25 @@ static void toggles() {
 	check("toggle: FACE_DEG not measured: never turns", t.how == ToggleJob::NOT_MEASURED && t.turned == 0);
 	t = play(Wall::RED_STATION, Face::YELLOW, true, {.stopAt = 300});
 	check("toggle: the driver can stop it, and it knows the puller is out", t.how == ToggleJob::STOPPED && t.out);
+	{ // driver control: it starts by itself
+		ToggleWatch w;
+		double ahead = 0;
+		auto run = [&](Wall wall, ToggleMove m, double inPerS, bool free, int ms) {
+			int starts = 0;
+			for (int i = 0; i < ms; i += 10) ahead += inPerS / 100, starts += w.update(wall, m, ahead, free, 10);
+			return starts;
+		};
+		check("auto toggle: standing at one that needs a move: starts", run(Wall::FAR, P, 0, true, 150) == 1);
+		w.finished(false);
+		check("auto toggle: didn't work: not again while it stays there", run(Wall::FAR, P, 0, true, 3000) == 0);
+		run(Wall::NONE, ToggleMove::NOTHING, 10, true, 500);
+		check("auto toggle: drove away and came back: tries again", run(Wall::FAR, P, 0, true, 150) == 1);
+		w.finished(true);
+		check("auto toggle: ours: leaves it", run(Wall::FAR, L, 0, true, 3000) == 0);
+		check("auto toggle: the other team changes it back while we're there: starts again", run(Wall::FAR, P, 0, true, 150) == 1);
+		w.finished(true);
+		check("auto toggle: not while driving, with the lift up, or when the opticals disagree", run(Wall::FAR, T, 20, true, 2000) == 0 && run(Wall::FAR, T, 0, false, 2000) == 0 && run(Wall::FAR, ToggleMove::NOTHING, 0, true, 2000) == 0);
+	}
 	{ // the intake pops up while a cup gets flipped, not for a pin
 		ColorSort s;
 		s.press();

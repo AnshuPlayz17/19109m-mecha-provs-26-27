@@ -552,6 +552,7 @@ double fourBarDegrees() {
 namespace {
 std::atomic<bool> known {false};
 mlib::ToggleJob toggleJob;
+mlib::ToggleWatch toggleWatch;
 double toggleLift = NAN; // where the toggle job sent the lift last
 
 double robotAhead() { // how far it is along the way it faces
@@ -585,6 +586,10 @@ mlib::ToggleMove toggleAdvice() {
 	return mlib::toggleMove(toggleHere(), left, isRed);
 }
 
+bool toggleWanted() {
+	return toggleWatch.update(toggleHere(), toggleAdvice(), robotAhead(), !liftIsUp() && !sort_running(), 10);
+}
+
 void toggleStart() {
 	toggleJob.FACE_DEG = TOGGLE_FACE_DEG;
 	toggleJob.PULL_LIFT_IN = cascadeSetUp() ? PULLER_LIFT_IN : 0; // it can't pull before the lift is measured
@@ -600,6 +605,7 @@ bool toggleStep() {
 	if (!std::isnan(p.lift) && p.lift != toggleLift) cascadeTo(toggleLift = p.lift);
 	intake(p.turner * TOGGLE_INTAKE_POWER);
 	chassis.tank(p.drive, p.drive, true);
+	if (!toggleJob.busy()) toggleWatch.finished(toggleJob.how() == mlib::ToggleJob::OURS);
 	return toggleJob.busy();
 }
 
@@ -607,6 +613,7 @@ void toggleStop() {
 	if (!toggleJob.busy()) return;
 	if (toggleJob.pullerOut()) cascadeTo(PULLER_FOLD_IN);
 	toggleJob.stop();
+	toggleWatch.finished(false);
 	intake(0);
 	chassis.tank(0, 0, true);
 }
