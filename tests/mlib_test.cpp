@@ -474,12 +474,67 @@ static void colorSort() {
 	}
 }
 
+static void armPlan() {
+	using A = mlib::ArmPlan;
+	// a pretend arm: 4-bar 2 deg per loop, intake 5 rpm per loop, turners flat for 12 of every 120 deg of the motor
+	struct Rig {
+		A plan;
+		A::In in;
+		double turner = 40;
+		bool dead = false, tooEarly = false, spun = false, lowered = false;
+		int gaveUp = 0;
+		double most = 0;
+		void run(double goal, int ms, bool from = true) {
+			if (from) plan.go(goal);
+			for (int t = 0; t < ms; t += 10) {
+				A::Out o = plan.update(in, 10);
+				in.stands = o.stand;
+				in.rpm += std::clamp((o.park ? 60. : 0.) - in.rpm, -30., 30.);
+				turner = std::fmod(turner + in.rpm * 0.06, 120);
+				in.flat = !dead && turner < 12;
+				double before = in.deg;
+				in.deg += std::clamp(o.bar - in.deg, -2., 2.);
+				most = std::max(most, in.deg);
+				bool middle = in.deg > 31 && in.deg < 109;
+				if (middle && !in.flat) tooEarly = true;
+				if (middle && in.deg == before) tooEarly = true;
+				if (in.deg > 100 && !in.stands) spun = true;
+				if (in.deg < 3 && in.stands) lowered = true;
+				gaveUp += o.notFlat;
+			}
+		}
+	};
+	Rig up;
+	up.run(129, 5000);
+	check("arm: up only with the turners flat and the claw stood up", up.in.deg == 129 && up.in.stands && !up.tooEarly && !up.spun);
+	up.turner = 70, up.in.flat = false; // turned a toggle meanwhile
+	up.run(1, 6000);
+	check("arm: down again flat, then the claw is laid down, then it tucks in", up.in.deg == 1 && !up.in.stands && !up.tooEarly && !up.spun && !up.lowered);
+	Rig dead;
+	dead.dead = true;
+	dead.run(129, 5000);
+	check("arm: turners never flat: stays low and says so once", dead.gaveUp == 1 && dead.most <= 19 && !dead.in.stands);
+	Rig back;
+	back.run(129, 400);
+	back.run(1, 4000); // changed their mind
+	check("arm: changing your mind before the swing is fine", back.in.deg == 1 && !back.tooEarly && !back.in.stands && !back.lowered);
+	Rig own;
+	own.in.deg = 19, own.in.stands = true; // the driver stood it up
+	own.run(19, 1000);
+	check("arm: leaves the claw alone if the driver stood it up", own.in.stands && !own.plan.itStands());
+	mlib::MotorClaw c;
+	c.more(300);
+	int n = 0;
+	for (int i = 0; i < 100; i++) n += c.update(true, true, 10) > 0;
+	check("claw: pulls in 0.3 s more after standing up", n == 30);
+}
+
 static void barRules() {
 	using B = mlib::BarRules;
 	B b;
 	check("4-bar: going high passes the turners, low to low doesn't", b.passes(1, 133) && b.passes(133, 1) && b.passes(50, 50) && !b.passes(1, 18) && !b.passes(133, 133));
 	check("4-bar: never with the puller down", b.mayGo(1, 18, true, false, false, 5) == B::PULLER_DOWN);
-	check("4-bar: never stops between 30 and 110", b.mayGo(1, 70, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 48, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 30, false, false, false, 5) == B::OK);
+	check("4-bar: never stops between its low and high stop", b.mayGo(1, 70, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 48, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 19, false, false, false, 5) == B::OK);
 	check("claw: high up it only opens with the lift up", !b.openOk(133, 5) && !b.openOk(133, NAN) && b.openOk(133, 12) && b.openOk(50, 0) && b.openOk(18, NAN));
 	check("4-bar: not up with the claw wide, down is fine", b.mayGo(18, 133, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 1, false, true, false, 5) == B::OK);
 	check("4-bar: claw stood up needs the lift up", b.mayGo(133, 1, false, false, true, 1) == B::LIFT_TOO_LOW && b.mayGo(133, 1, false, false, true, 1.6) == B::OK);
@@ -707,6 +762,7 @@ int main() {
 	toggles();
 	mechanism();
 	barRules();
+	armPlan();
 	colorSort();
 	nudge(), identify();
 	geometry(), motion(), sensors(), timing(), stack(), recorder(), path(), sameAsBefore();

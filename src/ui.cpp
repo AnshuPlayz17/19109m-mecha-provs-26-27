@@ -150,8 +150,8 @@ Check checkSettings() {
 }
 
 Check checkAir() {
-	std::snprintf(buf, sizeof buf, "Air gauge? (%d moves) VEXnet for matches? Turners FLAT side to the toggle?", airMoves());
-	return {buf, YELLOW};
+	std::snprintf(buf, sizeof buf, "Turners %s | air gauge? (%d moves) VEXnet for matches?", turnersFlat() ? "flat" : "NOT FLAT: turn them by hand", airMoves());
+	return {buf, turnersFlat() ? YELLOW : RED};
 }
 
 Check runCheck(int i) {

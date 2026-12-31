@@ -53,11 +53,14 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 - A flip ends when the RIGHT color shows, not when the optical goes blank: it's blank in the middle of every flip.
 - While the motor is still turning round, readings don't count: that is the piece rolling on, not the flip.
 - **`readEnd`**: what the optical sees: yellow, red, blue, the clear or the solid half of a cup, unclear, or nothing.
+- A flip can't be done before `PIN_FLIP_MIN_MS` / `CUP_FLIP_MIN_MS`; a color seen earlier doesn't count.
 - **`SortNumbers`**: every time, speed and color. The robot's are in `include/config.hpp` (`SORT`).
 - Used in: `src/colorsort.cpp`, which reads the sensors and turns the motor.
 
 ### `mechanism.hpp`: move it without breaking or dropping anything
 - **`softEnds`**: the lift slows down for the last inches. **`ramp`**: gentle driving while the lift is up.
+- **`BarRules`**: what the 4-bar may not do at the same time as something else.
+- **`ArmPlan`**: going up high in the right order: claw stood up, turners flat, then up without stopping. Down again the other way round.
 - **`FourBar`**: goes to an angle and stops pushing there; backs off if it's stuck.
 - **`MotorClaw`**: in until the sensor sees the piece, out to let go, and it notices a drop.
 - **`IntakeWatch`**: a piece that went in and never arrived, or a jam.

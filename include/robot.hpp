@@ -81,6 +81,8 @@ void setTurnGains(float kP, float kD);
  * `releaseMs` with the cascade on its way down. Always lets go. Returns true if it felt the landing. */
 bool scoreFast(int dropMs, int releaseMs);
 
+/** true: from here, the lift only goes up after the robot has driven LOAD_OUT_IN (loader and wall stacks). */
+void liftAfterDrivingOut(bool wait);
 /** Whether the lift is up far enough that the robot should drive gently. */
 bool liftIsUp();
 
@@ -101,8 +103,10 @@ void airMovesReset();
 void wedgeOut(bool out);
 bool wedgeIsOut();
 /** Tilts the claw: false = it reaches down, true = the piece stands up. */
-/** False = not allowed now: with the 4-bar in, the lift has to be up first. */
-bool armFlip(bool out);
+/** Returns nullptr = done, or a few words why it may not. Going up high with the 4-bar does this by itself. */
+const char* armFlip(bool out);
+/** The toggle turners stand flat (switch D). */
+bool turnersFlat();
 bool armFlipped();
 /** Lifts the intake. */
 void intakeUp(bool up);
@@ -177,16 +181,16 @@ bool fourBarIn();
  * Works while the lift moves. Returns nullptr = it goes, or a few words why it may not (mlib::BarRules). It stops the intake first
  * when it has to pass the turners. */
 const char* fourBar(bool over);
-/** The same for any angle: FOUR_BAR_LOW_GOAL_DEG, FOUR_BAR_FIELD_DEG ... */
+/** The same for any angle: FOUR_BAR_LOW_DEG, FOUR_BAR_HIGH_DEG */
 const char* fourBarTo(double degrees);
 bool fourBarOver();
-/** Whether it is at the pickup angle (FOUR_BAR_FIELD_DEG), or on its way there. */
-bool fourBarAtField();
+/** Whether it is at the pickup angle (FOUR_BAR_LOW_DEG), or on its way there. */
+bool fourBarAtLow();
 /** Its angle, degrees from where it started. */
 double fourBarDegrees();
 
 // ---- dropped or stuck pieces ----
-enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, FOUR_BAR_STUCK };
+enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, FOUR_BAR_STUCK, TURNERS_NOT_FLAT };
 /** The newest one since the last call (driver control buzzes the controller with it). */
 Trouble takeTrouble();
 

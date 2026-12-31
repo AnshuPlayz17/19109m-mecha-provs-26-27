@@ -24,6 +24,7 @@ void competition_initialize() { intakeLock(true); }
 void autonomous() {
 	intakeLock(false);
 	airMovesReset();
+	liftAfterDrivingOut(false);
 	std::uint32_t start = pros::millis();
 	ui::clearReport();
 	ui::report("%s  %s   build %d", AUTOS[selectedAuto].name, isRed ? "RED" : "BLUE", ui::BUILD);
@@ -70,6 +71,7 @@ void opcontrol() {
 	if (!placeKnown()) placeAtStart(); // no auto ran: it still stands on the picked auto's start spot
 	int placedFor = selectedAuto * 2 + isRed;
 	liveResets(placeKnown()); // keep the position right from the walls while driving too (only if it was known)
+	liftAfterDrivingOut(false);
 	toggleStop(); // in case the field cut an auto off mid-run
 	intakeLock(false);
 	intake(0);
@@ -181,7 +183,7 @@ void opcontrol() {
 
 		// pistons and the 4-bar
 		if (!picking && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_LEFT)) {
-			if (!armFlip(!armFlipped())) ui::say("LIFT UP FIRST"), controller.rumble("-");
+			if (const char* why = armFlip(!armFlipped())) ui::say(why), controller.rumble("-");
 		}
 		if (!picking && controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_RIGHT)) intakeUp(!intakeIsUp());
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) {
@@ -197,7 +199,7 @@ void opcontrol() {
 				if (controller.get_digital(other)) downAlone = false;
 		} else {
 			if (downMs > 0 && downMs <= cfg::DOWN_TAP_MS && downAlone) {
-				if (const char* why = fourBarTo(fourBarAtField() ? 0 : cfg::FOUR_BAR_FIELD_DEG)) ui::say(why), controller.rumble("-");
+				if (const char* why = fourBarTo(fourBarAtLow() ? 0 : cfg::FOUR_BAR_LOW_DEG)) ui::say(why), controller.rumble("-");
 			}
 			downMs = 0;
 		}
@@ -208,6 +210,7 @@ void opcontrol() {
 			case Trouble::CLAW_DROPPED: controller.rumble("--"); break;
 			case Trouble::INTAKE_LOST: controller.rumble("-."); break;
 			case Trouble::FOUR_BAR_STUCK: controller.rumble(".-"); break;
+			case Trouble::TURNERS_NOT_FLAT: ui::say("TURNERS NOT FLAT"), controller.rumble(".-"); break;
 			default: break;
 		}
 

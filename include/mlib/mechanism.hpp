@@ -35,7 +35,7 @@ struct BarRules {
 	double IN_DEG = 3;                    // up to here it's tucked in
 	double STAND_LIFT_IN = 1.5;           // claw stood up and 4-bar in: the lift at least this high
 
-	double STOP_TO = 30;                  // past this it never stops before SPIN_TO
+	double STOP_TO = 20;                  // past this it never stops before SPIN_TO
 	double HIGH_OPEN_LIFT_IN = 12;        // 4-bar high: the claw only opens with the lift at least this high
 
 	enum Block { OK, PULLER_DOWN, STOPS_HALFWAY, CLAW_WIDE, LIFT_TOO_LOW };
@@ -54,6 +54,88 @@ struct BarRules {
 		if (clawStands && !standOk(goal, lift)) return LIFT_TOO_LOW;
 		return OK;
 	}
+};
+
+/** Gets everything ready before the 4-bar swings through the middle, and puts it back after. Going up: 4-bar to its low stop, claw
+ * stood up, turners parked flat, then up without stopping. Going down: turners flat first, and once it's low the claw is laid down
+ * again. Call go(), then update() every loop and do what it says. */
+class ArmPlan {
+	public:
+		double LOW_DEG = 19, SPIN_FROM = 30, SPIN_TO = 110; // the low stop; the part it swings through (BarRules)
+		double NEAR_DEG = 3;
+		int STAND_MS = 400, FLAT_MS = 50, PARK_MAX_MS = 1500;
+		double STILL_RPM = 20;
+
+		struct In {
+			double deg = 0;       // where the 4-bar is
+			bool flat = false;    // the turner switch
+			double rpm = 0;       // the intake motor's
+			bool stands = false;  // the claw's piston
+		};
+		struct Out {
+			double bar = 0;       // send the 4-bar here now
+			bool stand = false;   // where the claw's piston should be
+			bool park = false;    // run the intake slowly
+			bool block = false;   // nobody else may run the intake
+			bool notFlat = false; // for one loop: gave up, the turners don't get flat
+		};
+
+		void go(double degrees) { goal = degrees, parkMs = 0; }
+		double target() const { return goal; }
+		/** It stood the claw up itself, so it lays it down again too. */
+		bool itStands() const { return mine; }
+
+		Out update(const In& in, int ms) {
+			Out o;
+			o.stand = in.stands;
+			standMs = in.stands ? standMs + ms : 0;
+			layMs = in.stands ? 0 : layMs + ms;
+			bool low = in.deg <= SPIN_FROM, middle = !low && in.deg < SPIN_TO;
+			if (middle) { // never stop in here
+				o.block = true;
+				o.bar = goal;
+				return o;
+			}
+			bool swing = low ? goal > SPIN_FROM : goal < SPIN_TO;
+			if (!swing) {
+				ready = false;
+				parkMs = flatMs = 0;
+				o.bar = goal;
+				if (low && mine) o.stand = false, mine = false, laying = true;
+				if (laying && !o.stand && layMs >= STAND_MS) laying = false;
+				if (laying) o.bar = std::max(goal, LOW_DEG); // not tucked in before the claw is down
+				return o;
+			}
+			o.block = true;
+			double hold = low ? LOW_DEG : heldHigh(in.deg);
+			o.bar = ready ? goal : hold;
+			if (ready) return o;
+			bool stood = !low || standMs >= STAND_MS;
+			if (low && !in.stands && std::abs(in.deg - LOW_DEG) <= NEAR_DEG) o.stand = true, mine = true, laying = false;
+			flatMs = in.flat && std::abs(in.rpm) <= STILL_RPM ? flatMs + ms : 0;
+			if (!in.flat) {
+				parkMs += ms;
+				if (parkMs > PARK_MAX_MS) {
+					goal = hold;
+					o.block = false;
+					o.notFlat = true;
+					return o;
+				}
+				o.park = true;
+			}
+			ready = stood && flatMs >= FLAT_MS;
+			return o;
+		}
+
+	private:
+		double goal = 0, high = 0;
+		bool mine = false, ready = false, laying = false;
+		int standMs = 0, layMs = 0, flatMs = 0, parkMs = 0;
+		/** Where it was when it was told to come down. */
+		double heldHigh(double deg) {
+			if (parkMs == 0 && flatMs == 0) high = deg;
+			return high;
+		}
 };
 
 /** The 4-bar: goes to an angle and lets go of the power there, so it never keeps pushing on a hard stop.
@@ -129,6 +211,10 @@ class MotorClaw {
 			had = false;
 			timer = 0;
 		}
+		/** Holding a piece: run the wheels in for this much longer. */
+		void more(int ms) {
+			if (state == HOLD) moreMs = ms;
+		}
 		/** It was only opened a little (OPEN_MS was short): open the rest of the way. */
 		void widen() {
 			if (state == WIDE) state = OUT, timer = 0;
@@ -147,6 +233,9 @@ class MotorClaw {
 			} else if (state == OUT) {
 				if (timer < OPEN_MS) return -1;
 				state = WIDE;
+			} else if (state == HOLD && moreMs > 0) {
+				moreMs -= ms;
+				return 1;
 			} else if (state == HOLD && sensorWorks) {
 				emptyMs = sees ? 0 : emptyMs + ms;
 				if (sees) had = true; // e.g. the preload
@@ -164,7 +253,7 @@ class MotorClaw {
 	private:
 		enum { IN, HOLD, OUT, WIDE } state = HOLD; // it starts with the preload in it
 		bool had = false, drop = false;
-		int timer = 0, seenMs = 0, emptyMs = 0;
+		int timer = 0, seenMs = 0, emptyMs = 0, moreMs = 0;
 };
 
 /** Notices a piece that went into the intake and never arrived, and a jam. */

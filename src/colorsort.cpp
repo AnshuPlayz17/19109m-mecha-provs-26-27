@@ -18,7 +18,6 @@ using mlib::ColorSort;
 using mlib::End;
 
 namespace {
-pros::adi::DigitalIn seatSwitch(cfg::SEAT_SWITCH);
 
 std::atomic<bool> held {false}, pinYellow {true}, running {false}, stuck {false};
 std::atomic<std::uint32_t> heldAt {0};
@@ -56,7 +55,6 @@ void sortTask() {
 		                        static_cast<int>(intakeOptical.get_proximity())};
 		mlib::SortInput in;
 		in.end = mlib::readEnd(r, sort.n);
-		in.seat = piece_seated();
 		in.claw = clawHasPin();
 		in.clawWorks = cfg::CLAW_PIN_MM > 0;
 		in.rpm = intakeMotor.get_actual_velocity();
@@ -120,8 +118,7 @@ void sort_button(bool isHeld) {
 void sort_pin_yellow(bool yellow) { pinYellow = yellow; }
 bool sort_pin_yellow() { return pinYellow; }
 bool sort_running() { return running; }
-bool sorter_empty() { return !running && !stuck && !intakeHasStack() && !piece_seated(); }
-bool piece_seated() { return seatSwitch.get_value() == 1; }
+bool sorter_empty() { return !running && !stuck && !intakeHasStack(); }
 
 bool sort_news(const char*& words, const char*& buzz) {
 	switch (news.exchange(ColorSort::Note::NONE)) {

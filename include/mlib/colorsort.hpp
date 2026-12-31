@@ -26,7 +26,8 @@ struct SortNumbers {
 		int READ_MS = 50;                  // the same answer 5 times in a row
 		int GONE_MS = 40;                  // nothing for this long = gone
 		int UNCLEAR_MS = 300;              // no clear color for this long: feed slowly
-		int FLIP_MAX_MS = 600;
+		int PIN_FLIP_MIN_MS = 110, PIN_FLIP_MAX_MS = 560; // running back for a flip: a color only counts after the shorter time
+		int CUP_FLIP_MIN_MS = 290, CUP_FLIP_MAX_MS = 930;
 		int CUP_RAISE_MS = 250;            // the last try for a cup: intake raised for this long
 		int TAKE_IN_MAX_MS = 2000;         // not in by then = stuck
 		int LOST_MS = 1000;                // nobody sees it for this long = dropped
@@ -61,7 +62,7 @@ inline End readEnd(const OpticalReading& r, const SortNumbers& n = {}) {
 /** Everything the sort looks at, every loop. */
 struct SortInput {
 		End end = End::NOTHING;
-		bool seat = false;       // switch D: a lone pin is all the way in
+		bool seat = false;       // a sensor for a pin that is all the way in (the robot has none now)
 		bool claw = false;       // the claw distance sensor sees a piece
 		bool clawWorks = false;  // ... and that sensor is measured
 		double rpm = 0, degrees = 0; // the motor's own
@@ -189,6 +190,7 @@ class ColorSort {
 				case State::FLIP: {
 					// ends when the right end shows, never because the optical goes blank: it does that in the middle of the flip
 					if (in.rpm > -n.ZERO_RPM) seenMs = 0; // not flipping yet: that is still the piece rolling on
+					if (timer < (pin ? n.PIN_FLIP_MIN_MS : n.CUP_FLIP_MIN_MS)) seenMs = 0; // it can't be round yet
 					bool sure = seenMs >= n.READ_MS && (pin ? isColor(seen) : isCup(seen));
 					if (sure && seen == (pin ? wantPin : wantCup)) return takeIn(seen, in);
 					if (sure && pin && seen != wrongEnd) { // both ends seen and neither is the one we want
@@ -196,7 +198,7 @@ class ColorSort {
 						note = Note::AS_IT_IS;
 						return takeIn(seen, in);
 					}
-					if (timer < n.FLIP_MAX_MS) return -n.FLIP_MV;
+					if (timer < (pin ? n.PIN_FLIP_MAX_MS : n.CUP_FLIP_MAX_MS)) return -n.FLIP_MV;
 					if (flipCount >= n.MAX_FLIPS) {
 						if (!pin) return stuck(Note::STUCK);
 						asItIs = true; // it goes in whichever way it comes next

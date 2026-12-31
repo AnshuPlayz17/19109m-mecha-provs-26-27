@@ -458,6 +458,7 @@ void runRoute(const Step* steps, int count, int speed = SKILLS_SPEED, int settle
 			else ui::report("step %d: %s piece %d didn't land", i, goalName[s.goal], onGoal[s.goal]);
 		} else if (s.act == 'G' || s.act == 'W') {
 			clawClose();
+			liftAfterDrivingOut(s.act == 'W');
 			cascadeTo(LOAD_LIFT);
 			held = CLAW_PIN_MM == 0 || clawHasPin();
 			if (held) pointReset(mx(s.tx), my(s.ty), s.reach);
@@ -607,6 +608,7 @@ void runFast(const Step* steps, int count, int speed) {
 				held = grabAgain(s, speed);
 				ui::report("step %d: missed, second try %s at %.1f s", i, held ? "worked" : "missed too", seconds());
 			}
+			liftAfterDrivingOut(s.act == 'W');
 			cascadeTo(LOAD_LIFT);
 			if (held) pointReset(mx(s.tx), my(s.ty), s.reach);
 			else ui::report("step %d: grab missed", i);
@@ -798,6 +800,7 @@ void runPlanned(const PlannedRun& run) {
 			held = CLAW_PIN_MM == 0 || clawHasPin();
 			// a second try only if everything still fits in the minute
 			if (!held && s.act != 'L' && mlib::fits(seconds(), RETRY_S, steps[run.must - 1].planned - s.planned, latest)) held = grabAgain(s, AWP_SPEED);
+			liftAfterDrivingOut(s.act == 'L' || s.act == 'W');
 			cascadeTo(LOAD_LIFT);
 			if (!held) ui::report("step %d: %s missed at %.1f s", i + 1, s.act == 'L' ? "load" : "stack", seconds());
 			if (s.act == 'L') wallReset(); // standing still and square to the walls

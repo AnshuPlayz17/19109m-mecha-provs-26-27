@@ -18,4 +18,3 @@ bool sort_running();
 /** Whether there's no piece in the sorter (then turning a toggle can't move one). */
 bool sorter_empty();
 /** Switch D: a lone pin is all the way in (a cup folds it flat too). */
-bool piece_seated();

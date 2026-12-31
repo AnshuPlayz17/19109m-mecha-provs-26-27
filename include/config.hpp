@@ -54,7 +54,7 @@ constexpr char PULLER_PISTON = 'E';       // toggle puller: air on = drops, air 
 // F is free
 constexpr char CASCADE_BOTTOM_SWITCH = 'G'; // limit switch pressed when the cascade is all the way down: re-zeroes the height
 constexpr char MATCHLOAD_SWITCH = 'H'; // limit switch on the matchload aligner: pressed when it touches the loader
-constexpr char SEAT_SWITCH = 'D'; // color sort: limit switch a lone pin presses when it is all the way in (a cup folds it flat)
+constexpr char TURNER_SWITCH = 'D'; // pressed = the toggle turners stand flat (needed before the 4-bar goes past 50 deg)
 
 // ============================================================================
 // Drive + odometry
@@ -83,9 +83,8 @@ constexpr double IMU_B_SCALE = 1.0;
 // Where each sensor sits, from the turning center: x = + right, y = + forward, inches.
 // ============================================================================
 
-// Side sensors level with the turning center, back sensor on the center line.
-constexpr float DIST_LEFT_X = -7.5, DIST_LEFT_Y = 0;   // PLANNED
-constexpr float DIST_RIGHT_X = 7.5, DIST_RIGHT_Y = 0;  // PLANNED
+constexpr float DIST_LEFT_X = -5.7, DIST_LEFT_Y = 1.8;   // from the CAD: the lens
+constexpr float DIST_RIGHT_X = 5.7, DIST_RIGHT_Y = 1.8;
 constexpr float WALL_RESET_MAX_ANGLE = 8; // only reset if the sensor points within this many degrees of square to the wall
 constexpr float WALL_RESET_MAX_JUMP = 8;  // ignore a reading that moves the robot more than this (it saw a goal, not the wall)
 constexpr int WALL_RESET_MAX_MM = 2000;   // past this the sensor isn't reliable
@@ -103,8 +102,10 @@ constexpr double CASCADE_TRAVEL = 24;        // from the CAD now, about 26 plann
 constexpr double LIFT_SLOW_IN = 3.5;         // slow down for this last part, at the top and at the bottom
 constexpr int LIFT_SLOW_POWER = 45;          // PLANNED: power there (0-127)
 constexpr int LIFT_NOT_MEASURED_POWER = 50;  // until the lift is measured it can't know where the ends are: never faster than this
-constexpr double LIFT_UP_IN = 10;            // PLANNED: higher than this = drive gently
-constexpr int LIFT_UP_DRIVE_STEP = 3;        // PLANNED: then the drive power changes at most this much every 10 ms (3 = 0.4 s to full)
+constexpr double LIFT_UP_IN = CASCADE_TRAVEL / 2; // higher than this = drive gently: it tips FORWARD first
+constexpr double LIFT_UP_ACCEL = 115;        // from the CAD: then at most this much speeding up or braking, in/s^2
+constexpr double DRIVE_TOP_SPEED = 65;       // in/s, 450 rpm on 2.75" wheels
+constexpr int LIFT_UP_DRIVE_STEP = static_cast<int>(LIFT_UP_ACCEL * 0.01 / DRIVE_TOP_SPEED * 127); // drive power per 10 ms (rounded down)
 constexpr double CASCADE_IN_PER_DEG = 0;     // MEASURE: inches the claw rises per cascade rotation-sensor degree
                                              // (raise to the top, CASCADE_TRAVEL / degrees shown on the screen). The CAD says roughly 0.028
 constexpr double CLAW_HEIGHT_DOWN = 0;       // MEASURE: floor to the bottom of the closed claw, cascade all the way down, in
@@ -126,23 +127,23 @@ constexpr char SLACK_SWITCH = 0;             // optional: 3-wire port of a limit
 // ============================================================================
 
 constexpr double FOUR_BAR_RATIO = 3;         // motor turns for one turn of the bar
-// Angles from the CAD (NOT FINAL). Wall stacks, loader, short and tall goals: not known yet
-constexpr double FOUR_BAR_LOW_GOAL_DEG = 7;  // alliance goal
-constexpr double FOUR_BAR_FIELD_DEG = 18;    // picking up a stack from the field
-constexpr double FOUR_BAR_REACH_DEG = 30;    // the furthest it may stop with a piece (23.7" long with a turner corner forward, limit 24)
-// Scoring (CAD + simulator, NOT the real robot: measure before a match). Alliance goal, 2nd piece: come in higher, line up, lower
-// it onto the first piece, open the claw
-constexpr double SECOND_PIECE_LIFT_IN = 3.3;        // lift height with the 4-bar at FOUR_BAR_FIELD_DEG
-constexpr double SECOND_PIECE_LIFT_REACH_IN = 2.2;  // the same with the 4-bar at FOUR_BAR_REACH_DEG (backup)
-constexpr double SCORE_COME_IN_HIGHER_IN = 3.5;     // come in this much higher than that (3 to 4)
-constexpr double CLAW_REACH_FIELD_IN = 9.3;         // turning center to the claw's middle at 18 deg
-constexpr double CLAW_REACH_FAR_IN = 10.5;          // at 30 deg (48 deg: 11.8, but too long with a turner corner forward)
-constexpr double FOUR_BAR_HIGH_DEG = 134;    // up and out the back: also its hard stop. It starts the program at 0
+// Angles from the CAD (NOT FINAL, a longer claw is coming). 0 = where it starts, tucked in. It only stops at these
+constexpr double FOUR_BAR_LOW_DEG = 19;      // low stop: field, wall stacks, loader, low goals
+constexpr double FOUR_BAR_HIGH_DEG = 130;    // high stop: up and out the back
+constexpr double SECOND_PIECE_LIFT_IN = 3.6; // alliance goal, 2nd piece: 4-bar low, lift this high
+constexpr double SCORE_COME_IN_HIGHER_IN = 3.5; // come in this much higher than that (3 to 4), line up, lower it, open the claw
+constexpr double CLAW_REACH_MIN_IN = 8.8, CLAW_REACH_MAX_IN = 9.4; // loader and wall stacks: turning center to the middle of the piece
 constexpr double FOUR_BAR_STOP_GAP = 1;      // PLANNED: aims this many degrees short of the hard stops
 constexpr double FOUR_BAR_IN_DEG = 3;        // up to here it counts as "in" (24" limit with the puller down: only tucked at 0; at 7 with a piece it is 24.0)
 // What must not happen at the same time (from the CAD, mlib::BarRules)
 constexpr double FOUR_BAR_SPIN_FROM = 30, FOUR_BAR_SPIN_TO = 110; // between these: intake motor off (the turners spin too)
-constexpr double FOUR_BAR_STOP_TO = 30;      // and past this it never stops before FOUR_BAR_SPIN_TO: over 24" (25.0 at 48 deg, 25.6 at 70)
+constexpr double FOUR_BAR_STOP_TO = 20;      // and past this it never stops before FOUR_BAR_SPIN_TO
+// On the way through: the turners have to stand flat (switch D). Corner forward the robot is over 24" from 51 to 98 deg; flat it is 23.1" at most
+constexpr int PARK_POWER = 35;               // PLANNED: intake power (0-127) while it looks for the flat spot
+constexpr int PARK_MAX_MS = 1500;            // PLANNED: not flat by then: it doesn't go, and the driver is told
+constexpr double STAND_FROM_DEG = 100;       // above this only with the claw stood up
+constexpr int STAND_MS = 400;                // MEASURE: how long the piston takes to stand it up or lay it down (400 is a guess)
+constexpr int STAND_ROLL_MS = 300;           // stood up with a piece: the claw's wheels pull it in this much longer
 constexpr double HIGH_OPEN_LIFT_IN = 12;     // 4-bar high: only let go with the lift at least this high (lower: hits the loader aligner; 0 to 12" was not checked)
 constexpr double STAND_LIFT_IN = 1.5;        // claw stood up with the 4-bar in: the lift has to be at least this high
 constexpr int CLAW_OPEN_HIGH_MS = 120;       // MEASURE: with the 4-bar out the claw only opens this long. At most 18 deg per side (3.4" gap), at 24 deg it touches the 4-bar bands. 120 is a guess
@@ -164,7 +165,8 @@ constexpr int CLAW_PIN_MM = 0;               // MEASURE: claw distance sensor re
 // Match loading. Main way: dropped into the claw from the back, then close and lift.
 constexpr int LOAD_SETTLE_MS = 100;          // after the sensor sees the load: time for it to drop all the way in
 constexpr int LOAD_TIMEOUT_MS = 3000;        // give up waiting for a load after this
-constexpr double LOAD_LIFT = 2;              // inches to lift right after closing (clears the loader)
+constexpr double LOAD_LIFT = 2;              // inches to lift after a pickup
+constexpr double LOAD_OUT_IN = 5;            // loader and wall stacks: drive out this far first, THEN lift
 
 // Driver matchloading: the claw closes by itself when the aligner switch is pressed AND the claw sensor sees
 // the load, both for LOAD_SETTLE_MS (needs CLAW_PIN_MM). Only with the claw this low:
@@ -281,7 +283,8 @@ inline constexpr mlib::SortNumbers SORT {
 	.FEED_MV = 10200, .SLOW_MV = 4800, .FLIP_MV = 11900, .TAKE_IN_MV = 11900, // 12000 = full power
 	.ZERO_RPM = 40, .ZERO_MAX_MS = 150,               // it stops before it turns round
 	.READ_MS = 50, .GONE_MS = 40, .UNCLEAR_MS = 300,
-	.FLIP_MAX_MS = 600, .CUP_RAISE_MS = 250,
+	.PIN_FLIP_MIN_MS = 110, .PIN_FLIP_MAX_MS = 560,   // from the CAD: how long it runs back for a flip
+	.CUP_FLIP_MIN_MS = 290, .CUP_FLIP_MAX_MS = 930, .CUP_RAISE_MS = 250,
 	.TAKE_IN_MAX_MS = 2000, .LOST_MS = 1000, .MAX_FLIPS = 3,
 	.PIN_DEG = 300, .CUP_DEG = 700,                   // motor degrees after the piece has passed the optical
 	.JAM_MA = 2200, .JAM_RPM = 40, .JAM_MS = 250, .JAM_IGNORE_MS = 250,
