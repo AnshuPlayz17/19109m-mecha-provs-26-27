@@ -7,6 +7,7 @@
 #include "colorsort.hpp"
 #include "geometry.hpp"
 #include "identify.hpp"
+#include "mechanism.hpp"
 #include "motion.hpp"
 #include "nudge.hpp"
 #include "path.hpp"

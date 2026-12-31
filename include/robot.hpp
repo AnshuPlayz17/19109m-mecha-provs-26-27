@@ -34,14 +34,12 @@ class DualImu : public pros::Imu {
 };
 
 extern pros::MotorGroup leftDrive, rightDrive;
-extern pros::MotorGroup cascadeMotors; // the 2 that always drive the cascade
-extern pros::Motor intakeMotor;
+extern pros::MotorGroup cascadeMotors; // the lift
+extern pros::Motor intakeMotor, clawMotor, fourBarMotor;
 extern DualImu imu;
 extern pros::Rotation verticalEnc, horizontalEnc, cascadeRot;
 extern pros::Distance distLeft, distRight, clawDist;
 extern pros::Optical optical1, optical2, intakeOptical;
-extern pros::Distance intakeDist;
-extern pros::adi::Pneumatics clawPiston, armFlipPiston, balancerPiston, balancerPiston2, intakeRaisePiston;
 extern lemlib::Chassis chassis;
 extern pros::Controller controller;
 
@@ -83,23 +81,27 @@ void setTurnGains(float kP, float kD);
  * `releaseMs` with the cascade on its way down. Always lets go. Returns true if it felt the landing. */
 bool scoreFast(int dropMs, int releaseMs);
 
-/** Whether the balancers are out (they move by themselves with the cascade). */
-bool balancersOut();
+/** Whether the lift is up far enough that the robot should drive gently. */
+bool liftIsUp();
 
 // ---- intake ----
 /** Spins the intake (-127..127, + = in). */
 void intake(int power);
-/** Raises (true) or lowers (false) the intake with its piston. */
-void intakeUp(bool up);
-bool intakeIsUp();
+/** The front wedge (does nothing until WEDGE_PISTON is set). */
+void wedgeOut(bool out);
+bool wedgeIsOut();
 
-// ---- claw ----
+// ---- claw (a motor; the ratchet holds) ----
+// Stacks on the field: open wide, back onto it, clawClose. Stacks on the wall and the loader: clawClose first (narrow, the
+// rollers turn), then back in. Both stop by themselves when the claw sensor sees the piece.
 void clawClose(bool wait = true);
 void clawOpen(bool wait = true);
 bool clawClosed();
+/** Closed, but still pulling: the rollers turn. */
+bool clawRolling();
 /** Whether the claw distance sensor sees a pin in the claw. */
 bool clawHasPin();
-/** Whether the intake distance sensor sees a stack in the intake. */
+/** Whether the intake optical sees a piece (by how close it is). */
 bool intakeHasStack();
 /** Whether the aligner's limit switch is pressed (touching the loader). */
 bool alignerTouching();
@@ -126,9 +128,21 @@ bool loadFromIntake(int timeout = 3000);
  * Waits until done, so the robot can keep driving if this runs in its own task. Does nothing
  * until TOGGLE_INTAKE_MS is measured. */
 void toggleHit();
-/** The double-acting arm flip piston. */
-void armFlip(bool out);
-bool armFlipped();
+/** The toggle puller (does nothing until TOGGLE_PULLER_PISTON is set). */
+void togglePuller(bool down);
+bool togglePullerDown();
+
+// ---- 4-bar ----
+/** To one end (false = where it starts) or the other. Works while the lift moves. */
+void fourBar(bool over);
+bool fourBarOver();
+/** Its angle, degrees from where it started. */
+double fourBarDegrees();
+
+// ---- dropped or stuck pieces ----
+enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, INTAKE_JAM, FOUR_BAR_STUCK };
+/** The newest one since the last call (driver control buzzes the controller with it). */
+Trouble takeTrouble();
 
 // ---- toggle optical ----
 enum class ToggleColor { NONE, RED, BLUE };

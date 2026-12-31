@@ -3,13 +3,20 @@
 PROS 4.2.2, LemLib 0.5.6, liblvgl 9.2. Code for the REBUILT robot (target early Feb).
 The old robot's code (with autos 7 and 8 locked at build 355) stays in `19109M-Regionals-26-27`; nothing here touches it.
 
+## Robot (changed Dec 31, CAD NOT FINAL)
+- 9 motors, 88 W: 4 drive, 2 lift (green, 2:1 for speed, ~49.5 in max), intake + sorter + both toggle turners (one 11 W), claw 5.5 W (port 8), 4-bar 5.5 W (port 20, on the lift, ~141 deg). 11 smart sensors, no intake distance sensor. All 21 ports used.
+- **The autos are NOT locked and DON'T RUN**: `ROUTES_FIT_ROBOT = false` in config.hpp. They were planned for the old size, claw reach and zip tie start (there is no zip tie any more). When the final CAD numbers come: change the size and reaches in the planner and simulator, plan every run again, tests, then `true`.
+- Claw: wide for stacks on the field (then close), narrow with the rollers on for wall stacks and the loader. In autos a 'W' pickup has to close BEFORE it gets there (runPlanned doesn't do that yet), and the claw is slower than the old piston (`FAST_GRAB_MS`).
+- Toggles: turn with the turners, or drop the puller and back up. Still open: how the opticals pick which, and which optical is on which side.
+- The numbers in `mlib/mechanism.hpp` (lift, 4-bar, claw, drop detection) are starting values.
+
 ## Field
 - 1 tile = 23.8 in. Origin at field center, +X right, +Y away from the driver. Positions and heights in `include/field.hpp`.
 - Autos are written for RED; on BLUE they run turned 180° (x and y flipped, heading + 180; the field is rotated, not mirrored). Use `goTo`, `turnTo`, `face`, `mx`, `my`, `mh` (in `src/autos.cpp`).
 
 ## Code layout
 - `include/config.hpp`: every port, measurement and tuning number. `MEASURE` = placeholder, fill in from the real robot; never guess.
-- `src/robot.cpp`: devices, the two IMUs averaged (`DualImu`), LemLib, cascade (3 motors), intake (also runs the toggle arm), claw, wall resets.
+- `src/robot.cpp`: devices, the two IMUs averaged (`DualImu`), LemLib, lift (called cascade in the code), 4-bar, intake (also the toggle turners), motor claw, dropped piece alarms, wall resets.
 - `src/autos.cpp`: the auto list. Started from 0; the team adds autos one at a time.
 - `include/mlib/`: the team's own library (LemLib drives, mlib decides). Only math and logic, no PROS or LemLib inside; guide in its `README.md`. After changing it run `sh tests/run.sh`.
 - **Planned runs** (A1, A2, A5, L1 to L5, B1 to B5, S183, S188): routes in `include/routes/`, MADE BY `docs/planner/make_code.py`, never edited by hand. `runPlanned` in `src/autos.cpp` drives them with mlib's `PathFollower`.
@@ -26,7 +33,7 @@ The old robot's code (with autos 7 and 8 locked at build 355) stays in `19109M-R
 - **`include/nudges.hpp`**: small fixes the TEAM makes (the replay page writes it on their laptop). Don't edit it here without asking: it would clash with theirs. Re-tuning a run changes its spots, so ask if its fixes should go.
 - `src/blackbox.cpp`: records every auto and sends it to the laptop (`tools/wireless.py` over Bluetooth, or `pros terminal --output runs.csv` with the controller plugged in; SEND on the brain sends the last one again), and to the SD card if there is one; `tools/replay.html` replays them. The field can delete the auto task any time, so code the auto calls must never hold a lock for good.
 - `tools/wireless.py`: one page (`python3 tools/wireless.py`, bookmark http://localhost:19109) that gets the newest code from GitHub, builds it, uploads it over the brain's own Bluetooth and shows the runs. The brain's Radio Type must be Bluetooth for it and **back on VEXnet for matches**: remind the team before events.
-- **Color sort** (`include/mlib/colorsort.hpp` logic + numbers + tuning order, `src/colorsort.cpp` robot side): hold L2, one piece per press. It FLIPS pieces, it never throws them out: motor forward pulls in, reverse only turns the kicker back so the piece turns end for end. No outtake exists, don't write one. The team's rules: the optical decides everything, the distance sensor is only printed, the seat switch (port D) counts for pins only, let go = motor off. Default yellow and clear first (first in = top). Not run on a robot yet.
+- **Color sort** (`include/mlib/colorsort.hpp` logic + numbers + tuning order, `src/colorsort.cpp` robot side): hold L2, one piece per press. It FLIPS pieces, it never throws them out: motor forward pulls in, reverse only turns the kicker back so the piece turns end for end. No outtake exists, don't write one. The team's rules: the optical decides everything, the seat switch (port D) counts for pins only, let go = motor off. Default yellow and clear first (first in = top). Not run on a robot yet.
 - `src/ui.cpp`: pre-auto check screen + auto picker, the 30 s report after every auto, the controller screen.
 
 ## Workflow

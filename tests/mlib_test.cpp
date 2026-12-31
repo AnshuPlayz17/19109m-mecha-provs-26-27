@@ -420,7 +420,91 @@ static void colorSort() {
 	}
 }
 
+static void mechanism() {
+	check("lift: full power in the middle, slow near the end it goes to", softEnds(127, 20, 40, 3.5, 45) == 127 && softEnds(127, 37, 40, 3.5, 45) == 45 && softEnds(-127, 3, 40, 3.5, 45) == -45);
+	check("lift: full power away from an end", softEnds(-127, 39, 40, 3.5, 45) == -127 && softEnds(127, 1, 40, 3.5, 45) == 127);
+	check("drive with the lift up: power changes in small steps, both ways", ramp(0, 127, 3) == 3 && ramp(100, -127, 3) == 97 && ramp(126, 127, 3) == 127);
+	{
+		FourBar b; // a pretend 4-bar: 50 rpm at full power
+		double at = 0, rpm = 0;
+		int t = 0, p = 0;
+		b.go(139);
+		do p = b.update(at, rpm, 10), rpm = p / 127.0 * 200, at += rpm / 4 * 6 * 0.01, t += 10; while (!b.there() && t < 3000);
+		check("4-bar: gets to the other side, then stops pushing", b.there() && p == 0 && std::abs(at - 139) <= 3 && t < 1200);
+		b.go(2), rpm = 0;
+		int stuck = 0;
+		while ((p = b.update(at, 0, 10)) < 0 && stuck < 2000) stuck += 10;
+		check("4-bar: stalled for 250 ms: backs off", stuck == 240 && p == b.BACK_POWER && b.stalled());
+		int back = 0;
+		while (b.update(at, 0, 10) != 0 && back < 2000) back += 10;
+		check("4-bar: ... for a moment, then waits for a new command", back <= b.BACK_MS && b.update(at, 0, 10) == 0 && !b.there());
+		b.go(2);
+		check("4-bar: a new command tries again", b.update(at, 0, 10) < 0 && !b.stalled());
+	}
+	{
+		MotorClaw c;
+		auto run = [&](bool sees, int ms, bool sensor = true) {
+			int way = 0;
+			for (int i = 0; i < ms; i += 10) way = c.update(sees, sensor, 10);
+			return way;
+		};
+		c.out();
+		bool ok = run(false, 200) == -1 && !c.closed() && run(false, 200) == 0;
+		check("claw: opens wide, then the motor is off", ok);
+		c.in(); // onto a stack on the field: the sensor already sees it while the claw is still wide
+		ok = run(true, 200) == 1;
+		check("claw: a stack on the field: closes all the way first", ok && run(true, 100) == 0 && c.holding());
+		run(false, 50), run(true, 50);
+		check("claw: 50 ms of nothing isn't a drop", c.holding() && !c.dropped());
+		bool told = false;
+		int times = 0;
+		for (int i = 0; i < 50; i++) c.update(false, true, 10), told |= c.dropped(), times += c.dropped();
+		check("claw: empty for 100 ms = dropped, told once", told && times == 1 && !c.holding());
+		c.in();
+		ok = run(false, 1000) == 1 && c.rolling();
+		check("claw: wall stack or loader: rolls until it sees the piece, then stops", ok && run(true, 90) == 0 && c.holding());
+		c.out(), told = false;
+		for (int i = 0; i < 100; i++) c.update(false, true, 10), told |= c.dropped();
+		check("claw: letting go isn't a drop", !told);
+		c.in();
+		check("claw: rollers give up after 5 s", run(false, 5100) == 0 && !c.holding());
+		MotorClaw d;
+		d.in();
+		int way = 1, t = 0;
+		while (way != 0 && t < 2000) way = d.update(false, false, 10), t += 10;
+		for (int i = 0; i < 100; i++) d.update(false, false, 10), told |= d.dropped();
+		check("claw: sensor not measured yet: closes by time, never says dropped", t == d.NO_SENSOR_MS && !told);
+	}
+	{
+		using A = IntakeWatch::Alarm;
+		IntakeWatch w;
+		int lost = 0, jams = 0;
+		auto run = [&](bool sees, bool arrived, bool pulling, bool flipping, int mA, int ms) {
+			for (int i = 0; i < ms; i += 10) {
+				A a = w.update(sees, arrived, pulling, flipping, mA, 10);
+				lost += a == A::LOST, jams += a == A::JAM;
+			}
+		};
+		run(true, false, true, false, 800, 200), run(false, false, true, false, 800, 900);
+		bool ok = lost == 0;
+		run(false, false, true, false, 800, 2000);
+		check("intake: a piece gone for 1 s that nobody has: lost, told once", ok && lost == 1);
+		run(true, false, true, false, 800, 200), run(false, false, true, false, 800, 500), run(false, true, true, false, 800, 100), run(false, false, true, false, 800, 3000);
+		check("intake: switch D or the claw has it: fine", lost == 1);
+		run(true, false, true, false, 800, 200), run(false, false, false, true, 800, 300), run(false, false, true, false, 800, 3000);
+		check("intake: flipping it isn't losing it", lost == 1);
+		run(true, false, true, false, 800, 200), run(false, false, false, false, 0, 5000);
+		check("intake: nothing is counted while the motor is off", lost == 1);
+		run(true, false, true, false, 800, 10), run(false, false, true, false, 800, 3000);
+		run(false, false, false, false, 0, 100), run(false, false, true, false, 2500, 240);
+		check("intake: starting up isn't a jam", jams == 0);
+		run(false, false, true, false, 2500, 1000);
+		check("intake: high current = jam, told once", jams == 1);
+	}
+}
+
 int main() {
+	mechanism();
 	colorSort();
 	nudge(), identify();
 	geometry(), motion(), sensors(), timing(), stack(), recorder(), path(), sameAsBefore();

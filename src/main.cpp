@@ -31,7 +31,7 @@ void autonomous() {
 	ui::report("end: x %.1f  y %.1f  heading %.1f", p.x, p.y, p.theta);
 	ui::report("IMUs differ %.1f deg, battery %d%%", std::abs(imu.rotationA() - imu.rotationB()),
 	           static_cast<int>(pros::battery::get_capacity()));
-	if (!std::isnan(cascadeInches())) ui::report("cascade %.1f in, claw %s", cascadeInches(), clawClosed() ? "closed" : "open");
+	if (!std::isnan(cascadeInches())) ui::report("lift %.1f in, claw %s", cascadeInches(), clawClosed() ? "closed" : "open");
 	blackbox::stop(); // saves the run to the SD card
 	ui::showReport(30000);
 }
@@ -46,13 +46,14 @@ constexpr int DEADBAND = 5;
  *   R1 / R2: cascade up / down (holds when let go)    B: cascade all the way down
  *   Scoring: hold R2 to lower the stack onto a goal. When it lands, the claw opens and the
  *   cascade goes to the bottom by itself (let go of R2).
- *   L1: claw open / close
- *   Matchloading: claw open and down, back onto the loader. When the aligner switch is pressed and the claw
- *   sees the load, the claw closes by itself (short buzz).
+ *   L1: claw open wide / close (narrow, the rollers pull until the claw sensor sees a piece: short buzz)
+ *   Matchloading: claw open and lift down, back onto the loader. When the aligner switch is pressed the claw closes and
+ *   pulls the load in by itself.
  *   L2 (hold): color sort. Flips the piece the right way up, takes it in and stops by itself (short buzz). Let go and
  *   press again for the next one. The intake can't spit a piece out (running it backwards only flips the piece).
- *   Y: intake up / down (piston)
- *   Up: toggle hit (the intake runs the toggle arm)    X: arm flip piston
+ *   X: 4-bar to the other side    Y: front wedge out / in    Down: toggle puller down / up
+ *   Up: toggle turn (the intake motor turns the toggle turners)
+ *   Buzzes: -- the claw dropped its piece    -. a piece got lost in the intake    ... intake jam    .- 4-bar stuck
  *   Off the field only: B + Down together runs the picked auto (with the report).
  */
 void opcontrol() {
@@ -64,7 +65,10 @@ void opcontrol() {
 		int turn = controller.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
 		if (std::abs(throttle) < DEADBAND) throttle = 0;
 		if (std::abs(turn) < DEADBAND) turn = 0;
-		chassis.arcade(throttle, turn);
+		// with the lift up: speed up and brake gently, so it doesn't tip
+		static int gentle = 0;
+		gentle = liftIsUp() ? mlib::ramp(gentle, throttle, cfg::LIFT_UP_DRIVE_STEP) : throttle;
+		chassis.arcade(gentle, turn);
 
 		// practice: run the auto off the field
 		if (!pros::competition::is_connected() && controller.get_digital(pros::E_CONTROLLER_DIGITAL_B) &&
@@ -104,26 +108,17 @@ void opcontrol() {
 			else clawClose(false);
 		}
 
-		// matchloading: close by itself once the aligner touches AND the claw sensor sees the load.
-		// Only for a load that came in after the claw was empty, so it never grabs back what was just let go
+		// matchloading: at the loader the claw goes narrow and its rollers pull the load in, then stop when the claw sensor
+		// sees it. Only once the claw was empty, so it never grabs back what was just let go
 		static bool loadArmed = false;
-		static std::uint32_t loadSince = 0;
-		bool sees = clawHasPin();
 		if (clawClosed()) loadArmed = false;
-		else if (!sees) loadArmed = true;
-		if (loadArmed && sees && alignerTouching() && (cascadeAtBottom() || cascadeInches() < cfg::AUTO_CLOSE_BELOW_IN)) {
-			if (loadSince == 0) loadSince = pros::millis();
-			if (pros::millis() - loadSince >= static_cast<std::uint32_t>(cfg::LOAD_SETTLE_MS)) {
-				clawClose(false);
-				controller.rumble(".");
-				loadSince = 0;
-			}
-		} else {
-			loadSince = 0;
-		}
+		else if (!clawHasPin()) loadArmed = true;
+		if (cfg::CLAW_PIN_MM > 0 && loadArmed && alignerTouching() && (cascadeAtBottom() || cascadeInches() < cfg::AUTO_CLOSE_BELOW_IN)) clawClose(false);
+		static bool wasRolling = false;
+		if (wasRolling && !clawRolling() && clawClosed() && clawHasPin()) controller.rumble("."); // it has a piece
+		wasRolling = clawRolling();
 
 		// intake
-		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_Y)) intakeUp(!intakeIsUp());
 		sort_button(controller.get_digital(pros::E_CONTROLLER_DIGITAL_L2)); // its own task does the rest
 		if (piece_home() && !wasHome) controller.rumble(".");
 		wasHome = piece_home();
@@ -131,7 +126,18 @@ void opcontrol() {
 		// arms
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_UP) && !sort_running())
 			pros::Task([] { toggleHit(); }, "toggle hit"); // runs on its own so driving doesn't stop
-		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) armFlip(!armFlipped());
+		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) fourBar(!fourBarOver());
+		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_Y)) wedgeOut(!wedgeIsOut());
+		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_DOWN) && !controller.get_digital(pros::E_CONTROLLER_DIGITAL_B)) togglePuller(!togglePullerDown());
+
+		// something dropped or stuck: a different buzz for each
+		switch (takeTrouble()) {
+			case Trouble::CLAW_DROPPED: controller.rumble("--"); break;
+			case Trouble::INTAKE_LOST: controller.rumble("-."); break;
+			case Trouble::INTAKE_JAM: controller.rumble("..."); break;
+			case Trouble::FOUR_BAR_STUCK: controller.rumble(".-"); break;
+			default: break;
+		}
 
 		pros::delay(10);
 	}

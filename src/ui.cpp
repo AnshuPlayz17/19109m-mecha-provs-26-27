@@ -44,10 +44,11 @@ const Port PORTS[] = {
 	{std::abs(LEFT_BACK), pros::DeviceType::motor, "LB"},
 	{std::abs(RIGHT_FRONT), pros::DeviceType::motor, "RF"},
 	{std::abs(RIGHT_BACK), pros::DeviceType::motor, "RB"},
-	{std::abs(CASCADE_A), pros::DeviceType::motor, "CascA"},
-	{std::abs(CASCADE_B), pros::DeviceType::motor, "CascB"},
+	{std::abs(CASCADE_A), pros::DeviceType::motor, "LiftA"},
+	{std::abs(CASCADE_B), pros::DeviceType::motor, "LiftB"},
 	{std::abs(INTAKE_MOTOR), pros::DeviceType::motor, "Intake"},
-	{std::abs(CASCADE_C), pros::DeviceType::motor, "CascC"},
+	{std::abs(CLAW_MOTOR), pros::DeviceType::motor, "Claw"},
+	{std::abs(FOUR_BAR_MOTOR), pros::DeviceType::motor, "4-bar"},
 	{IMU_A, pros::DeviceType::imu, "IMU A"},
 	{IMU_B, pros::DeviceType::imu, "IMU B"},
 	{std::abs(TRACK_VERTICAL), pros::DeviceType::rotation, "TrackV"},
@@ -55,16 +56,15 @@ const Port PORTS[] = {
 	{DIST_LEFT, pros::DeviceType::distance, "DistL"},
 	{DIST_RIGHT, pros::DeviceType::distance, "DistR"},
 	{CLAW_DIST, pros::DeviceType::distance, "ClawDist"},
-	{std::abs(CASCADE_ROT), pros::DeviceType::rotation, "CascRot"},
+	{std::abs(CASCADE_ROT), pros::DeviceType::rotation, "LiftRot"},
 	{OPTICAL_1, pros::DeviceType::optical, "Opt1"},
 	{OPTICAL_2, pros::DeviceType::optical, "Opt2"},
-	{INTAKE_DIST, pros::DeviceType::distance, "IntakeDist"},
 	{INTAKE_OPTICAL, pros::DeviceType::optical, "IntakeOpt"},
 };
 
 /** How many measurements in config.hpp are still placeholders. */
 int unmeasured() {
-	double values[] = {CASCADE_IN_PER_DEG, CLAW_HEIGHT_DOWN, static_cast<double>(CLAW_PIN_MM), static_cast<double>(INTAKE_STACK_MM), static_cast<double>(LANDED_CURRENT_MA),
+	double values[] = {CASCADE_IN_PER_DEG, CASCADE_TRAVEL, CLAW_HEIGHT_DOWN, static_cast<double>(CLAW_PIN_MM), static_cast<double>(LANDED_CURRENT_MA),
 	                   static_cast<double>(TOGGLE_INTAKE_MS), HELD_PIECE_BELOW_CLAW_IN, WALL_STACK_GRAB_IN};
 	int n = 0;
 	for (double v : values)
@@ -100,22 +100,25 @@ Check checkBattery() {
 }
 
 Check checkArm() {
-	if (armFlipped()) return {"Arm flip is OUT: put it in", RED};
-	return {"Arm flip in; toggle arm folded?", GREEN};
+	if (wedgeIsOut() || togglePullerDown()) return {"Wedge or toggle puller is OUT: put it in", RED};
+	double deg = fourBarDegrees();
+	if (std::isnan(deg)) return {"4-bar motor not working", RED};
+	std::snprintf(buf, sizeof buf, "4-bar at %.0f deg%s", deg, std::abs(deg) < 5 ? " (start)" : ": NOT at its start");
+	return {buf, std::abs(deg) < 5 ? GREEN : RED};
 }
 
 Check checkCascade() {
 	double in = cascadeInches();
-	if (std::isnan(in)) return {"Cascade: not set up (CASCADE_IN_PER_DEG)", YELLOW};
-	std::snprintf(buf, sizeof buf, "Cascade %.1f in (%.0f deg), %d mA, %s%s", in, cascadeRot.get_position() / 100.0,
-	              cascadeCurrent(), cascadeAtBottom() ? "at bottom" : "NOT at bottom", balancersOut() ? ", BALANCERS OUT" : "");
-	return {buf, cascadeAtBottom() && !balancersOut() ? GREEN : RED};
+	if (std::isnan(in)) return {"Lift: not measured yet, runs slowly", YELLOW};
+	std::snprintf(buf, sizeof buf, "Lift %.1f in (%.0f deg), %d mA, %s", in, cascadeRot.get_position() / 100.0,
+	              cascadeCurrent(), cascadeAtBottom() ? "at bottom" : "NOT at bottom");
+	return {buf, cascadeAtBottom() ? GREEN : RED};
 }
 
 Check checkClaw() {
-	std::snprintf(buf, sizeof buf, "Claw %s, %s (%d mm) | intake %s (%d mm)", clawClosed() ? "closed" : "open",
+	std::snprintf(buf, sizeof buf, "Claw %s, %s (%d mm) | intake %s (p %d)", clawClosed() ? "closed" : "open",
 	              clawHasPin() ? "pin in" : "no pin", static_cast<int>(clawDist.get_distance()),
-	              intakeHasStack() ? "stack" : "empty", static_cast<int>(intakeDist.get_distance()));
+	              intakeHasStack() ? "piece" : "empty", static_cast<int>(intakeOptical.get_proximity()));
 	return {buf, WHITE};
 }
 

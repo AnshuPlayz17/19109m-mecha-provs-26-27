@@ -14,3 +14,10 @@ void sort_cup_first(bool clear);
 bool piece_home();
 /** Whether the color sort is using the intake motor right now. */
 bool sort_running();
+/** It is flipping a piece / pulling one in right now (for noticing a lost piece). */
+bool sort_flipping();
+bool sort_pulling();
+/** It found a jam and is clearing it. */
+bool sort_jammed();
+/** Switch D: a lone pin is all the way in (a cup folds it flat too). */
+bool piece_seated();

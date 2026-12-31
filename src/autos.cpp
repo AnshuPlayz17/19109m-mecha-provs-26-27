@@ -728,6 +728,10 @@ template <typename Near> bool driveLeg(const PlanStep& from, const PlanStep& s, 
 
 /** Runs a planned route. Missed pieces are skipped, and in skills it stays parked if time runs out. */
 void runPlanned(const PlannedRun& run) {
+	if (!ROUTES_FIT_ROBOT) { // the robot changed: the old routes would drive it into things
+		ui::report("NOT RUN: planned for the old robot. Plan it again first");
+		return;
+	}
 	static PlanStep steps[mlib::Recorder::MAX_STEPS]; // the plan, with the fixes from the real robot (include/nudges.hpp)
 	const int count = std::min(run.count, mlib::Recorder::MAX_STEPS);
 	int fixes = 0;
@@ -839,7 +843,7 @@ void runPlanned(const PlannedRun& run) {
 				while (!waited(CLAW_PIN_MM > 0 ? SKILLS_LOAD_MAX_MS : SKILLS_LOAD_MS) && !clawHasPin()) pros::delay(5);
 				if (clawHasPin()) pros::delay(LOAD_SETTLE_MS); // it has to drop all the way in
 			} else if (intakes) { // just until the intake has a hold of it; the rest happens on the way
-				while (!waited(s.act == 'C' ? SKILLS_PIN_MS : INTAKE_STACK_MM > 0 ? SKILLS_INTAKE_MAX_MS : SKILLS_INTAKE_MS) && !intakeHasStack() && !clawHasPin()) pros::delay(5);
+				while (!waited(s.act == 'C' ? SKILLS_PIN_MS : SKILLS_INTAKE_MS) && !clawHasPin()) pros::delay(5);
 				if (s.act == 'I') pointReset(mx(s.tx), my(s.ty), s.reach); // a cluster pin can roll, so it's no place to reset on
 				loading = true;
 				loadingSince = pros::millis();

@@ -54,6 +54,13 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 - **`SortNumbers`**: every time, speed and color, and the order to tune them in. All starting values.
 - Used in: `src/colorsort.cpp`, which reads the sensors and turns the motor.
 
+### `mechanism.hpp`: move it without breaking or dropping anything
+- **`softEnds`**: the lift slows down for the last inches. **`ramp`**: gentle driving while the lift is up.
+- **`FourBar`**: goes to an angle and stops pushing there; backs off if it's stuck.
+- **`MotorClaw`**: in until the sensor sees the piece, out to let go, and it notices a drop.
+- **`IntakeWatch`**: a piece that went in and never arrived, or a jam.
+- Used in: `src/robot.cpp`; the controller buzzes differently for each problem.
+
 ### `recorder.hpp`: what really happened?
 - **`Recorder`**: the black box. 50 times a second it notes where the robot is, and when each step arrived and finished.
 - Used in: `src/blackbox.cpp`, which sends every auto to the laptop (`python3 tools/wireless.py`, over Bluetooth),

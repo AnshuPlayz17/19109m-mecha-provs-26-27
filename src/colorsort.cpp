@@ -9,7 +9,7 @@
 #include <cstdio>
 
 // ============================================================================
-// Ports are in include/config.hpp (INTAKE_MOTOR, INTAKE_OPTICAL, INTAKE_DIST, SEAT_SWITCH), the times, speeds and
+// Ports are in include/config.hpp (INTAKE_MOTOR, INTAKE_OPTICAL, SEAT_SWITCH), the times, speeds and
 // colors at the top of include/mlib/colorsort.hpp. The motor and the optical are set up in robotStart().
 // ============================================================================
 constexpr int LOOP_MS = 10;
@@ -22,7 +22,7 @@ using mlib::End;
 namespace {
 pros::adi::DigitalIn seatSwitch(cfg::SEAT_SWITCH);
 
-std::atomic<bool> held {false}, yellowFirst {true}, clearFirst {true}, home {false}, running {false};
+std::atomic<bool> held {false}, yellowFirst {true}, clearFirst {true}, home {false}, running {false}, flipping {false}, pulling {false}, jammed {false};
 std::atomic<std::uint32_t> heldAt {0};
 
 const char* name(End e) {
@@ -76,7 +76,11 @@ void sortTask() {
 		}
 		if (now) {
 			bool wasHome = sort.home();
-			drive(sort.update(end, seat, intakeMotor.get_actual_velocity(), LOOP_MS));
+			mlib::SortMotor m = sort.update(end, seat, intakeMotor.get_actual_velocity(), LOOP_MS);
+			drive(m);
+			jammed = sort.clearingJam();
+			flipping = m.value < 0 || jammed;
+			pulling = m.value > 0;
 			if (sort.home() && !wasHome) {
 				stackAdd(asPiece(sort.first(), red));
 				if (sort.isPin()) stackAdd(asPiece(sort.second(), red));
@@ -84,19 +88,17 @@ void sortTask() {
 		} else if (was) { // let go: off once, then hands off the motor (the toggle and the autos use it too)
 			sort.release();
 			drive({});
-			running = false;
+			running = flipping = pulling = jammed = false;
 		}
 		was = now;
 		home = sort.home();
 
-		// The distance sensor is only for the printout: it never starts or stops anything.
 		// Not in a match, and not while an auto is being sent to the laptop.
 		if ((sincePrint += LOOP_MS) >= PRINT_MS) {
 			sincePrint = 0;
 			if (!pros::competition::is_connected() && !blackbox::sending())
-				std::printf("sort: h %.0f  s %.2f  b %.2f  p %d  dist %d mm (%s)  seat %d  -> %s  [%s%s, %d kicks]\n", r.hue, r.saturation,
-				            r.brightness, r.proximity, static_cast<int>(intakeDist.get_distance()),
-				            cfg::INTAKE_STACK_MM <= 0 ? "INTAKE_STACK_MM not measured" : intakeHasStack() ? "in the lane" : "empty", seat, name(end),
+				std::printf("sort: h %.0f  s %.2f  b %.2f  p %d  (%s)  seat %d  -> %s  [%s%s, %d kicks]\n", r.hue, r.saturation,
+				            r.brightness, r.proximity, intakeHasStack() ? "piece" : "empty", seat, name(end),
 				            name(sort.state()), sort.clearingJam() ? " jam" : "", sort.kicks());
 		}
 		pros::Task::delay_until(&wake, LOOP_MS);
@@ -115,3 +117,7 @@ void sort_pin_first(bool yellow) { yellowFirst = yellow; }
 void sort_cup_first(bool clear) { clearFirst = clear; }
 bool piece_home() { return home; }
 bool sort_running() { return running; }
+bool sort_flipping() { return flipping; }
+bool sort_pulling() { return pulling; }
+bool sort_jammed() { return jammed; }
+bool piece_seated() { return seatSwitch.get_value() == 1; }

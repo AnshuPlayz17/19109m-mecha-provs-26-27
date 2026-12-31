@@ -75,8 +75,9 @@ std::int32_t DualImu::tare_heading() const { return set_rotation(0); }
 
 pros::MotorGroup leftDrive({LEFT_FRONT, LEFT_BACK}, pros::MotorGears::blue);
 pros::MotorGroup rightDrive({RIGHT_FRONT, RIGHT_BACK}, pros::MotorGears::blue);
-pros::MotorGroup cascadeMotors({CASCADE_A, CASCADE_B, CASCADE_C});
+pros::MotorGroup cascadeMotors({CASCADE_A, CASCADE_B}, pros::MotorGears::green);
 pros::Motor intakeMotor(INTAKE_MOTOR, pros::MotorGears::blue); // 600 rpm cartridge
+pros::Motor clawMotor(CLAW_MOTOR, pros::MotorGears::green), fourBarMotor(FOUR_BAR_MOTOR, pros::MotorGears::green); // 5.5 W: always 200 rpm
 
 DualImu imu(IMU_A, IMU_B);
 pros::Rotation verticalEnc(TRACK_VERTICAL);
@@ -84,13 +85,27 @@ pros::Rotation horizontalEnc(TRACK_HORIZONTAL);
 pros::Rotation cascadeRot(CASCADE_ROT);
 pros::Distance distLeft(DIST_LEFT), distRight(DIST_RIGHT), clawDist(CLAW_DIST);
 pros::Optical optical1(OPTICAL_1), optical2(OPTICAL_2), intakeOptical(INTAKE_OPTICAL);
-pros::Distance intakeDist(INTAKE_DIST);
 
-pros::adi::Pneumatics clawPiston(CLAW_PISTON, false);
-pros::adi::Pneumatics armFlipPiston(ARM_FLIP_PISTON, false);
-pros::adi::Pneumatics balancerPiston(BALANCER_PISTON, !BALANCER_OUT_IS_EXTENDED);
-pros::adi::Pneumatics balancerPiston2(BALANCER_PISTON_2, !BALANCER_OUT_IS_EXTENDED);
-pros::adi::Pneumatics intakeRaisePiston(INTAKE_RAISE_PISTON, false);
+namespace {
+/** A piston on a 3-wire port, or nothing if the port is 0 (not wired yet). */
+class Piston {
+	public:
+		explicit Piston(char port) : air(port ? new pros::adi::Pneumatics(port, false) : nullptr) {}
+		void set(bool out) {
+			if (!air) return;
+			if (out) air->extend();
+			else air->retract();
+		}
+		bool out() const { return air && air->is_extended(); }
+	private:
+		pros::adi::Pneumatics* air;
+};
+Piston wedge(WEDGE_PISTON), puller(TOGGLE_PULLER_PISTON);
+std::atomic<Trouble> trouble {Trouble::NONE};
+} // namespace
+
+Trouble takeTrouble() { return trouble.exchange(Trouble::NONE); }
+
 pros::adi::DigitalIn cascadeBottom(CASCADE_BOTTOM_SWITCH);
 pros::adi::DigitalIn matchloadSwitch(MATCHLOAD_SWITCH);
 
@@ -156,10 +171,13 @@ std::atomic<bool> cascadeThere {false};
 std::atomic<bool> landed {false};
 std::atomic<int> lastPower {0};
 
-bool cascadeSetUp() { return CASCADE_IN_PER_DEG != 0; }
+bool cascadeSetUp() { return CASCADE_IN_PER_DEG != 0 && CASCADE_TRAVEL > 0; }
 
-/** Power to the 2 cascade motors (0 = hold). */
+/** Power to the 2 lift motors (0 = hold), slower near the ends. */
 void cascadePower(int power) {
+	double in = cascadeInches();
+	if (std::isnan(in)) power = std::clamp(power, -LIFT_NOT_MEASURED_POWER, LIFT_NOT_MEASURED_POWER);
+	else power = mlib::softEnds(power, in, CASCADE_TRAVEL, LIFT_SLOW_IN, LIFT_SLOW_POWER);
 	lastPower = power;
 	if (power == 0) cascadeMotors.brake();
 	else cascadeMotors.move(power);
@@ -170,7 +188,7 @@ void cascadePower(int power) {
 int cascadeCurrent() {
 	double sum = 0;
 	int n = 0;
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 2; i++) {
 		std::int32_t mA = cascadeMotors.get_current_draw(i);
 		if (mA != PROS_ERR) sum += mA, n++;
 	}
@@ -200,28 +218,10 @@ void updateLanded() {
 	if (pros::millis() - slackSince >= static_cast<std::uint32_t>(LANDED_MS)) landed = true;
 }
 
-std::atomic<bool> balancersAreOut {false};
-
-/** Balancers out at the top of the cascade, in again once it comes down. */
-void updateBalancers() {
-	double in = cascadeInches();
-	bool out = balancersAreOut;
-	if (std::isnan(in)) out = false;
-	else if (in >= BALANCER_OUT_AT) out = true;
-	else if (in < BALANCER_IN_AT) out = false;
-	if (out == balancersAreOut) return;
-	balancersAreOut = out;
-	for (pros::adi::Pneumatics* p : {&balancerPiston, &balancerPiston2}) {
-		if (out == BALANCER_OUT_IS_EXTENDED) p->extend();
-		else p->retract();
-	}
-}
-
 void cascadeTask() {
 	while (true) {
 		// all the way down: the height is exactly 0 here, so any string stretch or slip is wiped out
 		if (cascadeBottom.get_value() && std::abs(cascadeRot.get_position()) > 50) cascadeRot.reset_position();
-		updateBalancers();
 		updateLanded();
 		if (cascadeAuto && cascadeSetUp()) {
 			double error = cascadeTarget - cascadeInches();
@@ -244,13 +244,15 @@ void cascadeTask() {
 
 double cascadeInches() {
 	if (!cascadeSetUp()) return NAN;
-	// the 2 cascade motors are always on the cascade: their encoders give the height (average of both)
 	std::int32_t pos = cascadeRot.get_position();
 	if (pos == PROS_ERR) return NAN; // sensor unplugged
 	return pos / 100.0 * CASCADE_IN_PER_DEG;
 }
 
-bool balancersOut() { return balancersAreOut; }
+bool liftIsUp() {
+	double in = cascadeInches();
+	return std::isnan(in) ? !cascadeAtBottom() : in > LIFT_UP_IN;
+}
 
 bool cascadeLanded() { return landed; }
 
@@ -317,30 +319,63 @@ void intake(int power) {
 	else intakeMotor.move(power);
 }
 
-void intakeUp(bool up) {
-	if (up == INTAKE_OUT_IS_UP) intakeRaisePiston.extend();
-	else intakeRaisePiston.retract();
-}
-
-bool intakeIsUp() { return intakeRaisePiston.is_extended() == INTAKE_OUT_IS_UP; }
+void wedgeOut(bool out) { wedge.set(out); }
+bool wedgeIsOut() { return wedge.out(); }
 
 // ============================================================================
 // Claw
 // ============================================================================
 
+namespace {
+// The claw's own task turns the motor. Commands only set these, so an auto the field stops can't leave a lock behind
+std::atomic<int> clawWant {0}; // counts up with every command: odd = close, even = open
+std::atomic<bool> clawIsClosed {true}, clawIsRolling {false};
+
+void clawCommand(bool close) {
+	int was = clawWant, next;
+	do next = was + ((was % 2 == 1) == close ? 2 : 1);
+	while (!clawWant.compare_exchange_weak(was, next));
+	clawIsClosed = close; // right away, for whoever asks next
+	clawIsRolling = close && !clawHasPin();
+}
+
+void clawTask() {
+	mlib::MotorClaw claw;
+	int done = clawWant;
+	int last = 0;
+	while (true) {
+		int want = clawWant;
+		if (want != done) {
+			if (want % 2 == 1) claw.in();
+			else claw.out();
+			done = want;
+		}
+		int way = claw.update(clawHasPin(), CLAW_PIN_MM > 0, 10);
+		if (way != 0) clawMotor.move(way * 127);
+		else if (last != 0) clawMotor.brake(); // the ratchet holds
+		last = way;
+		if (want == clawWant) clawIsRolling = claw.rolling();
+		if (claw.dropped()) trouble = Trouble::CLAW_DROPPED;
+		pros::delay(10);
+	}
+}
+} // namespace
+
 void clawClose(bool wait) {
-	if (CLAW_OUT_IS_CLOSED) clawPiston.extend();
-	else clawPiston.retract();
-	if (wait) pros::delay(CLAW_MS);
+	clawCommand(true);
+	if (!wait) return;
+	std::uint32_t start = pros::millis();
+	pros::delay(20);
+	while (clawIsRolling && pros::millis() - start < static_cast<std::uint32_t>(CLAW_MS)) pros::delay(5);
 }
 
 void clawOpen(bool wait) {
-	if (CLAW_OUT_IS_CLOSED) clawPiston.retract();
-	else clawPiston.extend();
+	clawCommand(false);
 	if (wait) pros::delay(CLAW_MS);
 }
 
-bool clawClosed() { return clawPiston.is_extended() == CLAW_OUT_IS_CLOSED; }
+bool clawClosed() { return clawIsClosed; }
+bool clawRolling() { return clawIsRolling; }
 
 bool clawHasPin() {
 	if (CLAW_PIN_MM <= 0) return false;
@@ -349,9 +384,8 @@ bool clawHasPin() {
 }
 
 bool intakeHasStack() {
-	if (INTAKE_STACK_MM <= 0) return false;
-	int mm = intakeDist.get_distance();
-	return mm > 0 && mm <= INTAKE_STACK_MM;
+	int near = intakeOptical.get_proximity();
+	return near != PROS_ERR && near >= PIECE_MIN_PROXIMITY;
 }
 
 bool alignerTouching() { return matchloadSwitch.get_value() == 1; }
@@ -379,6 +413,8 @@ pros::Mutex stackLock;
 /** Reads the intake optical all the time. Its own task, so the field can't stop it. */
 void stackTask() {
 	bool wasClosed = clawClosed();
+	mlib::IntakeWatch watch;
+	bool wasJammed = false;
 	while (true) {
 		Piece seen = intakePiece();
 		bool inIntake = intakeHasStack(), closed = clawClosed();
@@ -388,6 +424,15 @@ void stackTask() {
 		stack.update(sort_running() ? Piece::NONE : seen, sort_running() ? 0 : intakePower.load(), inIntake || clawHasPin(), dropped, 10);
 		stackLock.give();
 		wasClosed = closed;
+		// a piece that went in and never arrived, or a jam (flipping a piece isn't losing it: the intake can't spit one out)
+		bool flipping = sort_flipping(), pulling = !flipping && (sort_pulling() || (!sort_running() && intakePower > 0));
+		auto alarm = watch.update(inIntake, piece_seated() || clawHasPin(), pulling, flipping, intakeMotor.get_current_draw(), 10);
+		// while the claw sensor isn't measured, a stack that went into the claw would look lost. Turning a toggle also takes
+		// current, so a jam only counts while the driver takes in a piece
+		if (alarm == mlib::IntakeWatch::LOST && CLAW_PIN_MM > 0) trouble = Trouble::INTAKE_LOST;
+		bool jam = sort_jammed(); // the sort noticed it first (too slow)
+		if ((alarm == mlib::IntakeWatch::JAM && sort_running()) || (jam && !wasJammed)) trouble = Trouble::INTAKE_JAM;
+		wasJammed = jam;
 		pros::delay(10);
 	}
 }
@@ -457,12 +502,47 @@ void toggleHit() {
 	intake(0);
 }
 
-void armFlip(bool out) {
-	if (out) armFlipPiston.extend();
-	else armFlipPiston.retract();
-}
+void togglePuller(bool down) { puller.set(down); }
+bool togglePullerDown() { return puller.out(); }
 
-bool armFlipped() { return armFlipPiston.is_extended(); }
+// ============================================================================
+// 4-bar
+// ============================================================================
+
+namespace {
+std::atomic<int> fourBarWant {0}; // 0 = nothing asked yet, then + = over, - = back; the number changes with every command
+std::atomic<bool> fourBarIsOver {false};
+
+void fourBarTask() {
+	mlib::FourBar bar;
+	int done = 0;
+	bool wasStuck = false;
+	while (true) {
+		int want = fourBarWant;
+		if (want != done) {
+			bar.go(want > 0 ? FOUR_BAR_DEG - FOUR_BAR_STOP_GAP : FOUR_BAR_STOP_GAP);
+			done = want;
+		}
+		int power = bar.update(fourBarDegrees(), fourBarMotor.get_actual_velocity(), 10);
+		if (power != 0) fourBarMotor.move(power);
+		else fourBarMotor.brake(); // holds
+		if (bar.stalled() && !wasStuck) trouble = Trouble::FOUR_BAR_STUCK;
+		wasStuck = bar.stalled();
+		pros::delay(10);
+	}
+}
+} // namespace
+
+void fourBar(bool over) {
+	int n = std::abs(fourBarWant.load()) + 1;
+	fourBarWant = over ? n : -n;
+	fourBarIsOver = over;
+}
+bool fourBarOver() { return fourBarIsOver; }
+double fourBarDegrees() {
+	double deg = fourBarMotor.get_position();
+	return good(deg) ? deg / FOUR_BAR_RATIO : NAN;
+}
 
 // ============================================================================
 // Toggle optical
@@ -590,12 +670,19 @@ WallReset wallResetBlend(float blend, float maxJump) {
 void robotStart() {
 	cascadeMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
 	intakeMotor.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE); // the color sort stops a piece with it
-	cascadeRot.reset_position(); // the cascade starts all the way down
+	cascadeRot.reset_position(); // the lift starts all the way down
+	clawMotor.set_brake_mode(pros::E_MOTOR_BRAKE_BRAKE);
+	fourBarMotor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+	fourBarMotor.set_encoder_units(pros::E_MOTOR_ENCODER_DEGREES);
+	fourBarMotor.set_current_limit(FOUR_BAR_MA);
+	fourBarMotor.tare_position(); // it starts on its hard stop
 	for (pros::Optical* o : {&optical1, &optical2, &intakeOptical}) o->set_led_pwm(100);
 	optical1.set_integration_time(20); // fast, so the auto stops at a toggle right when it turns our color
 	optical2.set_integration_time(20);
 	intakeOptical.set_integration_time(10); // fast, pieces go past quickly
 	pros::Task cascadeLoop(cascadeTask, "cascade");
 	pros::Task stackLoop(stackTask, "stack reader");
+	pros::Task clawLoop(clawTask, "claw");
+	pros::Task fourBarLoop(fourBarTask, "4-bar");
 	sort_start();
 }

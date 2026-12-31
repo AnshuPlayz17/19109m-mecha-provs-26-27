@@ -12,7 +12,7 @@
 namespace cfg {
 
 // ============================================================================
-// Ports (all 21 used: 8 motors + radio + 12 sensors). 3-wire: all 8 used.
+// Ports (all 21 used: 9 motors, 88 W + radio + 11 sensors)
 // Change these to match how the robot is wired. A minus sign reverses a motor or sensor.
 // ============================================================================
 
@@ -22,13 +22,15 @@ constexpr std::int8_t LEFT_BACK = -2;
 constexpr std::int8_t RIGHT_FRONT = 3;
 constexpr std::int8_t RIGHT_BACK = 4;
 
-// Cascade: 3 x 11 W (33 W). Intake: its own 11 W motor, which also runs the toggle arm.
+// Lift ("cascade" in the code): 2 x 11 W, green carts, geared 2:1 for speed. Intake: 11 W, blue cart; it also turns the sorter
+// and both toggle turners, so the turners spin whenever the intake runs.
 constexpr std::int8_t CASCADE_A = 5;
 constexpr std::int8_t CASCADE_B = -6;
-constexpr std::int8_t CASCADE_C = 8;
 constexpr std::int8_t INTAKE_MOTOR = 7;
+constexpr std::int8_t CLAW_MOTOR = 8;       // 5.5 W, + = in (rollers pull, narrow), - = open wide. Port 8: the old 3rd lift motor's
+constexpr std::int8_t FOUR_BAR_MOTOR = 20;  // 5.5 W on the lift, geared 4:1
 
-constexpr std::uint8_t OPTICAL_2 = 9;      // toggle optical 2, faces the front
+constexpr std::uint8_t OPTICAL_2 = 9;      // toggle optical 2, next to a toggle turner at a front corner
 
 // Sensors
 constexpr std::uint8_t IMU_A = 10;
@@ -37,29 +39,24 @@ constexpr std::int8_t TRACK_VERTICAL = 12;   // rotation sensor, wheel rolls for
 constexpr std::int8_t TRACK_HORIZONTAL = 13; // rotation sensor, wheel rolls left/right
 constexpr std::uint8_t DIST_LEFT = 14;       // wall distance sensors
 constexpr std::uint8_t DIST_RIGHT = 15;
-constexpr std::uint8_t INTAKE_OPTICAL = 16; // optical in the intake: reads the colors of the stack going in
+constexpr std::uint8_t INTAKE_OPTICAL = 16; // optical on the LEFT funnel: the color sort, and whether a piece is there
 constexpr std::uint8_t CLAW_DIST = 17;
-constexpr std::uint8_t OPTICAL_1 = 18;     // toggle optical 1, faces the front
+constexpr std::uint8_t OPTICAL_1 = 18;     // toggle optical 1, next to the turner at the other front corner
 constexpr std::int8_t CASCADE_ROT = 19;
-constexpr std::uint8_t INTAKE_DIST = 20;   // distance sensor in the intake: sees a stack in it
 // port 21: radio
 
-// Pistons (3-wire ports on the brain)
-constexpr char CLAW_PISTON = 'A';     // single-acting, rubber bands return it
-constexpr char ARM_FLIP_PISTON = 'B'; // double-acting
-constexpr char BALANCER_PISTON = 'C';  // balancers, solenoid 1 (2 pistons): out by themselves at the top of the cascade
-constexpr char INTAKE_RAISE_PISTON = 'F'; // raises / lowers the intake
+// 3-wire ports on the brain
+constexpr char WEDGE_PISTON = 0;          // TELL US: letter of the front wedge's solenoid, like 'A' (0 = not wired yet, does nothing)
+constexpr char TOGGLE_PULLER_PISTON = 0;  // TELL US: letter of the toggle puller's solenoid, if it has one
 constexpr char CASCADE_BOTTOM_SWITCH = 'G'; // limit switch pressed when the cascade is all the way down: re-zeroes the height
 constexpr char MATCHLOAD_SWITCH = 'H'; // limit switch on the matchload aligner: pressed when it touches the loader
 constexpr char SEAT_SWITCH = 'D'; // color sort: limit switch a lone pin presses when it is all the way in (a cup folds it flat)
-constexpr bool INTAKE_OUT_IS_UP = true;    // PLANNED: piston out = intake up
-constexpr char BALANCER_PISTON_2 = 'E'; // balancers, solenoid 2 (1 piston): fires with solenoid 1
 
 // ============================================================================
 // Drive + odometry
 // ============================================================================
 
-// 6 x 3.25" omnis (3 per side), all omni, 450 rpm: about 77 in/s top speed
+// 4 x 3.25" omnis (2 per side), all omni, 450 rpm: about 77 in/s top speed
 constexpr float TRACK_WIDTH = 11;      // PLANNED: 13" overall (26 holes), wheels outside a single rail: middle of left wheels to middle of right wheels, in
 constexpr float DRIVE_RPM = 450;
 constexpr float HORIZONTAL_DRIFT = 2;  // LemLib: 2 for an all-omni drive
@@ -68,8 +65,8 @@ constexpr float TRACK_WHEEL_DIAMETER = lemlib::Omniwheel::NEW_2; // 2" omnis (2.
 // Offsets from the robot's turning center, inches.
 // Vertical wheel: + = right of center. Horizontal wheel: + = in front of center.
 // Both wheels go as close to the turning center as they fit (less error when turning).
-constexpr float VERTICAL_OFFSET = -0.25; // PLANNED: cross-brace hole 15, 0.25" left of the center line
-constexpr float HORIZONTAL_OFFSET = -1;  // PLANNED: drive-rail hole 20, 1" behind the turning center (hole 18)
+constexpr float VERTICAL_OFFSET = 0.28;  // from the CAD: 0.28" right of center (and 1.86" behind it, which doesn't matter for the math)
+constexpr float HORIZONTAL_OFFSET = 1.84; // from the CAD: 1.84" in front of center (and 1.12" left of it)
 
 // If one IMU always reads a little more or less than the other over 10 turns, fix it here
 // (1.0 = no change). Measure: spin 10 full turns by hand, scale = 3600 / reading.
@@ -94,10 +91,15 @@ constexpr float LIVE_RESET_BLEND = 0.2;      // live wall resets: move this frac
 constexpr float LIVE_RESET_MAX_JUMP = 2.0;   // live wall resets: ignore a reading further off than this, in
 
 // ============================================================================
-// Cascade (3 stages, 17.5" each, 2.5" overlap: 30" of travel)
+// Lift: about 49.5" at the top, up in about 0.5 s. Still being designed
 // ============================================================================
 
-constexpr double CASCADE_TRAVEL = 31;        // PLANNED: 33-34-34 hole stages, 3- and 2-hole overlaps (measure the real travel)
+constexpr double CASCADE_TRAVEL = 0;         // MEASURE: how far the claw rises from all the way down to all the way up, in (keep the whole robot under 50")
+constexpr double LIFT_SLOW_IN = 3.5;         // slow down for this last part, at the top and at the bottom
+constexpr int LIFT_SLOW_POWER = 45;          // PLANNED: power there (0-127)
+constexpr int LIFT_NOT_MEASURED_POWER = 50;  // until the lift is measured it can't know where the ends are: never faster than this
+constexpr double LIFT_UP_IN = 10;            // PLANNED: higher than this = drive gently
+constexpr int LIFT_UP_DRIVE_STEP = 3;        // PLANNED: then the drive power changes at most this much every 10 ms (3 = 0.4 s to full)
 constexpr double CASCADE_IN_PER_DEG = 0;     // MEASURE: inches the claw rises per cascade rotation-sensor degree
                                              // (raise to the top, CASCADE_TRAVEL / degrees shown on the screen)
 constexpr double CLAW_HEIGHT_DOWN = 0;       // MEASURE: floor to the bottom of the closed claw, cascade all the way down, in
@@ -114,20 +116,21 @@ constexpr int LANDED_MS = 80;                // below that for this long = lande
 constexpr double LANDED_MIN_IN = 2;          // ignore it this close to the bottom (that's the hardstop, not a goal)
 constexpr char SLACK_SWITCH = 0;             // optional: 3-wire port of a limit switch the tight string holds (none free now)
                                              // pressed; it opens when the string goes slack. 0 = none
-// Balancers: out when the claw rise reaches BALANCER_OUT_AT, back in below BALANCER_IN_AT
-// (the gap stops them flicking in and out at the top).
-constexpr double BALANCER_OUT_AT = CASCADE_TRAVEL - 1;
-constexpr double BALANCER_IN_AT = CASCADE_TRAVEL - 3;
-constexpr bool BALANCER_OUT_IS_EXTENDED = true; // PLANNED: air pushes them out
+// ============================================================================
+// 4-bar on the lift (its times and powers: mlib/mechanism.hpp, FourBar)
+// ============================================================================
+
+constexpr double FOUR_BAR_RATIO = 4;         // motor turns for one turn of the bar
+constexpr double FOUR_BAR_DEG = 141;         // from one hard stop to the other. Starts the program at 0
+constexpr double FOUR_BAR_STOP_GAP = 2;      // PLANNED: aims this many degrees short of the hard stops
+constexpr int FOUR_BAR_MA = 1500;            // current limit
 
 // ============================================================================
 // Claw
 // ============================================================================
 
-constexpr bool CLAW_OUT_IS_CLOSED = true;    // PLANNED: air closes the claw (strong grip), rubber bands open it
-constexpr int CLAW_MS = 200;                 // time to close / open
+constexpr int CLAW_MS = 400;                 // PLANNED: longest wait for it to close / open (its times: mlib/mechanism.hpp, MotorClaw)
 constexpr int CLAW_PIN_MM = 0;               // MEASURE: claw distance sensor reading with a pin in the claw (+ a few mm)
-constexpr int INTAKE_STACK_MM = 0;           // MEASURE: intake distance sensor reading with a stack in the intake (+ a few mm)
 
 // Match loading. Main way: dropped into the claw from the back, then close and lift.
 constexpr int LOAD_SETTLE_MS = 100;          // after the sensor sees the load: time for it to drop all the way in
@@ -144,8 +147,7 @@ constexpr double SCORE_CLEAR_IN = 1.0;        // PLANNED: lift the held piece th
 constexpr double HELD_PIECE_BELOW_CLAW_IN = 0; // MEASURE: how far the bottom of a held piece hangs below the bottom of the claw, in
 constexpr double WALL_STACK_GRAB_IN = 0;      // MEASURE: claw height (bottom of the claw above the floor) that grabs the top cup + pin of a wall stack, in
 // The planned runs (S183, S188): tuned in tests/skills_sim.cpp, so change these only together with that test
-constexpr int SKILLS_INTAKE_MS = 200;         // PLANNED: at a stack, how long until the intake has a hold of it (sooner if a sensor sees it)
-constexpr int SKILLS_INTAKE_MAX_MS = 400;     // PLANNED: with INTAKE_STACK_MM measured: longest wait for the sensor to see it
+constexpr int SKILLS_INTAKE_MS = 200;         // PLANNED: at a stack, how long until the intake has a hold of it
 constexpr int SKILLS_PIN_MS = 300;            // PLANNED: the same for a loose cluster pin (S183)
 constexpr int SKILLS_FINISH_INTAKE_MS = 130;  // PLANNED: then it drives off, and this long after that the stack is in the claw (sooner if the claw sees it)
 constexpr int SKILLS_LOAD_MS = 400;           // PLANNED: how long to wait for a load while CLAW_PIN_MM isn't measured
@@ -153,6 +155,9 @@ constexpr int SKILLS_LOAD_MAX_MS = 1500;      // PLANNED: with the sensor: give 
 constexpr int SKILLS_TOGGLE_MAX_MS = 800;     // PLANNED: longest wait for the opticals to see our color
 constexpr float SKILLS_END_S = 59.5;          // don't start another stack if it can't be on the goal (and parked) before this
 constexpr float ROBOT_HALF_WIDTH = 6.5, ROBOT_HALF_LENGTH = 7.25; // PLANNED: 26 x 29 holes
+// The routes were planned with the OLD robot (size, claw at the back, claw reach, start with a zip tie). They refuse to run
+// until the final CAD numbers are in and they are planned again. Then: true
+constexpr bool ROUTES_FIT_ROBOT = false;
 constexpr int AWP_SPEED = 127;                // PLANNED: drive speed for the 15 s autos (0-127)
 // Drive settings (PID). Starting numbers: run T3 on the real robot and put its report's numbers here
 constexpr float LATERAL_KP = 10, LATERAL_KD = 30; // driving
