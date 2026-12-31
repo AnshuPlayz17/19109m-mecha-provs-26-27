@@ -510,10 +510,42 @@ static void armPlan() {
 	up.turner = 70, up.in.flat = false; // turned a toggle meanwhile
 	up.run(1, 6000);
 	check("arm: down again flat, then the claw is laid down, then it tucks in", up.in.deg == 1 && !up.in.stands && !up.tooEarly && !up.spun && !up.lowered);
+	Rig stay;
+	stay.run(129, 5000), stay.run(19, 5000);
+	check("arm: back at the low stop the claw stays stood up (saves air)", stay.in.deg == 19 && stay.in.stands);
+	stay.in.tiltOk = false;
+	stay.run(1, 2000);
+	bool waits = stay.in.deg == 19 && stay.in.stands;
+	stay.in.tiltOk = true;
+	stay.run(1, 3000, false);
+	check("arm: tucking in waits for the lift, then lays the claw down first", waits && stay.in.deg == 1 && !stay.in.stands && !stay.lowered);
+	Rig lowLift;
+	lowLift.in.tiltOk = false;
+	lowLift.run(129, 3000);
+	check("arm: lift too low to stand the claw up: doesn't go", lowLift.most <= 19 && !lowLift.in.stands && lowLift.plan.target() < 20);
+	// the high stop: starts 2 deg wrong, ends exactly on the screws
+	mlib::FourBar fb;
+	fb.STOP_DEG = 129.9, fb.CLOSE_DEG = 0.5;
+	double real = 100, off = -2;
+	int touches = 0, power = 0;
+	fb.go(129.9);
+	for (int i = 0; i < 300; i++) {
+		double was = real;
+		real = std::min(129.9, real + power * 0.02);
+		power = fb.update(real + off, (real - was) / 0.01 / 6 * 3, 10);
+		if (fb.onStop()) touches++, off += 129.9 - (real + off);
+	}
+	check("4-bar: finds the high stop, corrects its angle once and lets go", touches == 1 && std::abs(off) < 1e-6 && power == 0 && !fb.stalled());
+	mlib::FourBar none;
+	none.STOP_DEG = 129.9;
+	none.go(129.9);
+	int pushes = 0;
+	for (int i = 0; i < 300; i++) pushes += none.update(129, 50, 10) != 0;
+	check("4-bar: no stop there: gives up and changes nothing", pushes < 90 && !none.onStop());
 	Rig dead;
 	dead.dead = true;
 	dead.run(129, 5000);
-	check("arm: turners never flat: stays low and says so once", dead.gaveUp == 1 && dead.most <= 19 && !dead.in.stands);
+	check("arm: turners never flat: stays low and says so once", dead.gaveUp == 1 && dead.most <= 19);
 	Rig back;
 	back.run(129, 400);
 	back.run(1, 4000); // changed their mind
@@ -529,6 +561,18 @@ static void armPlan() {
 	check("claw: pulls in 0.3 s more after standing up", n == 30);
 }
 
+static void armMath() {
+	mlib::ArmShape a;
+	auto near = [](double x, double y, double by = 0.02) { return std::abs(x - y) <= by; };
+	check("arm math: heights and reaches of the CAD table", near(a.height(19.3, 0), 3.17) && near(a.height(39.6, 0), 5.16) && near(a.height(53, 0), 6.8) && near(a.height(129.9, 0), 16.33) &&
+	                                                          near(a.reach(19.3), 7.98) && near(a.reach(39.6), 9.98) && near(a.reach(53), 10.86) && near(a.reach(129.9), 7.98));
+	check("arm math: reaching out, the lift keeps the claw's height", near(a.height(74.6, a.liftToStay(19.3, 10, 74.6)), a.height(19.3, 10)) && a.liftToStay(19.3, 0, 50) < 0);
+	mlib::GoalHeights alliance {.PIN = 4.9, .CUP = 6.6}, tall {.PIN = 10.45, .CUP = 12.1};
+	auto pose = [&](double claw) { return mlib::poseFor(claw, a, 19.3, 129.9, 25.6); };
+	check("arm math: lift heights of the CAD table", near(pose(alliance.claw(0)).lift, 1.75, .03) && near(pose(alliance.claw(1)).lift, 3.45, .03) && near(pose(tall.claw(1)).lift, 8.95, .03) && !pose(tall.claw(1)).high && pose(tall.claw(2)).high);
+	check("arm math: the tall goal takes 5 pins and cups, not a 6th", pose(tall.claw(9)).reaches && !pose(tall.claw(10)).reaches && pose(41.9).reaches);
+}
+
 static void barRules() {
 	using B = mlib::BarRules;
 	B b;
@@ -536,7 +580,7 @@ static void barRules() {
 	check("4-bar: never with the puller down", b.mayGo(1, 18, true, false, false, 5) == B::PULLER_DOWN);
 	check("4-bar: never stops between its low and high stop", b.mayGo(1, 70, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 48, false, false, false, 5) == B::STOPS_HALFWAY && b.mayGo(1, 19, false, false, false, 5) == B::OK);
 	check("claw: high up it only opens with the lift up", !b.openOk(133, 5) && !b.openOk(133, NAN) && b.openOk(133, 12) && b.openOk(50, 0) && b.openOk(18, NAN));
-	check("4-bar: not up with the claw wide, down is fine", b.mayGo(18, 133, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 1, false, true, false, 5) == B::OK);
+	check("4-bar: not up and not tucked in with the claw wide, down to the low stop is fine", b.mayGo(18, 133, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 1, false, true, false, 5) == B::CLAW_WIDE && b.mayGo(133, 19.3, false, true, false, 5) == B::OK);
 	check("4-bar: claw stood up needs the lift up", b.mayGo(133, 1, false, false, true, 1) == B::LIFT_TOO_LOW && b.mayGo(133, 1, false, false, true, 1.6) == B::OK);
 	check("4-bar: a lift height nobody knows counts as low", !b.standOk(1, NAN) && b.standOk(18, NAN));
 	check("4-bar: holding a piece it goes up and to the low goal", b.mayGo(1, 133, false, false, false, 0) == B::OK && b.mayGo(18, 7, false, false, false, 0) == B::OK);
@@ -763,6 +807,7 @@ int main() {
 	mechanism();
 	barRules();
 	armPlan();
+	armMath();
 	colorSort();
 	nudge(), identify();
 	geometry(), motion(), sensors(), timing(), stack(), recorder(), path(), sameAsBefore();

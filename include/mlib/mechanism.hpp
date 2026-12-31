@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 // The lift, the 4-bar, the motor claw, and noticing a dropped or stuck piece. No PROS in here: sensors in, power out.
 // Every number is a starting value (PLANNED): nothing here has run on the real robot.
@@ -42,6 +43,8 @@ struct BarRules {
 
 	/** Whether going from one angle to the other passes the part where the intake has to be off. */
 	bool passes(double from, double to) const { return std::max(from, to) > SPIN_FROM && std::min(from, to) < SPIN_TO; }
+	/** May the claw stand up or lie down now? Lower, its frame hits the lift stop on the way. Unknown (NAN) = no. */
+	bool tiltOk(double lift) const { return lift >= STAND_LIFT_IN; }
 	/** Claw stood up, 4-bar tucked in: only with the lift up. A height that isn't known (NAN) counts as low. */
 	bool standOk(double degrees, double lift) const { return degrees > IN_DEG || lift >= STAND_LIFT_IN; }
 	/** May the claw be open? High up only with the lift up, else it hits the loader aligner. */
@@ -51,14 +54,15 @@ struct BarRules {
 		if (pullerDown) return PULLER_DOWN;
 		if (goal > STOP_TO && goal < SPIN_TO) return STOPS_HALFWAY;
 		if (clawWide && now <= SPIN_FROM && goal > SPIN_FROM) return CLAW_WIDE;
+		if (clawWide && now > IN_DEG && goal <= IN_DEG) return CLAW_WIDE; // no room for it tucked in
 		if (clawStands && !standOk(goal, lift)) return LIFT_TOO_LOW;
 		return OK;
 	}
 };
 
 /** Gets everything ready before the 4-bar swings through the middle, and puts it back after. Going up: 4-bar to its low stop, claw
- * stood up, turners parked flat, then up without stopping. Going down: turners flat first, and once it's low the claw is laid down
- * again. Call go(), then update() every loop and do what it says. */
+ * stood up, turners parked flat, then up without stopping. Going down: turners flat first, and the claw stays stood up (saves air) until
+ * the 4-bar tucks in. Call go(), then update() every loop and do what it says. */
 class ArmPlan {
 	public:
 		double LOW_DEG = 19, SPIN_FROM = 30, SPIN_TO = 110; // the low stop; the part it swings through (BarRules)
@@ -71,12 +75,14 @@ class ArmPlan {
 			bool flat = false;    // the turner switch
 			double rpm = 0;       // the intake motor's
 			bool stands = false;  // the claw's piston
+			bool tiltOk = true;   // the lift is high enough to stand it up or lay it down
 		};
 		struct Out {
 			double bar = 0;       // send the 4-bar here now
 			bool stand = false;   // where the claw's piston should be
 			bool park = false;    // run the intake slowly
 			bool block = false;   // nobody else may run the intake
+			bool liftLow = false; // for one loop: gave up, the lift is too low to stand the claw up
 			bool notFlat = false; // for one loop: gave up, the turners don't get flat
 		};
 
@@ -101,7 +107,11 @@ class ArmPlan {
 				ready = false;
 				parkMs = flatMs = 0;
 				o.bar = goal;
-				if (low && mine) o.stand = false, mine = false, laying = true;
+				if (!in.stands) mine = false; // the driver laid it down
+				if (low && mine && goal < LOW_DEG - NEAR_DEG) {
+					if (in.tiltOk) o.stand = false, mine = false, laying = true;
+					else o.bar = LOW_DEG; // waits for the lift
+				}
 				if (laying && !o.stand && layMs >= STAND_MS) laying = false;
 				if (laying) o.bar = std::max(goal, LOW_DEG); // not tucked in before the claw is down
 				return o;
@@ -111,6 +121,12 @@ class ArmPlan {
 			o.bar = ready ? goal : hold;
 			if (ready) return o;
 			bool stood = !low || standMs >= STAND_MS;
+			if (low && !in.stands && !in.tiltOk) {
+				goal = hold;
+				o.block = false;
+				o.liftLow = true;
+				return o;
+			}
 			if (low && !in.stands && std::abs(in.deg - LOW_DEG) <= NEAR_DEG) o.stand = true, mine = true, laying = false;
 			flatMs = in.flat && std::abs(in.rpm) <= STILL_RPM ? flatMs + ms : 0;
 			if (!in.flat) {
@@ -139,6 +155,7 @@ class ArmPlan {
 };
 
 /** The 4-bar: goes to an angle and lets go of the power there, so it never keeps pushing on a hard stop.
+ * Only the high stop is different: it pushes on it softly until it stands still, and onStop() says so: the angle is known there.
  * Stalled on the way: backs off a little and waits for the next command. */
 class FourBar {
 	public:
@@ -147,12 +164,15 @@ class FourBar {
 		int MIN_POWER = 25, MAX_POWER = 127;
 		double STALL_RPM = 10;   // of the motor
 		int STALL_MS = 250, BACK_MS = 120, BACK_POWER = 40;
+		double STOP_DEG = 1e9, PRESS_NEAR = 4;  // the high stop; this close to it push softly
+		int PRESS_POWER = 30, PRESS_MS = 100, PRESS_MAX_MS = 800;
 
 		void go(double degrees) {
 			target = degrees;
 			moving = true;
 			blocked = false;
 			backMs = 0;
+			pressMs = stillMs = 0;
 			guard.reset();
 		}
 		/** `degrees`: where it is. Returns -127..127, 0 = brake (hold). */
@@ -164,6 +184,14 @@ class FourBar {
 			}
 			if (!moving) return 0;
 			double error = target - degrees;
+			if (target >= STOP_DEG && std::abs(error) <= PRESS_NEAR) {
+				pressMs += ms;
+				stillMs = pressMs > PRESS_MS && std::abs(rpm) < STALL_RPM ? stillMs + ms : 0;
+				if (stillMs < PRESS_MS && pressMs < PRESS_MAX_MS) return PRESS_POWER;
+				touched = stillMs >= PRESS_MS;
+				moving = false;
+				return 0;
+			}
 			if (std::abs(error) <= CLOSE_DEG) {
 				moving = false;
 				return 0;
@@ -180,10 +208,13 @@ class FourBar {
 		double goal() const { return target; }
 		bool there() const { return !moving && !blocked; }
 		bool stalled() const { return blocked; }
+		/** True once, when it stands against the high stop. */
+		bool onStop() { return std::exchange(touched, false); }
 
 	private:
 		double target = 0;
-		bool moving = false, blocked = false;
+		bool moving = false, blocked = false, touched = false;
+		int pressMs = 0, stillMs = 0;
 		int way = 1, backMs = 0;
 		StallGuard guard;
 };

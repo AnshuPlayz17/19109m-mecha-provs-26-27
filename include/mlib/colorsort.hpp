@@ -25,6 +25,7 @@ struct SortNumbers {
 		// ---- times, ms ----
 		int READ_MS = 50;                  // the same answer 5 times in a row
 		int GONE_MS = 40;                  // nothing for this long = gone
+		int IGNORE_MS = 250;               // going in: its other end doesn't count until nothing was seen for this long
 		int UNCLEAR_MS = 300;              // no clear color for this long: feed slowly
 		int PIN_FLIP_MIN_MS = 110, PIN_FLIP_MAX_MS = 560; // running back for a flip: a color only counts after the shorter time
 		int CUP_FLIP_MIN_MS = 290, CUP_FLIP_MAX_MS = 930;
@@ -148,7 +149,7 @@ class ColorSort {
 		End pinWant = End::YELLOW, cupWant = End::SOLID, wantPin = End::YELLOW, wantCup = End::SOLID;
 		End seen = End::NOTHING, firstEnd = End::NOTHING, secondEnd = End::NOTHING, wrongEnd = End::NOTHING;
 		bool held = false, pin = false, had = false, asItIs = false, passed = false, arrived = false, clawBefore = false, pinOn = false, cupOn = false;
-		int timer = 0, seenMs = 0, goneMs = 0, flipCount = 0, raiseMs = 0, lastWay = 0, zeroMs = 0, runMs = 0, jamMs = 0;
+		int timer = 0, seenMs = 0, goneMs = 0, flipCount = 0, raiseMs = 0, lastWay = 0, zeroMs = 0, runMs = 0, jamMs = 0, gapMs = 0;
 		double passedAt = 0;
 
 		static bool isColor(End e) { return e == End::YELLOW || e == End::RED || e == End::BLUE; }
@@ -167,6 +168,7 @@ class ColorSort {
 		int takeIn(End e, const SortInput& in) {
 			firstEnd = e, secondEnd = End::NOTHING;
 			passed = arrived = false;
+			gapMs = 0;
 			clawBefore = in.claw;
 			go(State::TAKE_IN);
 			return n.TAKE_IN_MV;
@@ -211,6 +213,8 @@ class ColorSort {
 					bool there = (pin && in.seat) || (in.claw && !clawBefore);
 					if (pin && isColor(seen) && seen != firstEnd && seenMs >= 20) secondEnd = seen;
 					if (!there && !passed && goneMs >= n.GONE_MS) passed = true, passedAt = in.degrees;
+					if (goneMs > 0) gapMs = goneMs;
+					else if (passed && gapMs < n.IGNORE_MS) passed = false; // still the same piece going past
 					if (!there && passed && seen != End::NOTHING && seen != End::UNCLEAR && seenMs >= n.READ_MS) { // bounced back
 						go(State::READ);
 						seenMs = n.READ_MS;

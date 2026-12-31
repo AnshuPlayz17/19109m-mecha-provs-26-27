@@ -177,7 +177,7 @@ bool toggleSet(int most);
 // ---- 4-bar ----
 /** Whether it is in (low, tucked in). With the puller down it has to be, or the robot is over 24 in. */
 bool fourBarIn();
-/** Everything is on the back. false = low, tucked in (0 deg, where it starts; picks up near here), true = up and out the back to score.
+/** Everything is on the back. false = the low stop, true = up and out the back to score.
  * Works while the lift moves. Returns nullptr = it goes, or a few words why it may not (mlib::BarRules). It stops the intake first
  * when it has to pass the turners. */
 const char* fourBar(bool over);
@@ -190,7 +190,7 @@ bool fourBarAtLow();
 double fourBarDegrees();
 
 // ---- dropped or stuck pieces ----
-enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, FOUR_BAR_STUCK, TURNERS_NOT_FLAT };
+enum class Trouble { NONE, CLAW_DROPPED, INTAKE_LOST, FOUR_BAR_STUCK, TURNERS_NOT_FLAT, LIFT_TOO_LOW };
 /** The newest one since the last call (driver control buzzes the controller with it). */
 Trouble takeTrouble();
 

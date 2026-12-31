@@ -13,6 +13,8 @@ Reaches (turning center to claw center): `STACKR` 9.3 (stack on the field), `GOA
 
 A time over 99 means a drive has no path (99 s each). All settings are the `E("NAME", default)` lines.
 
+v28k numbers (goal 7.97, field 8.4, wall 10.7): Big AWP 15.6 s again. L4 14.5 s, but only with OVER=9 (9 in over the line); at 7.5 one drive has no path. 10.4 in or less at the wall: no path.
+
 WAIT for the new claw (Dec 31): the 4-bar stops at 19 and 130 deg only, reach 8.8 to 9.4 in at the low stop; no path to any wall stack with that.
 
 Before that (4-bar at 30 deg): `FARR=10.5 SECOND=1 STACKR=10.5 WALLR=10.8`

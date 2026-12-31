@@ -57,6 +57,11 @@ Units: inches, degrees, seconds (or ms where the name says so). Heading 0 = away
 - **`SortNumbers`**: every time, speed and color. The robot's are in `include/config.hpp` (`SORT`).
 - Used in: `src/colorsort.cpp`, which reads the sensors and turns the motor.
 
+### `arm.hpp`: how high and how far the claw is
+
+- **`ArmShape`**: height and reach of the claw for every 4-bar angle, and the lift height that keeps it level.
+- **`GoalHeights`**, **`poseFor`**: where the claw has to be for the next piece on a goal, and which 4-bar stop and lift height get it there.
+
 ### `mechanism.hpp`: move it without breaking or dropping anything
 - **`softEnds`**: the lift slows down for the last inches. **`ramp`**: gentle driving while the lift is up.
 - **`BarRules`**: what the 4-bar may not do at the same time as something else.

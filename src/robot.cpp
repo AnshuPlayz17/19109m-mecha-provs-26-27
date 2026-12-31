@@ -95,11 +95,15 @@ class Piston {
 		void set(bool out) {
 			if (out == air.is_extended()) return;
 			airUsed++;
+			movedAt = pros::millis();
 			if (out) air.extend();
 			else air.retract();
 		}
 		bool out() const { return air.is_extended(); }
+		/** It was told to move less than `ms` ago. */
+		bool moving(int ms) const { return movedAt != 0 && pros::millis() - movedAt < static_cast<std::uint32_t>(ms); }
 	private:
+		std::atomic<std::uint32_t> movedAt {0};
 		pros::adi::Pneumatics air;
 };
 Piston wedge(WEDGE_PISTON), armTilt(ARM_FLIP_PISTON), intakeRaise(INTAKE_RAISE_PISTON), puller(PULLER_PISTON);
@@ -198,6 +202,8 @@ void cascadePower(int power) {
 	double in = cascadeInches();
 	if (std::isnan(in)) power = std::clamp(power, -LIFT_NOT_MEASURED_POWER, LIFT_NOT_MEASURED_POWER);
 	else power = mlib::softEnds(power, in, CASCADE_TRAVEL, LIFT_SLOW_IN, LIFT_SLOW_POWER);
+	power = std::max(power, -LIFT_DOWN_POWER);
+	if (power < 0 && armTilt.moving(STAND_MS) && !(in > STAND_LIFT_IN + 0.5)) power = 0; // the claw is just standing up or lying down
 	if (power < 0 && armTilt.out() && !barRules.standOk(barLowest(), in)) power = 0; // the stood up claw would hit the robot
 	if (power < 0 && !clawClosed() && !barRules.openOk(fourBarDegrees(), in)) power = 0; // so would the open one, with the 4-bar high
 	if (power > 0 && liftWaits) { // loader and wall stacks: drive out first
@@ -373,7 +379,8 @@ bool intakeIsBlocked() { return intakeBlocked; }
 void wedgeOut(bool out) { wedge.set(out); }
 bool wedgeIsOut() { return wedge.out(); }
 const char* armFlip(bool out) {
-	if (out && !barRules.standOk(barLowest(), cascadeInches())) return "LIFT UP FIRST";
+	if (std::isnan(cascadeInches())) return "LIFT NOT MEASURED";
+	if (out != armTilt.out() && !barRules.tiltOk(cascadeInches())) return "LIFT UP FIRST";
 	if (!out && std::max(fourBarDegrees(), fourBarGoal.load()) > FOUR_BAR_SPIN_FROM) return "4-BAR IS HIGH";
 	armTilt.set(out);
 	return nullptr;
@@ -424,12 +431,13 @@ void clawTask() {
 			else claw.out();
 			done = want;
 		}
-		// with the 4-bar high it only opens a little; back down it opens the rest
-		bool high = fourBarDegrees() > FOUR_BAR_SPIN_FROM;
-		claw.OPEN_MS = high ? CLAW_OPEN_HIGH_MS : CLAW_OPEN_MS;
-		if (high && !clawIsClosed) partOpen = true;
+		// with the 4-bar high or tucked in it only opens a little; at the low stop it opens the rest
+		double bar = fourBarDegrees();
+		bool high = bar > FOUR_BAR_SPIN_FROM, tucked = bar < CLAW_ROOM_DEG;
+		claw.OPEN_MS = high ? CLAW_OPEN_HIGH_MS : tucked ? CLAW_OPEN_IN_MS : CLAW_OPEN_MS;
+		if ((high || tucked) && !clawIsClosed) partOpen = true;
 		if (clawIsClosed) partOpen = false;
-		if (!high && partOpen && claw.wide()) claw.widen(), partOpen = false;
+		if (!high && !tucked && partOpen && claw.wide()) claw.widen(), partOpen = false;
 		// just stood up with a piece: pull it in a little more
 		stoodMs = armTilt.out() ? stoodMs + 10 : 0;
 		if (stoodMs == STAND_MS && clawIsClosed && (CLAW_PIN_MM == 0 || clawHasPin())) claw.more(STAND_ROLL_MS);
@@ -583,12 +591,13 @@ bool loadFromIntake(int timeout) {
 // ============================================================================
 
 namespace {
+std::atomic<double> fourBarOffset {0}; // set again every time it stands on the high stop
 std::atomic<int> fourBarAsk {0}; // the number changes with every command
 
 void fourBarTask() {
 	mlib::FourBar bar;
 	bar.STALL_MS = FOUR_BAR_STALL_MS;
-	bar.CLOSE_DEG = 1;
+	bar.CLOSE_DEG = FOUR_BAR_CLOSE_DEG, bar.STOP_DEG = FOUR_BAR_HIGH_DEG, bar.PRESS_POWER = FOUR_BAR_PRESS_POWER;
 	mlib::ArmPlan plan;
 	plan.LOW_DEG = FOUR_BAR_LOW_DEG, plan.SPIN_FROM = FOUR_BAR_SPIN_FROM, plan.SPIN_TO = FOUR_BAR_SPIN_TO;
 	plan.STAND_MS = STAND_MS, plan.PARK_MAX_MS = PARK_MAX_MS;
@@ -601,21 +610,22 @@ void fourBarTask() {
 		if (ask != done) plan.go(fourBarGoal), done = ask, sent = NAN;
 		if (!std::isnan(deg)) {
 			double rpm = intakeMotor.get_actual_velocity();
-			mlib::ArmPlan::Out o = plan.update({deg, turnersFlat(), good(rpm) ? rpm : 0, armTilt.out()}, 10);
+			mlib::ArmPlan::Out o = plan.update({deg, turnersFlat(), good(rpm) ? rpm : 0, armTilt.out(), barRules.tiltOk(cascadeInches())}, 10);
 			armIsAuto = plan.itStands();
 			armTilt.set(o.stand);
 			bool was = intakeBlocked.exchange(o.block);
 			if (o.park && !intakeLocked) intakeMotor.move(PARK_POWER);
 			else if (o.block || was) intakeMotor.brake();
-			if (o.notFlat) {
+			if (o.notFlat || o.liftLow) {
 				if (ask == fourBarAsk) fourBarGoal = plan.target();
-				trouble = Trouble::TURNERS_NOT_FLAT;
+				trouble = o.notFlat ? Trouble::TURNERS_NOT_FLAT : Trouble::LIFT_TOO_LOW;
 			}
 			if (o.bar != sent) bar.go(o.bar), sent = o.bar;
 		}
 		int power = bar.update(deg, fourBarMotor.get_actual_velocity(), 10);
 		if (power != 0) fourBarMotor.move(power);
 		else fourBarMotor.brake(); // holds
+		if (bar.onStop()) fourBarOffset = fourBarOffset + FOUR_BAR_HIGH_DEG - fourBarDegrees(); // on the screws: this is exactly the high stop
 		if (bar.stalled() && !wasStuck) trouble = Trouble::FOUR_BAR_STUCK;
 		wasStuck = bar.stalled();
 		pros::delay(10);
@@ -625,7 +635,7 @@ void fourBarTask() {
 
 const char* fourBarTo(double degrees) {
 	using B = mlib::BarRules;
-	double goal = std::clamp(degrees, FOUR_BAR_STOP_GAP, FOUR_BAR_HIGH_DEG - FOUR_BAR_STOP_GAP), now = fourBarDegrees();
+	double goal = std::clamp(degrees, FOUR_BAR_STOP_GAP, FOUR_BAR_HIGH_DEG), now = fourBarDegrees();
 	if (std::isnan(now)) return "4-BAR UNPLUGGED?";
 	switch (barRules.mayGo(now, goal, puller.out(), !clawClosed(), armFlipped() && !armIsAuto, cascadeInches())) {
 		case B::PULLER_DOWN: return "PULLER IS DOWN";
@@ -634,17 +644,23 @@ const char* fourBarTo(double degrees) {
 		case B::LIFT_TOO_LOW: return "LIFT UP FIRST";
 		case B::OK: break;
 	}
+	bool standUp = goal > FOUR_BAR_SPIN_FROM && now <= FOUR_BAR_SPIN_FROM && !armFlipped();
+	bool layDown = goal < CLAW_ROOM_DEG && armFlipped() && armIsAuto;
+	if (standUp || layDown) {
+		if (std::isnan(cascadeInches())) return "LIFT NOT MEASURED";
+		if (!barRules.tiltOk(cascadeInches())) return "LIFT UP FIRST";
+	}
 	fourBarGoal = goal;
 	fourBarAsk++;
 	return nullptr;
 }
-const char* fourBar(bool over) { return fourBarTo(over ? FOUR_BAR_HIGH_DEG : 0); }
+const char* fourBar(bool over) { return fourBarTo(over ? FOUR_BAR_HIGH_DEG : FOUR_BAR_LOW_DEG); }
 bool fourBarAtLow() { return std::abs(fourBarGoal - FOUR_BAR_LOW_DEG) < 1; }
 bool fourBarOver() { return fourBarGoal > FOUR_BAR_SPIN_TO; }
 bool fourBarIn() { return fourBarGoal <= FOUR_BAR_IN_DEG && std::abs(fourBarDegrees()) <= FOUR_BAR_IN_DEG; } // motor unplugged = not in
 double fourBarDegrees() {
 	double deg = fourBarMotor.get_position();
-	return good(deg) ? deg / FOUR_BAR_RATIO : NAN;
+	return good(deg) ? deg / FOUR_BAR_RATIO + fourBarOffset : NAN;
 }
 
 // ============================================================================

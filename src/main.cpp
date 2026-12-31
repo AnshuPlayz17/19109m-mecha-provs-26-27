@@ -189,7 +189,7 @@ void opcontrol() {
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) {
 			if (const char* why = fourBar(!fourBarOver())) ui::say(why), controller.rumble("-");
 		}
-		// Down, a quick tap: 4-bar to the pickup angle (also scores low pieces), again = tucked in. Held, it picks autos in practice
+		// Down, a quick tap: 4-bar to its low stop, again = tucked in (to take a piece from the robot). Held, it picks autos in practice
 		static int downMs = 0;
 		static bool downAlone = false;
 		if (controller.get_digital(pros::E_CONTROLLER_DIGITAL_DOWN)) {
@@ -210,6 +210,7 @@ void opcontrol() {
 			case Trouble::CLAW_DROPPED: controller.rumble("--"); break;
 			case Trouble::INTAKE_LOST: controller.rumble("-."); break;
 			case Trouble::FOUR_BAR_STUCK: controller.rumble(".-"); break;
+			case Trouble::LIFT_TOO_LOW: ui::say("LIFT UP FIRST"), controller.rumble(".-"); break;
 			case Trouble::TURNERS_NOT_FLAT: ui::say("TURNERS NOT FLAT"), controller.rumble(".-"); break;
 			default: break;
 		}
