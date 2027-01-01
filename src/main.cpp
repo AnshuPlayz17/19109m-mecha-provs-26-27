@@ -86,7 +86,7 @@ void opcontrol() {
 		gentle = liftIsUp() ? mlib::ramp(gentle, throttle, cfg::LIFT_UP_DRIVE_STEP) : throttle;
 		// toggles set themselves to our color when the driver pushes up to one. It drives by itself for a moment (pushing forward
 		// is fine then); turning, pulling back hard, the lift or L2 stops it
-		static bool toggling = false, autoToggle = true;
+		static bool toggling = false, autoToggle = cfg::TOGGLE_SENSORS_OK;
 		if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_UP)) {
 			autoToggle = !autoToggle;
 			ui::say(autoToggle ? "AUTO TOGGLE ON" : "AUTO TOGGLE OFF");

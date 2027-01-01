@@ -861,6 +861,7 @@ WallReset wallResetBlend(float blend, float maxJump) {
 	};
 	lemlib::Pose pose = chassis.getPose();
 	WallReset result;
+	if (!WALL_SENSORS_OK) return result;
 	double newX = pose.x, newY = pose.y;
 
 	for (const WallSensor& w : wallSensors) {

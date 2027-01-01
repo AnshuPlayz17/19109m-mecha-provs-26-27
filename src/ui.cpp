@@ -69,7 +69,7 @@ int unmeasured() {
 	int n = 0;
 	for (double v : values)
 		if (v == 0) n++;
-	return n;
+	return n + !WALL_SENSORS_OK + !TOGGLE_SENSORS_OK;
 }
 
 char buf[160];

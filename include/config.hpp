@@ -84,7 +84,13 @@ constexpr double IMU_B_SCALE = 1.0;
 // Where each sensor sits, from the turning center: x = + right, y = + forward, inches.
 // ============================================================================
 
-constexpr float DIST_LEFT_X = -5.7, DIST_LEFT_Y = 1.8;   // from the CAD: the lens
+// ON HOLD (Jan 1): the CAD had the optical and distance sensors facing the wrong way, the team checks them again.
+// false = the wall sensors never change the position. Put in the new spots first, then true
+constexpr bool WALL_SENSORS_OK = false;
+// false = the auto toggle starts OFF in driver control (Up still turns it on, to test it). true once we know which face
+// the toggle opticals really see (the code needs the UPPER one)
+constexpr bool TOGGLE_SENSORS_OK = false;
+constexpr float DIST_LEFT_X = -5.7, DIST_LEFT_Y = 1.8;   // ON HOLD, old CAD: the lens
 constexpr float DIST_RIGHT_X = 5.7, DIST_RIGHT_Y = 1.8;
 constexpr float WALL_RESET_MAX_ANGLE = 8; // only reset if the sensor points within this many degrees of square to the wall
 constexpr float WALL_RESET_MAX_JUMP = 8;  // ignore a reading that moves the robot more than this (it saw a goal, not the wall)
@@ -180,7 +186,7 @@ constexpr int CLAW_OPEN_MA = 500;            // MEASURE: current limit while ope
 constexpr int CLAW_MA = 2500;                // current limit for everything else (the motor's normal one)
 constexpr int CLAW_ROLL_MAX_MS = 5000;       // PLANNED: the rollers give up after this without a piece
 constexpr int CLAW_DROP_MS = 100;            // it had a piece and the sensor reads empty this long = dropped
-constexpr int CLAW_PIN_MM = 0;               // MEASURE: claw distance sensor reading with a pin in the claw (+ a few mm). The CAD says about 23 from a held cup
+constexpr int CLAW_PIN_MM = 0;               // MEASURE: claw distance sensor reading with a pin in the claw (+ a few mm). The CAD's readings are ON HOLD: it faced the wrong way there
 
 // Match loading. Main way: dropped into the claw from the back, then close and lift.
 constexpr int LOAD_SETTLE_MS = 100;          // after the sensor sees the load: time for it to drop all the way in
@@ -306,6 +312,7 @@ inline constexpr mlib::SortNumbers SORT {
 	.FEED_MV = 12000, .SLOW_MV = 12000, .FLIP_MV = 12000, .TAKE_IN_MV = 12000, // full power (600 rpm) all the time
 	.ZERO_RPM = 40, .ZERO_MAX_MS = 150,               // it stops before it turns round
 	.READ_MS = 50, .GONE_MS = 40, .IGNORE_MS = 250, .UNCLEAR_MS = 300,
+	// ON HOLD with the optical's place: IGNORE_MS, the FLIP times, PIN_DEG and CUP_DEG
 	.PIN_FLIP_MIN_MS = 110, .PIN_FLIP_MAX_MS = 560,   // from the CAD: how long it runs back for a flip
 	.CUP_FLIP_MIN_MS = 290, .CUP_FLIP_MAX_MS = 930, .CUP_RAISE_MS = 250,
 	.TAKE_IN_MAX_MS = 2000, .LOST_MS = 1000, .MAX_FLIPS = 3,
